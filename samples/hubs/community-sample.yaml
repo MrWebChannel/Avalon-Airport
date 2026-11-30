@@ -1,0 +1,81 @@
+# Avalon hub file (build 9, schema 0.6). One file per identity.
+# Import: Hub tab > Manage hubs > Import hub file. Export any hub from the same screen, edit, import again.
+#
+# Hierarchy: hub (content with domains of expertise) > airports (domains) > airlines (service providers,
+# each with its own business card) > flights (services). Packages hold the airports, airlines, flights,
+# journey templates and engines of one hub.
+#
+# identity.id: "shared" for an open hub with many independent providers, or your own id (hcs, a firm).
+# A named identity shows the gold wings only when the file is signed by its owner (stand-in signing:
+# signature = the file's fingerprint, which the app shows on export).
+#
+# Every key below is required unless marked optional. All names, people and numbers are fictional.
+schemaVersion: "0.6"            # optional
+identity:
+  id: shared
+  name: Community Gatherings
+  summary: Open hub, many independent hosts     # optional
+version: "1.0"                  # raise it with every change
+hubs:
+  - id: HUB-COMM
+    name: Community Gatherings
+    summary: Meet neighbors around shared interests
+packages:
+  - id: PKG-COMM
+    hubId: HUB-COMM
+    publisher: Community hosts
+    title: Community Gatherings
+    summary: Book clubs and game nights hosted by neighbors
+    version: "1.0"
+    contentRefs: []
+    engines: []
+    airports:
+      - id: AP-BOOKS
+        name: Book Clubs
+        summary: Read together                    # optional
+        airlineIds: [AL-PAGE]
+      - id: AP-GAMES
+        name: Game Nights
+        airlineIds: [AL-DICE]
+    airlines:
+      - id: AL-PAGE
+        name: Page Turners
+        type: book club
+        contact:                                  # optional business card
+          name: Morgan Host
+          organization: Page Turners
+          email: morgan@pageturners.example.com
+          phone: "+1 555 0140"
+      - id: AL-DICE
+        name: Dice and Friends
+        type: game night
+        contact:
+          name: Jordan Host
+          organization: Dice and Friends
+          email: jordan@dice.example.com
+    flights:
+      - id: FL-BOOK-JAN
+        airlineId: AL-PAGE
+        title: January Book Night
+        description: This month's novel, coffee provided
+        defaultDeliverables: []
+        typicalDurationDays: 7
+        engineIds: []
+        version: "1.0"
+      - id: FL-GAME-JAN
+        airlineId: AL-DICE
+        title: Board Game Evening
+        description: Bring a game or learn one
+        defaultDeliverables: []
+        typicalDurationDays: 7
+        engineIds: []
+        version: "1.0"
+        url: https://dice.example.com/events     # optional: where the service is delivered (https)
+    journeyTemplates:
+      - id: JT-COMM
+        title: Meet the Neighbors
+        destinationTitle: Two gatherings, new friends
+        successCriteria: [Book night, Game night]
+        steps:
+          - { kind: flight, flightId: FL-BOOK-JAN }
+          - { kind: flight, flightId: FL-GAME-JAN }

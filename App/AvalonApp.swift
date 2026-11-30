@@ -89,8 +89,8 @@ struct RootView: View {
                 .tabItem { Label("Hub", systemImage: "building.2") }
             NavigationStack { FlightTowerView() }
                 .tabItem { Label("Tower", systemImage: "antenna.radiowaves.left.and.right") }
-                .badge(model.pending.count)
-            NavigationStack { JourneyMapView() }
+                .badge(model.pendingCount)
+            NavigationStack { JourneysView() }
                 .tabItem { Label("Journey", systemImage: "map") }
             NavigationStack { LoungeView() }
                 .tabItem { Label("Lounge", systemImage: "cup.and.saucer") }

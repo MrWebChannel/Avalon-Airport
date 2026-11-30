@@ -1,53 +1,116 @@
 import Foundation
 
-/// Hubs and packages pre-populated in the app. The four HCS hubs are the reference set; the
-/// Financial Freedom hub shows how a professional service firm's hub looks with the same structure.
+/// Hub files that ship with the app. HCS is the default identity (four hubs, sixteen airports). The other
+/// identities are fictional demo samples: every firm, person, phone number and address is made up.
 public enum SampleCatalog {
 
-    public static let hubs: [Hub] = [
-        Hub(id: "HUB-BA", name: "Business Accelerators", summary: "Improve business performance"),
-        Hub(id: "HUB-HT", name: "Human Transformation", summary: "Personal and professional change"),
-        Hub(id: "HUB-ST", name: "Society and Technology", summary: "How people and technology shape each other"),
-        Hub(id: "HUB-ON", name: "Organizational Navigators", summary: "Leading and navigating organizations"),
-        Hub(id: "HUB-FF", name: "Financial Freedom", summary: "Estate, tax and wealth journeys (sample PSF hub)")
-    ]
+    public static var hubFiles: [HubFile] { [hcs, financialAdvisor, medicalBoutique, meetupOrganizer] }
 
-    public static var packages: [HubPackage] { [businessAccelerators, protectedEstate] }
+    /// Every hub and package in the shipped files (convenience for older call sites).
+    public static var hubs: [Hub] { hubFiles.flatMap(\.hubs) }
+    public static var packages: [HubPackage] { hubFiles.flatMap(\.packages) }
 
-    // MARK: HCS Business Accelerators
+    /// The same card on every HCS airline for now; each airline can carry its own later.
+    static func hcsCard(_ title: String) -> BusinessContact {
+        BusinessContact(jobTitle: title, organization: "Human Complex Systems Studio", phone: "+1 555 0100",
+                        email: "studio@example.com", website: "https://example.com/hcs")
+    }
 
-    // Sample business cards use reserved example numbers and domains. Replace them with real cards in real packages.
-    public static let hcsStudio = Airline(id: "AL-HCS", name: "HCS Studio", type: "behavioral design",
-                                          contact: BusinessContact(organization: "Human Complex Systems Studio",
-                                                                   phone: "+1 555 0100", email: "studio@example.com",
-                                                                   website: "https://example.com/hcs"))
+    // MARK: - HCS (default identity, verified)
+
+    public static let hcsIdentity = HubIdentity(id: "hcs", name: "HCS", summary: "Human Complex Systems Studio",
+                                                contact: hcsCard("Studio"))
+
+    /// Signed, so it shows the gold wings.
+    public static var hcs: HubFile {
+        HubFile(identity: hcsIdentity, version: "1.0",
+                hubs: [
+                    Hub(id: "HUB-BA", name: "Business Accelerators", summary: "External-Facing Mechanics"),
+                    Hub(id: "HUB-HT", name: "Human Transformers", summary: "Individual Evolution"),
+                    Hub(id: "HUB-ON", name: "Organizational Navigators", summary: "Internal Complexity"),
+                    Hub(id: "HUB-CF", name: "Culture Futures", summary: "Macro Vision")
+                ],
+                packages: [businessAccelerators, humanTransformers, organizationalNavigators, cultureFutures]).signed()
+    }
+
+    // Airlines in the Business Accelerators airports (each with its own card).
+    public static let podCoaching = Airline(id: "AL-POD-COACH", name: "Profit off Dysfunction Coaching", type: "coaching",
+                                            contact: hcsCard("Profit off Dysfunction Coaching"))
+    public static let ahCoaching = Airline(id: "AL-AH-COACH", name: "Anti-Hustle Coaching", type: "coaching",
+                                           contact: hcsCard("Anti-Hustle Coaching"))
+    public static let ahCourse = Airline(id: "AL-AH-COURSE", name: "Anti-Hustle Course", type: "course",
+                                         contact: hcsCard("Anti-Hustle Course"))
 
     public static var businessAccelerators: HubPackage {
         let flights = [
-            Flight(id: "FL-POD", airlineId: hcsStudio.id, title: "Profit of Dysfunction Diagnostic",
+            Flight(id: "FL-POD", airlineId: podCoaching.id, title: "Profit of Dysfunction Diagnostic",
                    description: "Diagnostic built on HCS research", defaultDeliverables: ["Diagnostic report"],
                    typicalDurationDays: 10),
-            Flight(id: "FL-AH", airlineId: hcsStudio.id, title: "Anti-Hustle Persuasion Workshop",
-                   description: "Course and workshop from the Anti-Hustle material", defaultDeliverables: ["Workshop plan"],
+            Flight(id: "FL-AH", airlineId: ahCoaching.id, title: "Anti-Hustle Persuasion Workshop",
+                   description: "Coaching workshop from the Anti-Hustle material", defaultDeliverables: ["Workshop plan"],
                    typicalDurationDays: 14, engineIds: [acceleratorPassport.id]),
-            Flight(id: "FL-BBT", airlineId: hcsStudio.id, title: "Beyond the Black Turtleneck Review",
-                   description: "Leadership review from HCS research", defaultDeliverables: ["Review memo"],
-                   typicalDurationDays: 10),
-            Flight(id: "FL-GOG", airlineId: hcsStudio.id, title: "Gods of Gig Talent Strategy",
-                   description: "Talent strategy session from HCS research", defaultDeliverables: ["Strategy brief"],
-                   typicalDurationDays: 10)
+            Flight(id: "FL-AH-UDEMY", airlineId: ahCourse.id, title: "Anti-Hustle on Udemy",
+                   description: "The Anti-Hustle course, Udemy version", defaultDeliverables: ["Course completed"],
+                   typicalDurationDays: 21),
+            Flight(id: "FL-AH-LIL", airlineId: ahCourse.id, title: "Anti-Hustle on LinkedIn Learning",
+                   description: "The Anti-Hustle course, LinkedIn Learning version", defaultDeliverables: ["Course completed"],
+                   typicalDurationDays: 21)
         ]
         let sprint = JourneyTemplate(
             id: "JT-BAS", title: "Business Acceleration Sprint", destinationTitle: "Accelerator plan adopted",
             successCriteria: ["Diagnostic complete", "Focus chosen", "Workshop delivered"],
             steps: [JourneyStep(flight: "FL-POD"), JourneyStep(customs: "Choose focus area"), JourneyStep(flight: "FL-AH")])
+        let learn = JourneyTemplate(
+            id: "JT-AHL", title: "Learn Anti-Hustle", destinationTitle: "Selling without stress",
+            successCriteria: ["Course completed", "Practice goal chosen", "Coaching workshop delivered"],
+            steps: [JourneyStep(flight: "FL-AH-UDEMY"), JourneyStep(customs: "Choose a practice goal"), JourneyStep(flight: "FL-AH")])
         return HubPackage(
             id: "PKG-BA", hubId: "HUB-BA", publisher: "HCS Studio", title: "HCS Business Accelerators",
-            summary: "HCS research, courses and services that make business journeys perform",
-            contentRefs: ["Profit of Dysfunction", "Anti-Hustle", "Beyond the Black Turtleneck", "Gods of Gig"],
-            journeyTemplates: [sprint], flights: flights, engines: [acceleratorPassport],
-            airports: [Airport(id: "AP-HCS", name: "HCS Studio", airlineIds: [hcsStudio.id])],
-            airlines: [hcsStudio])
+            summary: "External-facing mechanics: persuasion, sales, presentation and funnels",
+            contentRefs: ["Profit off Dysfunction", "Anti-Hustle", "Beyond the Black Turtleneck", "Gods of Gig"],
+            journeyTemplates: [sprint, learn], flights: flights, engines: [acceleratorPassport],
+            airports: [
+                Airport(id: "AP-POD", name: "Profit off Dysfunction", summary: "Ethical Persuasion in a chaotic world",
+                        airlineIds: [podCoaching.id]),
+                Airport(id: "AP-AH", name: "Anti-Hustle", summary: "Persuasion and Sales success without stress",
+                        airlineIds: [ahCoaching.id, ahCourse.id]),
+                Airport(id: "AP-BBT", name: "Beyond the Black Turtleneck", summary: "Personal Presentation Impact"),
+                Airport(id: "AP-GOG", name: "Gods of Gig", summary: "Deconstructing the SMB Funnels")
+            ],
+            airlines: [podCoaching, ahCoaching, ahCourse])
+    }
+
+    public static var humanTransformers: HubPackage {
+        HubPackage(id: "PKG-HT", hubId: "HUB-HT", publisher: "HCS Studio", title: "HCS Human Transformers",
+                   summary: "Individual evolution",
+                   airports: [
+                    Airport(id: "AP-MMM", name: "Moonshots, Marshmallows, Mindset and Me", summary: "Finding your passion"),
+                    Airport(id: "AP-LHL", name: "Lighthouse Leadership", summary: "Chrono-Compassion for Chaotic world"),
+                    Airport(id: "AP-BTS3", name: "BTS3 (Backward Triple Spiral)", summary: "Hyper Learning by teaching"),
+                    Airport(id: "AP-DRG", name: "Dr. Godstein of Marina Del Rey", summary: "Impression Mgmt + Social Media Sci-Fi parable")
+                   ])
+    }
+
+    public static var organizationalNavigators: HubPackage {
+        HubPackage(id: "PKG-ON", hubId: "HUB-ON", publisher: "HCS Studio", title: "HCS Organizational Navigators",
+                   summary: "Internal complexity",
+                   airports: [
+                    Airport(id: "AP-DELULU", name: "DeLuLu ELI5", summary: "Surviving Big Corp life for Gen-Z"),
+                    Airport(id: "AP-BRIC", name: "Bricolage Builder", summary: "Creating value with existing tools"),
+                    Airport(id: "AP-BDB", name: "Big Data Boss - No Cap", summary: "New Insight skills with Ai"),
+                    Airport(id: "AP-DISR", name: "Disruptor Pitch - Business Interfaces", summary: "Finding Gaps and Frictions")
+                   ])
+    }
+
+    public static var cultureFutures: HubPackage {
+        HubPackage(id: "PKG-CF", hubId: "HUB-CF", publisher: "HCS Studio", title: "HCS Culture Futures",
+                   summary: "Macro vision",
+                   airports: [
+                    Airport(id: "AP-DYST", name: "Dystoporocco", summary: "Age of Intricate Fallacies of Art and Ai"),
+                    Airport(id: "AP-UNSH", name: "Unshackled Youth", summary: "Ai + Embodied Cognition + Pods"),
+                    Airport(id: "AP-SSJ", name: "Silicon Smoke-Jumper", summary: "Rekindle Innovation Inside any Orgs"),
+                    Airport(id: "AP-ZEN", name: "Zen Materialist", summary: "Philosophy of Transhuman Materialism")
+                   ])
     }
 
     // Passport engine for the sprint. The same engine as an engine file: samples/engines/hcs-accelerator-passport.yaml
@@ -94,6 +157,157 @@ public enum SampleCatalog {
                                 tier: .package, signature: Hashing.sha256(acceleratorPassportScript),
                                 settings: ["practiceDays": "7"], script: acceleratorPassportScript,
                                 passport: rules, flights: ["FL-AH"])
+    }
+
+    // MARK: - Fictional Financial Advisor (demo identity, unsigned)
+
+    public static var financialAdvisor: HubFile {
+        HubFile(identity: HubIdentity(id: "harborview-wealth", name: "Harborview Wealth Partners (fictional)",
+                                      summary: "Demo financial advisor",
+                                      contact: BusinessContact(organization: "Harborview Wealth Partners", phone: "+1 555 0110",
+                                                               email: "hello@harborview.example.com",
+                                                               website: "https://harborview.example.com")),
+                version: "1.0",
+                hubs: [Hub(id: "HUB-FF", name: "Financial Freedom", summary: "Estate, tax and wealth journeys")],
+                packages: [protectedEstate])
+    }
+
+    // MARK: - Fictional Medical Boutique (demo identity, unsigned)
+
+    public static let seabrightPrimary = Airline(id: "AL-SB-PC", name: "Seabright Primary Care", type: "concierge primary care",
+                                                 contact: BusinessContact(name: "Dr. Lena Ortiz", jobTitle: "Concierge physician",
+                                                                          organization: "Seabright Concierge Medicine",
+                                                                          phone: "+1 555 0120", email: "care@seabright.example.com",
+                                                                          website: "https://seabright.example.com"))
+    public static let coastlineImaging = Airline(id: "AL-CL-IMG", name: "Coastline Imaging and Labs", type: "imaging and labs",
+                                                 contact: BusinessContact(organization: "Coastline Imaging and Labs", phone: "+1 555 0121",
+                                                                          email: "scheduling@coastline.example.com",
+                                                                          website: "https://coastline.example.com"))
+    public static let pacificHeart = Airline(id: "AL-PH-CARD", name: "Pacific Heart Specialists", type: "cardiology",
+                                             contact: BusinessContact(name: "Dr. Sam Patel", jobTitle: "Cardiologist",
+                                                                      organization: "Pacific Heart Specialists", phone: "+1 555 0122",
+                                                                      email: "referrals@pacificheart.example.com",
+                                                                      website: "https://pacificheart.example.com"))
+
+    public static var carePassport: EngineDescriptor {
+        EngineDescriptor(id: "sb.care-passport", name: "Care Passport", type: .contentBehavior, tier: .package,
+                         signature: Hashing.sha256(""),
+                         passport: PassportRules(
+                            forms: [
+                                FormRule(id: "sb.annual-visit", title: "Annual visit",
+                                         prompt: "Did you attend your annual visit with your concierge physician?",
+                                         stamp: "sb.annual-visit", stampTitle: "Attended the annual visit",
+                                         when: PassportWhen(event: .flightLanded, flight: "FL-SB-VISIT")),
+                                FormRule(id: "sb.heart-consult", title: "Cardiology consult",
+                                         prompt: "Did you attend your cardiology consult?",
+                                         stamp: "sb.heart-consult", stampTitle: "Attended the cardiology consult",
+                                         when: PassportWhen(event: .flightLanded, flight: "FL-PH-CONSULT"))
+                            ],
+                            badges: [BadgeRule(id: "sb.heart-check", title: "Heart Check Complete",
+                                               summary: "Annual visit and cardiology consult done",
+                                               requires: ["sb.annual-visit", "sb.heart-consult"])]))
+    }
+
+    public static var concierge: HubPackage {
+        let flights = [
+            Flight(id: "FL-SB-VISIT", airlineId: seabrightPrimary.id, title: "Annual Concierge Visit",
+                   description: "Extended annual visit and plan", defaultDeliverables: ["Visit summary"], typicalDurationDays: 7),
+            Flight(id: "FL-CL-ECHO", airlineId: coastlineImaging.id, title: "Echocardiogram and Labs",
+                   description: "Imaging and blood work ordered at the visit", defaultDeliverables: ["Results report"],
+                   typicalDurationDays: 7),
+            Flight(id: "FL-PH-CONSULT", airlineId: pacificHeart.id, title: "Cardiology Consult",
+                   description: "Specialist review of the results", defaultDeliverables: ["Consult letter"], typicalDurationDays: 14)
+        ]
+        let template = JourneyTemplate(
+            id: "JT-HHC", title: "Heart Health Check", destinationTitle: "Heart health plan in place",
+            successCriteria: ["Visit done", "Results reviewed with the doctor", "Specialist consulted"],
+            steps: [JourneyStep(flight: "FL-SB-VISIT"), JourneyStep(flight: "FL-CL-ECHO"),
+                    JourneyStep(customs: "Review results with your doctor", durationDays: 3), JourneyStep(flight: "FL-PH-CONSULT")])
+        return HubPackage(
+            id: "PKG-CH", hubId: "HUB-CH", publisher: "Seabright Concierge Medicine (fictional)", title: "Concierge Care",
+            summary: "Primary care, imaging and specialists coordinated around one patient",
+            journeyTemplates: [template], flights: flights, engines: [carePassport],
+            airports: [
+                Airport(id: "AP-PC", name: "Primary Care", summary: "Your concierge physician", airlineIds: [seabrightPrimary.id]),
+                Airport(id: "AP-IMG", name: "Imaging and Labs", summary: "Tests ordered by your physician",
+                        airlineIds: [coastlineImaging.id]),
+                Airport(id: "AP-SPEC", name: "Specialists", summary: "Referrals", airlineIds: [pacificHeart.id])
+            ],
+            airlines: [seabrightPrimary, coastlineImaging, pacificHeart])
+    }
+
+    public static var medicalBoutique: HubFile {
+        HubFile(identity: HubIdentity(id: "seabright-medicine", name: "Seabright Concierge Medicine (fictional)",
+                                      summary: "Demo medical boutique", contact: seabrightPrimary.contact),
+                version: "1.0",
+                hubs: [Hub(id: "HUB-CH", name: "Concierge Health", summary: "Care coordinated around the patient")],
+                packages: [concierge])
+    }
+
+    // MARK: - Meetup organizer with three exploring meetups (demo identity, unsigned)
+
+    static func explorerCard(_ group: String) -> BusinessContact {
+        BusinessContact(name: "Riley Organizer", jobTitle: "Organizer", organization: group, phone: "+1 555 0130",
+                        email: "riley@socalexplorers.example.com", website: "https://socalexplorers.example.com")
+    }
+    public static let trailExplorers = Airline(id: "AL-TRAIL", name: "Trail Explorers", type: "hiking meetup",
+                                               contact: explorerCard("Trail Explorers"))
+    public static let cityExplorers = Airline(id: "AL-CITY", name: "City Explorers", type: "urban exploring meetup",
+                                              contact: explorerCard("City Explorers"))
+    public static let coastExplorers = Airline(id: "AL-COAST", name: "Coast Explorers", type: "kayak meetup",
+                                               contact: explorerCard("Coast Explorers"))
+
+    public static var explorerPassport: EngineDescriptor {
+        func attend(_ id: String, _ title: String, _ flight: String) -> FormRule {
+            FormRule(id: id, title: title, prompt: "Did you attend \(title)?", stamp: id, stampTitle: "Attended \(title)",
+                     when: PassportWhen(event: .flightLanded, flight: flight))
+        }
+        return EngineDescriptor(id: "sx.explorer-passport", name: "Explorer Passport", type: .contentBehavior, tier: .package,
+                                signature: Hashing.sha256(""),
+                                passport: PassportRules(
+                                    forms: [attend("sx.hike", "the New Year's Day Sunrise Hike", "FL-HIKE"),
+                                            attend("sx.city", "the Downtown Architecture Walk", "FL-CITY"),
+                                            attend("sx.kayak", "the Harbor Kayak Morning", "FL-KAYAK")],
+                                    badges: [BadgeRule(id: "sx.trailblazer", title: "Trailblazer", requires: ["sx.hike"]),
+                                             BadgeRule(id: "sx.city-walker", title: "City Walker", requires: ["sx.city"]),
+                                             BadgeRule(id: "sx.paddler", title: "Paddler", requires: ["sx.kayak"])],
+                                    credentials: [CredentialRule(id: "sx.socal-explorer", title: "SoCal Explorer",
+                                                                 levels: [CredentialLevel(level: 1, title: "Bronze", badges: 1),
+                                                                          CredentialLevel(level: 2, title: "Silver", badges: 2),
+                                                                          CredentialLevel(level: 3, title: "Gold", badges: 3)])]))
+    }
+
+    public static var exploring: HubPackage {
+        let flights = [
+            Flight(id: "FL-HIKE", airlineId: trailExplorers.id, title: "New Year's Day Sunrise Hike",
+                   description: "Easy 4-mile sunrise hike", defaultDeliverables: [], typicalDurationDays: 3),
+            Flight(id: "FL-CITY", airlineId: cityExplorers.id, title: "Downtown Architecture Walk",
+                   description: "Two-hour walking tour", defaultDeliverables: [], typicalDurationDays: 7),
+            Flight(id: "FL-KAYAK", airlineId: coastExplorers.id, title: "Harbor Kayak Morning",
+                   description: "Beginner-friendly paddle", defaultDeliverables: [], typicalDurationDays: 7)
+        ]
+        let template = JourneyTemplate(
+            id: "JT-EXP", title: "Explore SoCal", destinationTitle: "Three new outings, new friends",
+            successCriteria: ["Hike", "City walk", "Kayak"],
+            steps: [JourneyStep(flight: "FL-HIKE"), JourneyStep(flight: "FL-CITY"), JourneyStep(flight: "FL-KAYAK")])
+        return HubPackage(
+            id: "PKG-EXP", hubId: "HUB-EXP", publisher: "SoCal Explorers (fictional)", title: "SoCal Explorers",
+            summary: "Three exploring meetups run by one organizer",
+            journeyTemplates: [template], flights: flights, engines: [explorerPassport],
+            airports: [
+                Airport(id: "AP-HIKE", name: "Hiking", airlineIds: [trailExplorers.id]),
+                Airport(id: "AP-URBAN", name: "Urban Exploring", airlineIds: [cityExplorers.id]),
+                Airport(id: "AP-WATER", name: "Coast and Kayak", airlineIds: [coastExplorers.id])
+            ],
+            airlines: [trailExplorers, cityExplorers, coastExplorers])
+    }
+
+    public static var meetupOrganizer: HubFile {
+        HubFile(identity: HubIdentity(id: "socal-explorers", name: "SoCal Explorers (fictional organizer)",
+                                      summary: "Demo Meetup organizer with three groups", contact: explorerCard("SoCal Explorers")),
+                version: "1.0",
+                hubs: [Hub(id: "HUB-EXP", name: "Exploring", summary: "Get outside and meet people")],
+                packages: [exploring])
     }
 
     // MARK: Protected Estate (sample PSF package)
@@ -178,7 +392,8 @@ public enum SampleCatalog {
             id: "PKG-PE", hubId: "HUB-FF", publisher: "HCS Studio (sample)", title: "Protected Estate",
             summary: "Estate review, trust rewrite, signing and portfolio update across two firms",
             contentRefs: ["Anti-Hustle"], journeyTemplates: [template], flights: flights, engines: [decisionNudge, estatePassport],
-            airports: [Airport(id: "AP-EST", name: "Trusted Estate Partners", airlineIds: [wealthFirm.id, lawFirm.id])],
+            airports: [Airport(id: "AP-EST", name: "Estate Planning", summary: "Advisor and attorney around one family",
+                               airlineIds: [wealthFirm.id, lawFirm.id])],
             airlines: [wealthFirm, lawFirm])
     }
 }

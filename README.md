@@ -32,14 +32,16 @@ The project is in the repo, so Xcode's **Integrate → Pull** brings every new b
 
 ### Trying it
 
-- **Hub**: open Financial Freedom → Protected Estate → Approve and start journey.
+- **Hub**: open Harborview Wealth Partners (fictional) → Financial Freedom → Protected Estate → Approve and start journey.
 - **Tower → Dashboard**: tap a flight → add a Pilot → "Send .avj" shares that provider's filtered snapshot. Pull down to run the engines.
 - **Hub → Provider mode** (the same app acts as the airline): import the snapshot, compose an update, "Create reply .avj".
 - **Tower → Inbox**: import the reply; approve or reject. Blocked proposals show the engine's reason.
 - **Tower → Docs**: mark received, reviewed, then "File it". The next flight is held until you do.
 - **Tower → Atlas / Settings**: completed journeys; connectors, grants, engines (import an engine file here), Ground Crew and the event log.
 - **Journey**: the route as a map of stops. **Lounge**: private messages for tower members.
-- **Passport**: Forms waiting for your yes, Stamps (timed audit trail), Badges, Credentials and the Manifest of links. Stays on the phone.
+- **Passport**: Verify an action, Forms waiting for your yes, Stamps (timed audit trail), Badges, Credentials and the Manifest of links. Stays on the phone.
+- **Hub**: providers (identities) on top, touch and hold to pin, tap to expand their hubs; gold wings = signed. Manage hubs: import, export, remove, Reset demo.
+- **Journey**: swipe across every journey you are in.
 
 For a two-device test (you and your HCS partner): run the app on both, start the journey on yours, add your partner as crew, send them the `.avj`, they reply from their Provider tab.
 

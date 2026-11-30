@@ -1,7 +1,8 @@
-# Avalon Airport — Domain Model v0.5
+# Avalon Airport — Domain Model v0.6
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
+v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, stamps only from a human, Verify an action.
 This file is the single source of truth. Code, prompts and other AI tools read from it. Code lives in `AvalonCore/`.
 
 ## Principles
@@ -16,9 +17,17 @@ This file is the single source of truth. Code, prompts and other AI tools read f
 
 ## Hierarchy
 
-Hub (subject domain) → Airport (trusted ecosystem) → Airline (service provider, the firm) → Flight (reusable service offering) → BoardingPass (one instance of a Flight inside a Journey).
+Hub (content with specific domains of expertise) → Airport (one domain of expertise) → Airline (a service provider, with its own business card) → Flight (a service; may be delivered on another platform, e.g. a Udemy or LinkedIn Learning course, via `url`) → BoardingPass (one instance of a Flight inside a Journey).
 
-HCS hubs: Business Accelerators, Human Transformation, Society and Technology, Organizational Navigators. A PSF hub has the same structure (e.g. Financial Freedom, Physical Health, Home Repair).
+HCS hubs (default identity): Business Accelerators, Human Transformers, Organizational Navigators, Culture Futures, each with four airports (one per book or IP, e.g. Business Accelerators → Anti-Hustle → airlines Coaching and Course → flights "Anti-Hustle on Udemy" and "Anti-Hustle on LinkedIn Learning"). There is no standard set of airlines per airport. An airport may hold partner firms (agencies, clinics, doctors around one client). Enterprises (a consulting firm, a Meetup organizer) define their own hubs and airports the same way. Terminals (sub-domains) are an enterprise idea for much later.
+
+## Hub files and identity (v0.6)
+
+- **One YAML hub file per identity**: identity, version, hubs, packages (each package holds one hub's airports, airlines, flights, journey templates and engines), signature. Example: `samples/hubs/community-sample.yaml`. The shipped files live in `SampleCatalog.hubFiles`.
+- **Identity**: `shared` (an open hub with many independent providers) or a named identity (HCS, a firm) that curates its hubs. Named identities are listed at the top of the Hub screen; touch and hold pins one to the top; tapping expands its hubs. Shared hubs are listed below.
+- **Gold flight-wing pin (verified)**: a named identity whose file `signature` matches the file's fingerprint (identity, version, and every hub, airport, airline, flight, template and engine). Stand-in for real signing; HCS ships signed. How paying customers get verified comes later.
+- **Hub library** (Hub → Manage hubs): import (a file with the same identity replaces the installed one), export as YAML to edit elsewhere, remove (journeys already started keep running), restore the shipped samples, and **Reset demo** (deletes every journey, the Passport and the Atlas; hubs stay).
+- Shipped identities: HCS (verified) and fictional demo identities: a financial advisor, a medical boutique, and a Meetup organizer with three exploring meetups. All demo firms, people and numbers are made up.
 
 ## The pipeline
 
@@ -78,8 +87,8 @@ An **Engine** is a set of rules that reads Avalon's YAML. Engines decide; nothin
 
 | Part | What it is |
 |---|---|
-| Forms | One-step verification of an action. An engine asks; the person answers "Yes, I did this", "It didn't happen" or "Later". |
-| Stamps | Timed audit trail of finished actions. Hash-chained (like the Event log), so an edit or gap is detectable. Placed when a Form is verified, or by an engine when the journey itself shows the action happened. |
+| Forms | One-step verification of an action. An engine asks, or the person starts one ("Verify an action"); the person answers "Yes, I did this", "It didn't happen" or "Later". |
+| Stamps | Timed audit trail of finished actions. Hash-chained (like the Event log), so an edit or gap is detectable. **Created only by a human saying they did it** (v0.6). |
 | Badges | A collection of completed actions: a set of Stamps. |
 | Credentials | Levels reached by completing Badges (Bronze, Silver...). One record per credential; it moves up in place. Not the journey access `Credential` a Captain issues to crew. |
 | Manifest | Links to content, each personal, privately shared or public. Media is not passed through Jet-Stream: it stays on the device (copied into the app's Passport folder) or wherever the person keeps it; the Manifest only links to it. A file on the device cannot be public. |
@@ -87,12 +96,14 @@ An **Engine** is a set of rules that reads Avalon's YAML. Engines decide; nothin
 - **The Passport contains no game rules or logic.** It records what Engines ask for and ignores repeats (the same Form or Stamp at the same journey and boarding pass).
 - **Engines hold the rules** (`passport:` in an engine's YAML):
   - `forms`: id, title, prompt, stamp, stampTitle, when. A Form without `when` is asked for only by the engine's script.
-  - `stamps`: id, title, when. Placed without asking.
+  - `stamps`: id, title, when. Since v0.6 not placed automatically: the person gets a pre-filled Form ("The journey shows: ... Did you do this?") and the Stamp exists only after their yes.
   - `badges`: id, title, summary, requires (Stamp ids).
   - `credentials`: id, title, badges (Badge ids; default: the engine's own badges), levels (level, title, badges needed).
   - `when`: event (flightDeparted, flightLanded, deliverableFiled, journeyArrived), optional flight (flight id) or step (boarding pass title, for Customs steps). Engines check the journey as it is now, so a rule fires on the first check after it becomes true.
   - A script may return `{ passport: { form: "<form id>" } }` or `{ passport: { stamp: "<id>", title: "<title>" } }`.
 - Pipeline: Engine rule or script → PassportRequest → Passport Form (pop-up) → person verifies → Stamp → Engine awards Badges and Credential levels → Passport records them.
+- **Verify an action** (v0.6): a person-initiated Form on each boarding pass and in the Passport. Pick a known action (an engine's form or stamp for that flight; counts toward badges) or Other (recorded with the time, counts toward nothing until an engine recognizes it); set when it happened (not in the future); optional note; optional link to a photo or video in the person's own cloud (Instagram, Google Photos, Amazon Photos) with its visibility, attached to the stamp.
+- **One Passport and one Atlas per person, across all journeys** (v0.6). Each stamp records its journey and boarding pass.
 - Use namespaced ids (`hcs.ah-session`, `pe.trust-signed`): Stamp, Badge and Credential ids are shared across engines.
 
 ## Delay rules (default Delay engine)
@@ -147,6 +158,7 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 
 ## MVP limits
 
+- **Many journeys per device** (v0.6): one FlightTower per journey (own boarding passes, crew, credentials, event log, Lounge thread), saved one file per journey. The Journey tab swipes across journeys; the Tower tab follows the selected journey. A .avj reply goes to the journey it names.
 - One active BoardingPass per Journey at a time (dependsOn kept for later parallel flights).
 - One Hub per Journey; mixing Hubs comes later.
 - Folder shares: the iOS Files connector cannot create provider share links, so the Captain is asked to share the folder in her storage app; the grant is still recorded, expires and is logged.

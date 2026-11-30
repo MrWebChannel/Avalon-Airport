@@ -2,8 +2,9 @@ import Foundation
 import Yams
 
 // Passport rules belong to Engines, never to the Passport. An Engine reads the journey's YAML and its
-// own rules, then asks the Passport for a Form (one-step verification) or places a Stamp, and awards
-// Badges and Credential levels from the Stamps the Passport holds.
+// own rules, then asks the Passport for a Form (one-step verification), and awards Badges and Credential
+// levels from the Stamps the Passport holds. Since build 9 an Engine never places a Stamp: a `stamps`
+// rule or a script's stamp request becomes a pre-filled Form, and only the person's yes creates the Stamp.
 //
 // Rules are YAML, so enterprise customers can update them without a new app build:
 //
@@ -29,7 +30,7 @@ import Yams
 //           - { level: 1, title: Bronze, badges: 1 }
 //           - { level: 2, title: Silver, badges: 2 }
 //
-// A script can also ask for a Form or place a Stamp by returning `{ passport: { form: "<form id>" } }`
+// A script can also ask for a Form (or ask the person to confirm a stamp) by returning `{ passport: { form: "<form id>" } }`
 // or `{ passport: { stamp: "<stamp id>", title: "<stamp title>" } }`.
 
 /// What happened in the journey. Engines check the journey as it is now, so a rule fires on the first
@@ -65,7 +66,8 @@ public struct FormRule: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// A Stamp the Engine places without asking, because the journey already shows the action happened.
+/// An action the journey itself shows happened. The Passport asks the person to confirm it (pre-filled
+/// Form); the Stamp exists only after their yes.
 public struct StampRule: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var title: String
@@ -226,5 +228,42 @@ public extension EngineRunner {
             }
         }
         return awards
+    }
+}
+
+// MARK: - Known actions (for "Verify an action")
+
+/// An action an engine knows for a flight, offered in the "Verify an action" form. Verifying it places
+/// the engine's stamp, so it counts toward badges and credential levels.
+public struct KnownAction: Hashable, Identifiable, Sendable {
+    public var engineId: String
+    public var stampId: String
+    public var title: String
+    public var id: String { stampId }
+}
+
+public extension EngineRunner {
+    /// Actions the engines know for this boarding pass: forms and stamps whose rule names its flight or
+    /// step, plus script-only forms of the engines riding on it.
+    static func knownActions(for bp: BoardingPass, engines: [EngineDescriptor]) -> [KnownAction] {
+        var out: [KnownAction] = []
+        func applies(_ when: PassportWhen?) -> Bool {
+            guard let when else { return false }
+            if let flight = when.flight { return flight == bp.flightId }
+            if let step = when.step { return bp.title.caseInsensitiveCompare(step) == .orderedSame }
+            return false
+        }
+        for engine in engines {
+            guard let rules = engine.passport else { continue }
+            let rides = bp.engineIds.contains(engine.id)
+            for f in rules.forms ?? [] where applies(f.when) || (f.when == nil && rides) {
+                out.append(KnownAction(engineId: engine.id, stampId: f.stamp, title: f.stampTitle ?? f.title))
+            }
+            for st in rules.stamps ?? [] where applies(st.when) {
+                out.append(KnownAction(engineId: engine.id, stampId: st.id, title: st.title))
+            }
+        }
+        var seen = Set<String>()
+        return out.filter { seen.insert($0.stampId).inserted }
     }
 }

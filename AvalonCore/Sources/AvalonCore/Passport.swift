@@ -12,13 +12,14 @@ import Foundation
 //   Manifest     links to content: personal, privately shared or public
 //
 // The Passport holds results only. It has no game rules or logic: Engines decide when to ask for a
-// Form, place a Stamp, or award a Badge or Credential level (see PassportRules.swift). Nothing in a
+// Form or award a Badge or Credential level (see PassportRules.swift); only a person creates a Stamp. Nothing in a
 // Passport travels through Jet-Stream. Media stays on the device or where the person keeps it; the
 // Manifest only links to it.
 
 public enum PassportFormStatus: String, Codable, Sendable { case pending, verified, declined }
 
-/// Who placed a Stamp: the person, by answering a Form, or an Engine, from what the journey shows.
+/// Who placed a Stamp. Since build 9 only `person`: a stamp exists only because a human said "I did this".
+/// `engine` remains so passports saved by build 8 still load.
 public enum StampSource: String, Codable, Sendable { case person, engine }
 
 public enum ManifestVisibility: String, Codable, CaseIterable, Sendable {
@@ -52,7 +53,7 @@ public struct PassportRef: Codable, Hashable, Sendable {
     }
 }
 
-/// What an Engine asks of the Passport: show a Form, or place a Stamp.
+/// What an Engine asks of the Passport: show a Form, or (kind stamp) confirm an action the journey shows.
 public struct PassportRequest: Hashable, Sendable {
     public enum Kind: String, Codable, Sendable { case form, stamp }
     public var kind: Kind
@@ -178,25 +179,52 @@ public struct Passport: Codable, Hashable, Sendable {
 
     // MARK: Requests from Engines
 
-    /// Takes an Engine's request. A Form or Stamp already asked for at the same spot is ignored, so
-    /// Engines can ask again on every check. Returns the new Form or Stamp, if one was added.
+    /// Takes an Engine's request and turns it into a Form for the person. An Engine never places a Stamp:
+    /// a request to stamp becomes a pre-filled Form ("The journey shows ... Did you do this?"). A Form or
+    /// Stamp already asked for at the same spot is ignored, so Engines can ask again on every check.
+    /// Returns the new Form, if one was added. (`stamp` is always nil; kept for older call sites.)
     @discardableResult
     public mutating func receive(_ r: PassportRequest, at now: Date) -> (form: PassportForm?, stamp: PassportStamp?) {
+        let ruleId = r.kind == .stamp ? r.stampId : r.ruleId
+        guard !forms.contains(where: { $0.ruleId == ruleId && Self.sameSpot($0.ref, r.ref) }),
+              !stamps.contains(where: { $0.ruleId == r.stampId && Self.sameSpot($0.ref, r.ref) }) else { return (nil, nil) }
+        let prompt: String
         switch r.kind {
-        case .form:
-            guard !forms.contains(where: { $0.ruleId == r.ruleId && Self.sameSpot($0.ref, r.ref) }),
-                  !stamps.contains(where: { $0.ruleId == r.stampId && Self.sameSpot($0.ref, r.ref) }) else { return (nil, nil) }
-            let form = PassportForm(id: Ids.make("PF"), ruleId: r.ruleId, engineId: r.engineId, title: r.title,
-                                    prompt: r.prompt ?? r.title, stampId: r.stampId, stampTitle: r.stampTitle, ref: r.ref,
-                                    requestedAt: now, status: .pending, answeredAt: nil, note: nil)
-            forms.append(form)
-            return (form, nil)
-        case .stamp:
-            guard !stamps.contains(where: { $0.ruleId == r.stampId && Self.sameSpot($0.ref, r.ref) }) else { return (nil, nil) }
-            let stamp = appendStamp(ruleId: r.stampId, title: r.stampTitle, engineId: r.engineId, source: .engine,
-                                    formId: nil, ref: r.ref, at: now, note: nil)
-            return (nil, stamp)
+        case .form: prompt = r.prompt ?? r.title
+        case .stamp: prompt = "The journey shows: \(r.stampTitle). Did you do this?"
         }
+        let form = PassportForm(id: Ids.make("PF"), ruleId: ruleId, engineId: r.engineId, title: r.title,
+                                prompt: prompt, stampId: r.stampId, stampTitle: r.stampTitle, ref: r.ref,
+                                requestedAt: now, status: .pending, answeredAt: nil, note: nil)
+        forms.append(form)
+        return (form, nil)
+    }
+
+    // MARK: The person verifies an action on their own
+
+    /// "Verify an action": the person says they completed something, with no engine asking. A known
+    /// action (an engine's stamp id) counts toward badges; `stampId` nil means Other, a verified record
+    /// that counts toward nothing until an engine recognizes it. `at` is when it happened (can be earlier).
+    @discardableResult
+    public mutating func verifyAction(stampId: String?, title: String, engineId: String?, ref: PassportRef?,
+                                      happenedAt: Date, note: String? = nil, now: Date) throws -> PassportStamp {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { throw TowerError.invalid("Say what you completed") }
+        guard happenedAt <= now.addingTimeInterval(60) else { throw TowerError.invalid("That time is in the future") }
+        let rule = stampId ?? "other:" + name.lowercased()
+        if stamps.contains(where: { $0.ruleId == rule && Self.sameSpot($0.ref, ref) }) {
+            throw TowerError.invalid("You already verified this here")
+        }
+        let clean = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = (clean ?? "").isEmpty ? nil : clean
+        // The verified Form is the record that the person started this themselves.
+        let form = PassportForm(id: Ids.make("PF"), ruleId: rule, engineId: engineId ?? "person", title: name,
+                                prompt: "I completed: \(name)", stampId: rule, stampTitle: name, ref: ref,
+                                requestedAt: now, status: .verified, answeredAt: now, note: trimmed)
+        forms.removeAll { $0.stampId == rule && $0.status == .pending && Self.sameSpot($0.ref, ref) }
+        forms.append(form)
+        return appendStamp(ruleId: rule, title: name, engineId: engineId ?? "person", source: .person,
+                           formId: form.id, ref: ref, at: happenedAt, note: trimmed)
     }
 
     // MARK: The person answers a Form
