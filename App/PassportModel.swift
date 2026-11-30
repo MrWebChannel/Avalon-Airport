@@ -1,0 +1,168 @@
+import Foundation
+import AvalonCore
+
+// Passport on this device. Engines (in the FlightTower) decide when to ask for a Form or place a Stamp and
+// which Badges and Credential levels are earned; the Passport only records. Nothing here goes through
+// Jet-Stream. Files linked from the Manifest are copied into the app's own "Passport" folder on this iPhone.
+
+extension AppModel {
+
+    /// Every engine the app knows: the tower's installed engines (latest versions first) plus the engines
+    /// in the built-in packages, so badges from finished journeys still count.
+    var knownEngines: [EngineDescriptor] {
+        var seen = Set<String>()
+        var out: [EngineDescriptor] = []
+        for engine in (tower?.installedEngines ?? []) + SampleCatalog.packages.flatMap(\.engines) where !seen.contains(engine.id) {
+            seen.insert(engine.id)
+            out.append(engine)
+        }
+        return out
+    }
+
+    /// Moves what the engines ask for into the Passport, records awards, and pops up the first new Form.
+    func syncPassport() {
+        guard let tower else { return }
+        let now = Date()
+        var newForm: PassportForm?
+        var changed = false
+        for request in tower.passportRequests() {
+            let added = passport.receive(request, at: now)
+            if let form = added.form { newForm = newForm ?? form; changed = true }
+            if let stamp = added.stamp { infoMessage = "Passport stamp: \(stamp.title)"; changed = true }
+        }
+        if awardPassport() { changed = true }
+        if changed { savePassport() }
+        // Shown a moment later, so a sheet that is closing (such as Update status) is gone first.
+        if presentedFormId == nil, let newForm {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(800))
+                if self.presentedFormId == nil, self.passport.form(newForm.id)?.status == .pending {
+                    self.presentedFormId = newForm.id
+                }
+            }
+        }
+    }
+
+    /// Asks the engines which badges and credential levels the stamps now earn. Returns true if any were added.
+    @discardableResult
+    func awardPassport() -> Bool {
+        let awards = EngineRunner.passportAwards(for: passport, engines: knownEngines, now: Date())
+        guard !awards.isEmpty else { return false }
+        passport.record(awards)
+        if let badge = awards.badges.last {
+            infoMessage = "Badge earned: \(badge.title)"
+        } else if let credential = awards.credentials.last {
+            infoMessage = "\(credential.title): \(credential.levelTitle)"
+        }
+        return true
+    }
+
+    // MARK: Forms
+
+    func verifyForm(_ id: String, note: String) {
+        do {
+            let stamp = try passport.verify(formId: id, note: note, at: Date())
+            infoMessage = "Stamped: \(stamp.title)"
+            awardPassport()
+            savePassport()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        presentNextForm(after: id)
+    }
+
+    func declineForm(_ id: String, note: String) {
+        do {
+            try passport.decline(formId: id, note: note.isEmpty ? nil : note, at: Date())
+            savePassport()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        presentNextForm(after: id)
+    }
+
+    /// "Later": the Form stays in the Passport, pending.
+    func postponeForm() { presentedFormId = nil }
+
+    private func presentNextForm(after id: String) {
+        presentedFormId = passport.pendingForms.first { $0.id != id }?.id
+    }
+
+    // MARK: Manifest
+
+    func addManifestLink(title: String, url: String, visibility: ManifestVisibility, attachedTo: String?) -> Bool {
+        do {
+            try passport.addLink(title: title, location: url, visibility: visibility, attachedTo: attachedTo, at: Date())
+            savePassport()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Copies a file the person picked into the app's Passport folder and links it as personal or privately shared.
+    func addManifestFile(from url: URL, title: String, visibility: ManifestVisibility, attachedTo: String?) -> Bool {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            try FileManager.default.createDirectory(at: passportMediaFolder, withIntermediateDirectories: true)
+            let name = "\(UUID().uuidString.prefix(8))-\(url.lastPathComponent)"
+            try FileManager.default.copyItem(at: url, to: passportMediaFolder.appending(path: name))
+            let label = title.trimmingCharacters(in: .whitespaces).isEmpty ? url.deletingPathExtension().lastPathComponent : title
+            try passport.addLink(title: label, location: ManifestLink.localPrefix + name, visibility: visibility,
+                                 attachedTo: attachedTo, at: Date())
+            savePassport()
+            return true
+        } catch {
+            errorMessage = "Could not add that file: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    func removeManifestLink(_ link: ManifestLink) {
+        if let name = link.localFileName {
+            try? FileManager.default.removeItem(at: passportMediaFolder.appending(path: name))
+        }
+        passport.removeLink(link.id)
+        savePassport()
+    }
+
+    /// Where a link opens: the web address, or the copied file on this device.
+    func openURL(for link: ManifestLink) -> URL? {
+        if let name = link.localFileName { return passportMediaFolder.appending(path: name) }
+        return URL(string: link.location)
+    }
+
+    var passportMediaFolder: URL { URL.documentsDirectory.appending(path: "Passport", directoryHint: .isDirectory) }
+
+    // MARK: Persistence
+
+    func savePassport() {
+        do { try passport.save().write(to: passportURL, options: .atomic) } catch {
+            errorMessage = "Passport save failed: \(error.localizedDescription)"
+        }
+    }
+
+    func loadPassport() {
+        if let data = try? Data(contentsOf: passportURL), let saved = try? Passport.load(data) { passport = saved }
+    }
+}
+
+// MARK: - Engine files (YAML + JavaScript)
+
+extension AppModel {
+    /// Installs or updates a package engine from an engine file an enterprise customer provides.
+    func importEngine(from url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let engine = try EngineDescriptor.fromYAML(String(contentsOf: url, encoding: .utf8))
+            perform("Engine installed: \(engine.name) \(engine.version)") { t in
+                try t.installEngine(engine, by: actingMemberId)
+            }
+        } catch {
+            errorMessage = "Could not read that engine file: \(error.localizedDescription)"
+        }
+    }
+}

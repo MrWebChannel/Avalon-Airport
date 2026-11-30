@@ -228,9 +228,9 @@ struct StartJourneyView: View {
                     }
                 }
             }
-            if !package.plugins.isEmpty {
-                Section("Package plugins") {
-                    ForEach(package.plugins) { p in LabeledContent(p.name, value: p.type.rawValue) }
+            if !package.engines.isEmpty {
+                Section("Package engines") {
+                    ForEach(package.engines) { p in LabeledContent(p.name, value: p.type.rawValue) }
                 }
             }
             Section("Your journey") {
@@ -257,11 +257,13 @@ struct StartJourneyView: View {
     }
 }
 
-// MARK: - Tower settings: connectors, rules, plugins, audit trail
+// MARK: - Tower settings: connectors, rules, engines, audit trail
 
 struct TowerSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var pickingFolder = false
+    /// One importer for both pickers (two .fileImporter modifiers on one view can conflict).
+    @State private var importing = false
+    @State private var importingEngine = false
 
     var body: some View {
         @Bindable var model = model
@@ -277,7 +279,7 @@ struct TowerSettingsView: View {
                 }
                 Section("Connectors") {
                     ForEach(model.connectors) { c in LabeledContent(c.type.rawValue, value: c.rootPath.isEmpty ? c.provider : c.rootPath) }
-                    Button("Link a storage folder (Files)") { pickingFolder = true }
+                    Button("Link a storage folder (Files)") { importingEngine = false; importing = true }
                     Button("Link my calendar") { Task { await model.linkCalendar() } }
                 }
                 Section("Storage grants (read-only)") {
@@ -316,15 +318,18 @@ struct TowerSettingsView: View {
                         }
                     }
                 }
-                Section("Plugins") {
+                Section("Engines") {
                     if let tower = model.tower {
-                        ForEach(tower.engine.loadedPluginIds, id: \.self) { id in
-                            if let d = tower.engine.descriptor(id) {
+                        ForEach(tower.runner.loadedEngineIds, id: \.self) { id in
+                            if let d = tower.runner.descriptor(id) {
                                 LabeledContent(d.name, value: "\(d.type.rawValue) · \(d.tier.rawValue)")
                             }
                         }
                         Text("Run order: security, analytics, content-behavior").font(.caption).foregroundStyle(.secondary)
                     }
+                    Button("Import engine file (YAML)") { importingEngine = true; importing = true }
+                    Text("Enterprise engines are YAML rules plus JavaScript. Importing a newer version of an engine replaces the old one; its signature must match.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("Ground Crew") {
                     ForEach(model.actionRecords.prefix(20)) { r in
@@ -357,12 +362,17 @@ struct TowerSettingsView: View {
             }
         }
         .navigationTitle("Tower Settings")
-        .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result { model.linkStorage(folder: url) }
+        .fileImporter(isPresented: $importing, allowedContentTypes: importingEngine ? Self.engineTypes : [.folder]) { result in
+            guard case .success(let url) = result else { return }
+            if importingEngine { model.importEngine(from: url) } else { model.linkStorage(folder: url) }
         }
     }
 }
 
+
+extension TowerSettingsView {
+    static let engineTypes: [UTType] = [.yaml, UTType(filenameExtension: "yml") ?? .yaml, .plainText]
+}
 
 // MARK: - Flight Tower: Dashboard, Inbox, Documents, Atlas, Settings
 

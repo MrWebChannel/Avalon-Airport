@@ -1,5 +1,5 @@
 // swift-tools-version: 5.9
-// Avalon Airport core: domain model v0.3, governance engine, plugins, .avj manifests.
+// Avalon Airport core: domain model v0.3, governance, engines, passport, .avj manifests.
 // One third-party dependency: Yams, for reading and writing YAML (.avj files, flight plans).
 
 import PackageDescription

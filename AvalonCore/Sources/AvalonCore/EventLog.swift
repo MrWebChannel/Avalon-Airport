@@ -27,6 +27,7 @@ public enum EventType: String, Codable, CaseIterable, Sendable {
     case actionExecuted = "action_executed"
     case connectorLinked = "connector_linked"
     case destinationAchieved = "destination_achieved"
+    case engineInstalled = "engine_installed"
 }
 
 public struct EventActor: Codable, Hashable, Sendable {
@@ -89,7 +90,7 @@ public struct EventLog: Codable, Hashable, Sendable {
     static func hash(id: String, type: EventType, actor: EventActor, boardingPassId: String?,
                      reportedAt: Date, receivedAt: Date, payload: [String: String], previous: String?) -> String {
         let payloadText = payload.keys.sorted().map { "\($0)=\(payload[$0]!)" }.joined(separator: "&")
-        let parts = [id, type.rawValue, actor.kind.rawValue, actor.id, boardingPassId ?? "",
+        let parts = [id, type.rawValue, actor.kind.hashName, actor.id, boardingPassId ?? "",
                      String(reportedAt.timeIntervalSince1970), String(receivedAt.timeIntervalSince1970),
                      payloadText, previous ?? ""]
         let digest = SHA256.hash(data: Data(parts.joined(separator: "|").utf8))
@@ -98,7 +99,7 @@ public struct EventLog: Codable, Hashable, Sendable {
 }
 
 public enum Hashing {
-    /// Hex SHA-256, used as the stand-in signature for package plugin scripts.
+    /// Hex SHA-256, used as the stand-in signature for package engine scripts.
     public static func sha256(_ text: String) -> String {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }

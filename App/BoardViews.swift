@@ -88,7 +88,7 @@ struct BoardingPassDetailView: View {
                     if !bp.dependsOn.isEmpty {
                         LabeledContent("Depends on", value: bp.dependsOn.compactMap { journey.boardingPass($0)?.code }.joined(separator: ", "))
                     }
-                    if !bp.pluginIds.isEmpty { LabeledContent("Flight plugins", value: bp.pluginIds.joined(separator: ", ")) }
+                    if !bp.engineIds.isEmpty { LabeledContent("Flight engines", value: bp.engineIds.joined(separator: ", ")) }
                     Button("Update status or ETA") { showStatus = true }
                 }
 
@@ -133,7 +133,7 @@ struct BoardingPassDetailView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Label(f.message, systemImage: f.severity.symbol).foregroundStyle(f.severity.color)
                             if let rec = f.recommendation { Text(rec).font(.caption).foregroundStyle(.secondary) }
-                            Text("\(f.pluginId) · \(f.pluginType.rawValue)").font(.caption2).foregroundStyle(.tertiary)
+                            Text("\(f.engineId) · \(f.engineType.rawValue)").font(.caption2).foregroundStyle(.tertiary)
                         }
                     }
                 }

@@ -24,27 +24,30 @@ public struct TowerState: Codable {
     public var actionRecords: [ActionRecord] = []
     public var connectors: [Connector] = []
     public var autoApproveRules: [AutoApproveRule] = [.delayRule]
-    public var packagePlugins: [PluginDescriptor] = []
+    public var packageEngines: [EngineDescriptor] = []
     public var log = EventLog()
     /// Optional so towers saved before Build 2 still load.
     public var atlas: [AtlasEntry]? = nil
 }
 
 /// Governs one Journey. Only the FlightTower persists changes to Journey state.
-/// Humans retain authority; agents and plugins provide recommendations.
+/// Humans retain authority; agents and engines provide recommendations.
 public final class FlightTower {
     public internal(set) var state: TowerState
-    public let engine: PluginEngine
+    public let runner: EngineRunner
     public let groundCrew: GroundCrew
     public var clock: () -> Date
+    /// Forms and Stamps engine scripts asked for since the last `passportRequests()` call. Not saved:
+    /// the app moves them into the Passport right after each change.
+    public private(set) var passportOutbox: [PassportRequest] = []
 
-    public init(state: TowerState, engine: PluginEngine = PluginEngine(),
+    public init(state: TowerState, runner: EngineRunner = EngineRunner(),
                 services: GroundServices = .inMemory(), clock: @escaping () -> Date = Date.init) {
         self.state = state
-        self.engine = engine
+        self.runner = runner
         self.groundCrew = GroundCrew(services: services)
         self.clock = clock
-        for plugin in state.packagePlugins { engine.register(plugin) }
+        for engine in state.packageEngines { runner.register(engine) }
     }
 
     // MARK: Read access
@@ -66,10 +69,10 @@ public final class FlightTower {
     // MARK: Creating a journey from a package
 
     /// Approving and appending a HubPackage's JourneyTemplate creates the Journey, its BoardingPasses
-    /// (one per step, each depending on the previous) and registers the package's plugins.
+    /// (one per step, each depending on the previous) and registers the package's engines.
     public static func create(from template: JourneyTemplate, in package: HubPackage, title: String? = nil,
                               captain: TowerMember, others: [TowerMember] = [], start: Date,
-                              engine: PluginEngine = PluginEngine(), services: GroundServices = .inMemory(),
+                              runner: EngineRunner = EngineRunner(), services: GroundServices = .inMemory(),
                               clock: @escaping () -> Date = Date.init) -> FlightTower {
         var passes: [BoardingPass] = []
         var cursor = start
@@ -88,7 +91,7 @@ public final class FlightTower {
                 departedAt: nil, landedAt: nil, lastContactAt: nil,
                 dependsOn: passes.last.map { [$0.id] } ?? [],
                 crewIds: [], waypoints: [], waitingOn: nil, deliverableIds: [],
-                pluginIds: flight?.pluginIds ?? []))
+                engineIds: flight?.engineIds ?? []))
         }
         let members = [captain] + others
         let usedAirlines = Set(passes.compactMap(\.airlineId))
@@ -103,8 +106,8 @@ public final class FlightTower {
             createdAt: start, updatedAt: start)
         let controllers = members.filter { $0.role.canCommit }.map(\.id)
         var state = TowerState(journey: journey, controllerIds: controllers, activeControllerId: captain.id)
-        state.packagePlugins = package.plugins
-        let tower = FlightTower(state: state, engine: engine, services: services, clock: clock)
+        state.packageEngines = package.engines
+        let tower = FlightTower(state: state, runner: runner, services: services, clock: clock)
         tower.log(.journeyCreated, actor: EventActor(kind: .member, id: captain.id), reportedAt: start,
                   payload: ["title": journey.title, "package": package.id, "template": template.id])
         for bp in passes {
@@ -217,7 +220,7 @@ public final class FlightTower {
 
     // MARK: Proposals
 
-    /// Every change enters here. Plugins evaluate it; a block stops it. A Captain's own proposal
+    /// Every change enters here. Engines evaluate it; a block stops it. A Captain's own proposal
     /// commits at once; auto-approve rules may commit routine status changes; everything else waits
     /// for a Captain or Co-Captain, who is notified.
     @discardableResult
@@ -234,10 +237,11 @@ public final class FlightTower {
             state.journey.boardingPasses[i].lastContactAt = now   // the tower records contact
         }
 
-        let context = PluginContext(trigger: .onProposal, now: now, journey: journey, boardingPass: bp,
+        let context = EngineContext(trigger: .onProposal, now: now, journey: journey, boardingPass: bp,
                                     proposal: p, credential: credentialId.flatMap(credential))
-        let result = engine.run(context)
+        let result = runner.run(context)
         state.findings.append(contentsOf: result.findings)
+        passportOutbox.append(contentsOf: result.passportRequests)
         p.findingIds.append(contentsOf: result.findings.map(\.id))
 
         if result.blocked {
@@ -263,7 +267,7 @@ public final class FlightTower {
                                                     body: "\(where_)\(p.message)")
             }
         }
-        for raised in result.raisedProposals where p.authorType != .plugin { submit(raised) }
+        for raised in result.raisedProposals where p.authorType != .engine { submit(raised) }
         return p
     }
 
@@ -309,14 +313,14 @@ public final class FlightTower {
 
     func isAutoApprovable(_ p: Proposal) -> Bool {
         guard p.isStatusOnly, let sc = p.statusChange else { return false }
-        if state.autoApproveRules.contains(.delayRule), p.authorType == .plugin,
-           p.authorId == DelayPlugin.pluginId, sc.status == .delayed, sc.eta == nil {
+        if state.autoApproveRules.contains(.delayRule), p.authorType == .engine,
+           p.authorId == DelayEngine.engineId, sc.status == .delayed, sc.eta == nil {
             return true
         }
         if state.autoApproveRules.contains(.etaWithinGraceWindow), p.authorType == .crew, sc.status == nil,
            let newEta = sc.eta, let bp = p.boardingPassId.flatMap({ journey.boardingPass($0) }),
            bp.status != .delayed, let oldEta = bp.eta {
-            let grace = (Double(engine.setting(pluginId: DelayPlugin.pluginId, key: "graceHours") ?? "0") ?? 0) * 3600
+            let grace = (Double(runner.setting(engineId: DelayEngine.engineId, key: "graceHours") ?? "0") ?? 0) * 3600
             return grace > 0 && abs(newEta.timeIntervalSince(oldEta)) <= grace
         }
         return false
@@ -334,7 +338,7 @@ public final class FlightTower {
         log(status == .autoApproved ? .proposalAutoApproved : .proposalApproved, actor: deciderActor,
             boardingPassId: p.boardingPassId, reportedAt: now, payload: ["proposalId": p.id])
 
-        let changeActor = p.authorType == .plugin ? EventActor.tower : EventActor(kind: p.authorType, id: p.authorId)
+        let changeActor = p.authorType == .engine ? EventActor.tower : EventActor(kind: p.authorType, id: p.authorId)
         if let bpId = p.boardingPassId, let i = index(of: bpId) {
             if let sc = p.statusChange { apply(sc, to: i, actor: changeActor, reportedAt: p.reportedAt, now: now) }
             if let notice = p.deliverableNotice { recordDeliverable(notice, on: i, actor: changeActor, now: now) }
@@ -351,8 +355,9 @@ public final class FlightTower {
         for request in p.actionRequests { _ = groundCrew.execute(request, for: p, in: self) }
 
         if let bp = p.boardingPassId.flatMap({ journey.boardingPass($0) }) {
-            let result = engine.run(PluginContext(trigger: .onEvent, now: now, journey: journey, boardingPass: bp))
+            let result = runner.run(EngineContext(trigger: .onEvent, now: now, journey: journey, boardingPass: bp))
             state.findings.append(contentsOf: result.findings)
+            passportOutbox.append(contentsOf: result.passportRequests)
         }
         checkArrival(now: now)
         return p
@@ -473,20 +478,60 @@ public final class FlightTower {
 
     // MARK: Scheduled checks
 
-    /// Runs plugins for every open boarding pass (delay rules, flight checks, package plugins).
+    /// Runs engines for every open boarding pass (delay rules, flight checks, package engines).
     /// Analytics recommendations become Proposals; the delayRule auto-approves overdue flights.
     @discardableResult
-    public func tick(trigger: PluginTrigger = .onSchedule) -> [Finding] {
+    public func tick(trigger: EngineTrigger = .onSchedule) -> [Finding] {
         let now = clock()
         var all: [Finding] = []
         for bp in journey.boardingPasses where !bp.status.isTerminal {
             let current = journey.boardingPass(bp.id) ?? bp
-            let result = engine.run(PluginContext(trigger: trigger, now: now, journey: journey, boardingPass: current))
+            let result = runner.run(EngineContext(trigger: trigger, now: now, journey: journey, boardingPass: current))
             state.findings.append(contentsOf: result.findings)
+            passportOutbox.append(contentsOf: result.passportRequests)
             all.append(contentsOf: result.findings)
             for raised in result.raisedProposals { submit(raised) }
         }
         return all
+    }
+
+    // MARK: Passport (the engines ask; the person's Passport records)
+
+    /// Forms and Stamps the engines call for now: what scripts asked for since the last call, plus what the
+    /// engines' Passport rules find in the journey. The Passport ignores anything it already has.
+    public func passportRequests() -> [PassportRequest] {
+        let out = passportOutbox + runner.passportRequests(for: journey)
+        passportOutbox = []
+        return out
+    }
+
+    /// The package engines installed on this tower (each one's latest version).
+    public var installedEngines: [EngineDescriptor] { runner.packageEngines.values.sorted { $0.id < $1.id } }
+
+    // MARK: Engine files (enterprise updates)
+
+    /// Installs or updates a package engine from an engine file (YAML + JavaScript). Captain or Co-Captain
+    /// only. The signature must match. If the file names flights, the engine rides on those flights.
+    public func installEngine(_ descriptor: EngineDescriptor, by memberId: String) throws {
+        let member = try requireCommitter(memberId)
+        var engine = descriptor
+        engine.tier = .package
+        guard runner.register(engine) else {
+            throw TowerError.invalid(runner.rejection(engine.id) ?? "Engine was rejected")
+        }
+        let previous = state.packageEngines.first { $0.id == engine.id }?.version
+        state.packageEngines.removeAll { $0.id == engine.id }
+        state.packageEngines.append(engine)
+        var attached: [String] = []
+        for i in state.journey.boardingPasses.indices {
+            guard let flightId = state.journey.boardingPasses[i].flightId, engine.flights?.contains(flightId) == true,
+                  !state.journey.boardingPasses[i].engineIds.contains(engine.id) else { continue }
+            state.journey.boardingPasses[i].engineIds.append(engine.id)
+            attached.append(state.journey.boardingPasses[i].code)
+        }
+        log(.engineInstalled, actor: EventActor(kind: .member, id: member.id), reportedAt: clock(),
+            payload: ["engine": engine.id, "version": engine.version, "previousVersion": previous ?? "",
+                      "flights": attached.joined(separator: ",")])
     }
 
     private func checkArrival(now: Date) {
@@ -530,8 +575,8 @@ public final class FlightTower {
 
     public static func load(_ data: Data, services: GroundServices = .inMemory(),
                             clock: @escaping () -> Date = Date.init) throws -> FlightTower {
-        let decoder = JSONDecoder()
-        let state = try decoder.decode(TowerState.self, from: data)
+        // Also reads towers saved before build 8 (when engines were called plugins).
+        let state = try LegacyKeys.jsonDecoder().decode(TowerState.self, from: data)
         return FlightTower(state: state, services: services, clock: clock)
     }
 }

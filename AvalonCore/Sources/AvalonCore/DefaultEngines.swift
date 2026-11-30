@@ -1,17 +1,17 @@
 import Foundation
 
-// Default plugins ship in the app, always run, and always win over package plugins.
+// Default engines ship in the app, always run, and always win over package engines.
 // Security covers permissions, visibility and journey governance (the board's SECURITY list),
-// so the flight checks that hold a flight are a security-type plugin and may block.
+// so the flight checks that hold a flight are a security-type engine and may block.
 
 private let accessActions: Set<ActionType> = [.shareFolderLink, .revokeFolderLink, .issueCredential, .revokeCredential]
 
 /// Permissions, credentials, access control and delay accountability.
-public struct SecurityPlugin: NativePlugin {
-    public var descriptor = PluginDescriptor(id: "avalon.security", name: "Security", type: .security, tier: .default)
+public struct SecurityEngine: NativeEngine {
+    public var descriptor = EngineDescriptor(id: "avalon.security", name: "Security", type: .security, tier: .default)
     public init() {}
 
-    public func evaluate(_ c: PluginContext) -> [FindingDraft] {
+    public func evaluate(_ c: EngineContext) -> [FindingDraft] {
         guard c.trigger == .onProposal, let p = c.proposal else { return [] }
         var out: [FindingDraft] = []
 
@@ -39,9 +39,9 @@ public struct SecurityPlugin: NativePlugin {
             if member.role == .passenger || member.role == .observer {
                 out.append(FindingDraft(.block, "\(member.role.rawValue.capitalized)s cannot propose changes"))
             }
-        case .plugin, .tower:
+        case .engine, .tower:
             if p.actionRequests.contains(where: { accessActions.contains($0.type) }) {
-                out.append(FindingDraft(.block, "Plugins cannot request access changes"))
+                out.append(FindingDraft(.block, "Engines cannot request access changes"))
             }
         case .concierge:
             if p.actionRequests.contains(where: { accessActions.contains($0.type) }) {
@@ -64,11 +64,11 @@ public struct SecurityPlugin: NativePlugin {
 }
 
 /// Pre-flight, in-flight and landing checks.
-public struct FlightChecksPlugin: NativePlugin {
-    public var descriptor = PluginDescriptor(id: "avalon.flightchecks", name: "Flight checks", type: .security, tier: .default)
+public struct FlightChecksEngine: NativeEngine {
+    public var descriptor = EngineDescriptor(id: "avalon.flightchecks", name: "Flight checks", type: .security, tier: .default)
     public init() {}
 
-    public func evaluate(_ c: PluginContext) -> [FindingDraft] {
+    public func evaluate(_ c: EngineContext) -> [FindingDraft] {
         guard let bp = c.boardingPass else { return [] }
         switch c.trigger {
         case .onProposal:
@@ -86,7 +86,7 @@ public struct FlightChecksPlugin: NativePlugin {
         }
     }
 
-    private func preFlight(_ bp: BoardingPass, _ c: PluginContext) -> [FindingDraft] {
+    private func preFlight(_ bp: BoardingPass, _ c: EngineContext) -> [FindingDraft] {
         var out: [FindingDraft] = []
         for depId in bp.dependsOn {
             guard let dep = c.journey.boardingPass(depId) else { continue }
@@ -108,7 +108,7 @@ public struct FlightChecksPlugin: NativePlugin {
         return out
     }
 
-    private func landing(_ bp: BoardingPass, _ c: PluginContext) -> [FindingDraft] {
+    private func landing(_ bp: BoardingPass, _ c: EngineContext) -> [FindingDraft] {
         let sent = !bp.deliverableIds.isEmpty || c.proposal?.deliverableNotice != nil
         if bp.kind == .flight && !sent {
             return [FindingDraft(.warning, "\(bp.code) is landing with no deliverable sent")]
@@ -116,7 +116,7 @@ public struct FlightChecksPlugin: NativePlugin {
         return [FindingDraft(.info, "\(bp.code) landing: Captain review of the deliverable is pending")]
     }
 
-    private func inFlight(_ bp: BoardingPass, _ c: PluginContext) -> [FindingDraft] {
+    private func inFlight(_ bp: BoardingPass, _ c: EngineContext) -> [FindingDraft] {
         let active: [FlightStatus] = [.departed, .inFlight, .holding, .delayed]
         guard active.contains(bp.status) else { return [] }
         return bp.waypoints
@@ -125,14 +125,14 @@ public struct FlightChecksPlugin: NativePlugin {
     }
 }
 
-/// Delay rules from v0.2, now a default analytics plugin. Settings: graceHours, staleContactDays.
-public struct DelayPlugin: NativePlugin {
-    public static let pluginId = "avalon.delay"
-    public var descriptor = PluginDescriptor(id: DelayPlugin.pluginId, name: "Delay rules", type: .analytics,
+/// Delay rules from v0.2, now a default analytics engine. Settings: graceHours, staleContactDays.
+public struct DelayEngine: NativeEngine {
+    public static let engineId = "avalon.delay"
+    public var descriptor = EngineDescriptor(id: DelayEngine.engineId, name: "Delay rules", type: .analytics,
                                              tier: .default, settings: ["graceHours": "0", "staleContactDays": "7"])
     public init() {}
 
-    public func evaluate(_ c: PluginContext) -> [FindingDraft] {
+    public func evaluate(_ c: EngineContext) -> [FindingDraft] {
         guard c.trigger == .onSchedule || c.trigger == .onAppOpen,
               let bp = c.boardingPass, !bp.status.isTerminal, bp.status != .proposed, bp.status != .cancelled
         else { return [] }
@@ -153,7 +153,7 @@ public struct DelayPlugin: NativePlugin {
             out.append(FindingDraft(.warning, "No contact from aircraft \(bp.code) for over \(staleDays) days"))
         }
         // Rule 5: delays pass down the dependsOn chain.
-        if let blocker = DelayPlugin.upstreamDelay(of: bp, in: c.journey) {
+        if let blocker = DelayEngine.upstreamDelay(of: bp, in: c.journey) {
             out.append(FindingDraft(.info, "\(bp.code) delayed by \(blocker.code)"))
         }
         // ETA drift.

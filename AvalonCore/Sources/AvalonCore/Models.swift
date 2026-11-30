@@ -1,6 +1,6 @@
 import Foundation
 
-// Avalon Airport domain model v0.3.
+// Avalon Airport domain model v0.5.
 // Source of truth: spec/domain-model.md and the "Domain Model v0.3" area of the Miro board.
 // The client owns the airport, one device writes, nothing is overwritten,
 // every delay names its bottleneck, and a human reviews every document.
@@ -46,7 +46,22 @@ public enum DeliverableStatus: String, Codable, CaseIterable, Sendable { case se
 public enum ProposalStatus: String, Codable, Sendable {
     case pending, approved, rejected, autoApproved, blocked
 }
-public enum AuthorType: String, Codable, Sendable { case crew, member, plugin, concierge, tower }
+public enum AuthorType: String, Codable, Sendable {
+    case crew, member, engine, concierge, tower
+
+    /// Files from build 7 and earlier say "plugin"; they read as `engine`.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        if raw == "plugin" { self = .engine; return }
+        guard let value = AuthorType(rawValue: raw) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown author type \(raw)"))
+        }
+        self = value
+    }
+
+    /// The name used inside event hashes. Engines keep the pre-build-8 name so older event logs still verify.
+    var hashName: String { self == .engine ? "plugin" : rawValue }
+}
 
 public enum ActionType: String, Codable, CaseIterable, Sendable {
     case notify, addCalendarEvent, verifyDeliverable, shareFolderLink, revokeFolderLink
@@ -66,8 +81,8 @@ public enum FindingSeverity: String, Codable, CaseIterable, Comparable, Sendable
     public static func < (a: Self, b: Self) -> Bool { a.rank < b.rank }
 }
 
-/// The three plugin types. The PluginEngine orders plugins by type and limits what each may output.
-public enum PluginType: String, Codable, CaseIterable, Sendable {
+/// The three engine types. The EngineRunner orders engines by type and limits what each may output.
+public enum EngineType: String, Codable, CaseIterable, Sendable {
     case security, analytics, contentBehavior
 
     /// runOrder: security, analytics, contentBehavior
@@ -87,11 +102,11 @@ public enum PluginType: String, Codable, CaseIterable, Sendable {
         case .contentBehavior: return .info
         }
     }
-    /// Only analytics plugins may turn a recommendation into a Proposal.
+    /// Only analytics engines may turn a recommendation into a Proposal.
     public var mayRaiseProposal: Bool { self == .analytics }
 }
 
-public enum PluginTier: String, Codable, Sendable { case `default`, package }
+public enum EngineTier: String, Codable, Sendable { case `default`, package }
 
 public enum ConnectorType: String, Codable, Sendable { case storage, calendar }
 public enum ConnectorStatus: String, Codable, Sendable { case linked, expired, revoked }
@@ -210,14 +225,14 @@ public struct Flight: Codable, Identifiable, Hashable, Sendable {
     public var description: String
     public var defaultDeliverables: [String]
     public var typicalDurationDays: Int
-    public var pluginIds: [String]
+    public var engineIds: [String]
     public var version: String
     public init(id: String, airlineId: String, title: String, description: String,
                 defaultDeliverables: [String], typicalDurationDays: Int,
-                pluginIds: [String] = [], version: String = "1.0") {
+                engineIds: [String] = [], version: String = "1.0") {
         self.id = id; self.airlineId = airlineId; self.title = title; self.description = description
         self.defaultDeliverables = defaultDeliverables; self.typicalDurationDays = typicalDurationDays
-        self.pluginIds = pluginIds; self.version = version
+        self.engineIds = engineIds; self.version = version
     }
 }
 
@@ -246,26 +261,34 @@ public struct JourneyTemplate: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// Describes a plugin. Default plugins ship in the app; package plugins arrive in a HubPackage
-/// as YAML settings plus a JavaScript `evaluate(context)` function.
-public struct PluginDescriptor: Codable, Identifiable, Hashable, Sendable {
+/// Describes an Engine: the rules that read Avalon's YAML. Default engines ship in the app; package engines
+/// arrive in a HubPackage or as an engine file an enterprise customer updates: YAML settings and Passport
+/// rules plus a JavaScript `evaluate(context)` function.
+public struct EngineDescriptor: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var name: String
-    public var type: PluginType
-    public var tier: PluginTier
+    public var type: EngineType
+    public var tier: EngineTier
     public var version: String
-    /// SHA-256 of `script`, hex. Stand-in for real code signing; checked before a package plugin runs.
+    /// SHA-256 of `script` (of an empty string when there is no script), hex. Stand-in for real code
+    /// signing; checked before a package engine runs.
     public var signature: String?
     public var settings: [String: String]
     public var script: String?
-    public init(id: String, name: String, type: PluginType, tier: PluginTier, version: String = "1.0",
-                signature: String? = nil, settings: [String: String] = [:], script: String? = nil) {
+    /// When to ask for a Passport Form, place a Stamp, award a Badge or raise a Credential level.
+    public var passport: PassportRules?
+    /// Flights (by flight id) this engine rides on when it is installed from a file.
+    public var flights: [String]?
+    public init(id: String, name: String, type: EngineType, tier: EngineTier, version: String = "1.0",
+                signature: String? = nil, settings: [String: String] = [:], script: String? = nil,
+                passport: PassportRules? = nil, flights: [String]? = nil) {
         self.id = id; self.name = name; self.type = type; self.tier = tier; self.version = version
         self.signature = signature; self.settings = settings; self.script = script
+        self.passport = passport; self.flights = flights
     }
 }
 
-/// The sellable bundle: content, journey templates, flights, plugins and connected providers.
+/// The sellable bundle: content, journey templates, flights, engines and connected providers.
 public struct HubPackage: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var hubId: String
@@ -276,17 +299,17 @@ public struct HubPackage: Codable, Identifiable, Hashable, Sendable {
     public var contentRefs: [String]
     public var journeyTemplates: [JourneyTemplate]
     public var flights: [Flight]
-    public var plugins: [PluginDescriptor]
+    public var engines: [EngineDescriptor]
     public var airports: [Airport]
     public var airlines: [Airline]
     public var customizedFor: String?
     public init(id: String, hubId: String, publisher: String, title: String, summary: String, version: String = "1.0",
                 contentRefs: [String] = [], journeyTemplates: [JourneyTemplate] = [], flights: [Flight] = [],
-                plugins: [PluginDescriptor] = [], airports: [Airport] = [], airlines: [Airline] = [],
+                engines: [EngineDescriptor] = [], airports: [Airport] = [], airlines: [Airline] = [],
                 customizedFor: String? = nil) {
         self.id = id; self.hubId = hubId; self.publisher = publisher; self.title = title; self.summary = summary
         self.version = version; self.contentRefs = contentRefs; self.journeyTemplates = journeyTemplates
-        self.flights = flights; self.plugins = plugins; self.airports = airports; self.airlines = airlines
+        self.flights = flights; self.engines = engines; self.airports = airports; self.airlines = airlines
         self.customizedFor = customizedFor
     }
 }
@@ -334,7 +357,7 @@ public struct BoardingPass: Codable, Identifiable, Hashable, Sendable {
     public var waypoints: [Waypoint]
     public var waitingOn: WaitingOn?
     public var deliverableIds: [String]
-    public var pluginIds: [String]
+    public var engineIds: [String]
 }
 
 public struct Deliverable: Codable, Identifiable, Hashable, Sendable {
@@ -497,7 +520,7 @@ public struct ActionRequest: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// Every change from crew, plugins or the Concierge enters the FlightTower as a Proposal.
+/// Every change from crew, engines or the Concierge enters the FlightTower as a Proposal.
 public struct Proposal: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var boardingPassId: String?
@@ -543,8 +566,8 @@ public struct ActionRecord: Codable, Identifiable, Hashable, Sendable {
 
 public struct Finding: Codable, Identifiable, Hashable, Sendable {
     public var id: String
-    public var pluginId: String
-    public var pluginType: PluginType
+    public var engineId: String
+    public var engineType: EngineType
     public var boardingPassId: String?
     public var proposalId: String?
     public var severity: FindingSeverity
@@ -554,7 +577,7 @@ public struct Finding: Codable, Identifiable, Hashable, Sendable {
 }
 
 public enum AutoApproveRule: String, Codable, CaseIterable, Sendable {
-    /// Delay plugin proposals that mark an overdue flight delayed.
+    /// Delay engine proposals that mark an overdue flight delayed.
     case delayRule
     /// ETA changes by crew that stay inside the grace window of the current ETA.
     case etaWithinGraceWindow
