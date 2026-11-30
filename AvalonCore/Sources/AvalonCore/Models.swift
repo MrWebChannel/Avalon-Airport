@@ -1,6 +1,6 @@
 import Foundation
 
-// Avalon Airport domain model v0.5.
+// Avalon Airport domain model v0.6.
 // Source of truth: spec/domain-model.md and the "Domain Model v0.3" area of the Miro board.
 // The client owns the airport, one device writes, nothing is overwritten,
 // every delay names its bottleneck, and a human reviews every document.
@@ -151,18 +151,20 @@ public struct Airline: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// A curated ecosystem of trusted Airlines within a Hub.
+/// One domain of expertise inside a Hub, with the Airlines (service providers) that serve it.
 public struct Airport: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var name: String
+    /// One line under the name, e.g. "Persuasion and Sales success without stress".
+    public var summary: String?
     public var airlineIds: [String]
     public var contact: BusinessContact?
-    public init(id: String, name: String, airlineIds: [String], contact: BusinessContact? = nil) {
-        self.id = id; self.name = name; self.airlineIds = airlineIds; self.contact = contact
+    public init(id: String, name: String, summary: String? = nil, airlineIds: [String] = [], contact: BusinessContact? = nil) {
+        self.id = id; self.name = name; self.summary = summary; self.airlineIds = airlineIds; self.contact = contact
     }
 }
 
-/// A knowledge and service domain.
+/// Content with specific domains of expertise. Each domain is an Airport.
 public struct Hub: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var name: String
@@ -227,12 +229,15 @@ public struct Flight: Codable, Identifiable, Hashable, Sendable {
     public var typicalDurationDays: Int
     public var engineIds: [String]
     public var version: String
+    /// Where the service is delivered when it lives on another platform (a Udemy or LinkedIn Learning
+    /// course page). https only. Optional.
+    public var url: String?
     public init(id: String, airlineId: String, title: String, description: String,
                 defaultDeliverables: [String], typicalDurationDays: Int,
-                engineIds: [String] = [], version: String = "1.0") {
+                engineIds: [String] = [], version: String = "1.0", url: String? = nil) {
         self.id = id; self.airlineId = airlineId; self.title = title; self.description = description
         self.defaultDeliverables = defaultDeliverables; self.typicalDurationDays = typicalDurationDays
-        self.engineIds = engineIds; self.version = version
+        self.engineIds = engineIds; self.version = version; self.url = url
     }
 }
 
@@ -275,7 +280,7 @@ public struct EngineDescriptor: Codable, Identifiable, Hashable, Sendable {
     public var signature: String?
     public var settings: [String: String]
     public var script: String?
-    /// When to ask for a Passport Form, place a Stamp, award a Badge or raise a Credential level.
+    /// When to ask for a Passport Form, award a Badge or raise a Credential level.
     public var passport: PassportRules?
     /// Flights (by flight id) this engine rides on when it is installed from a file.
     public var flights: [String]?

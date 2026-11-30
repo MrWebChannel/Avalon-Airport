@@ -2,6 +2,23 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 9 · 2026-11-30 · Claude
+
+- **Hubs come from hub files, one per identity.** Hub → Manage hubs: import a hub file (YAML), export any hub to edit it elsewhere and import it again, remove a hub (journeys already started keep running), restore the samples. Example: `samples/hubs/community-sample.yaml`.
+- **Hub screen grouped by identity.** Providers (HCS and firms) are listed on top; touch and hold to pin one to the top (HCS is pinned by default); tap to expand its hubs. Shared hubs (many independent providers) are listed below. A hub opens to its airports (domains of expertise), each airport to its airlines with their business cards and flights.
+- **Gold flight-wing pin** on identities whose hub file is signed by its owner (stand-in signing). HCS ships signed; the demo identities do not.
+- **HCS: four hubs, sixteen airports**, named as in your list: Business Accelerators, Human Transformers, Organizational Navigators, Culture Futures. Anti-Hustle has the Coaching and Course airlines; the Course airline has the Udemy and LinkedIn Learning flights. New journey: Learn Anti-Hustle.
+- **Fictional demo identities:** Harborview Wealth Partners (financial advisor, Protected Estate), Seabright Concierge Medicine (medical boutique, Heart Health Check), SoCal Explorers (Meetup organizer with three exploring meetups, Explore SoCal). Every firm, person and number is made up.
+- **Many journeys at once.** Starting a journey no longer replaces the one you have. The Journey tab swipes across all your journeys; the Tower tab follows the selected one (a menu at the top switches when you have more than one). The Tower badge totals all journeys. Your build 8 journey moves over automatically.
+- **One Passport and one Atlas across all journeys.**
+- **Stamps only from a human.** Engines no longer place stamps: what the journey shows becomes a pre-filled Form ("The journey shows: Trust reviewed and signed. Did you do this?").
+- **Verify an action:** on each flight (Passport section) and at the top of the Passport. Pick a known action (counts toward badges) or Other, set when it happened, add a note and an optional photo or video link with its visibility. "Yes, I did this" places a timed stamp.
+- **Reset demo** (Manage hubs): deletes every journey, the Passport and the Atlas; hubs stay.
+- Core 0.7.0, schema 0.6, spec v0.6: `HubFile`, `HubIdentity`, `Airport.summary`, `Flight.url`, `Passport.verifyAction`, `EngineRunner.knownActions`. 9 new tests. No project setting changes. New app files: `App/HubLibrary.swift`, `App/HubViews.swift`, `App/VerifyViews.swift`.
+- **Later:** Face ID to confirm a stamp; real signing and paid verification for the gold wings.
+- **Test (simulator):** splash shows **Build 9**. Hub: HCS is on top with gold wings; tap it, open Business Accelerators, check the four airports, open Anti-Hustle. Start **Learn Anti-Hustle**, then go back and start **Explore SoCal** (SoCal Explorers) and **Heart Health Check** (Seabright). Journey tab: swipe across the three. On the Explore SoCal journey, tap the hike, add a Pilot, set it departed and then landed: the "Did you attend..." form pops up; say yes, and the Passport shows the stamp, the **Trailblazer** badge and **SoCal Explorer: Bronze**. Tap any flight → Verify an action → Other → "Attended the kickoff call" → Yes. Then drag `samples/hubs/community-sample.yaml` from the repo onto the simulator, save it in Files, and import it in Hub → Manage hubs: a Shared hubs section appears.
+- **Not verified:** written without a Swift compiler or simulator here; the GitHub check is the first compile.
+
 ## Build 8 · 2026-11-29 · Claude
 
 - **"Plugin" is now "Engine"** everywhere: code, YAML, screens and docs. An Engine is the set of rules that reads Avalon's YAML. Towers saved by build 7 and older `.avj` files still load (old key names are read as the new ones, and older event logs still verify).

@@ -71,13 +71,17 @@ extension AvalonCoreTests {
         XCTAssertEqual(passport.credentials.first?.levelTitle, "Started")
         let firstAwarded = try XCTUnwrap(passport.credentials.first?.firstAwardedAt)
 
-        // The engine places a stamp on its own when the journey shows the signing is done.
+        // The journey shows the signing is done: the engine asks the person to confirm. No stamp until they do.
         clock.advance(days: 3)
         _ = tower.submit(Proposal(boardingPassId: sign.id, authorId: captain.id, authorType: .member,
                                   reportedAt: clock.now, message: "signed", statusChange: StatusChange(status: .landed)))
         syncPassport(&passport)
-        let engineStamp = try XCTUnwrap(passport.stamps.first { $0.ruleId == "pe.trust-signed" })
-        XCTAssertEqual(engineStamp.source, .engine)
+        XCTAssertFalse(passport.hasStamp("pe.trust-signed"), "Engines never stamp")
+        let confirm = try XCTUnwrap(passport.pendingForms.first { $0.stampId == "pe.trust-signed" })
+        XCTAssertTrue(confirm.prompt.contains("Did you do this?"))
+        let stamp = try passport.verify(formId: confirm.id, at: clock.now)
+        XCTAssertEqual(stamp.source, .person)
+        syncPassport(&passport)
         XCTAssertEqual(Set(passport.badges.map(\.ruleId)), ["pe.estate-in-motion", "pe.trust-signed"])
         XCTAssertEqual(passport.credentials.count, 1, "A credential moves up in place")
         XCTAssertEqual(passport.credentials.first?.level, 2)
@@ -206,5 +210,41 @@ extension AvalonCoreTests {
         let yaml = try tower.snapshotManifest(for: attorneyCred.id).yaml().replacingOccurrences(of: "engineIds:", with: "pluginIds:")
         let manifest = try Manifest.fromYAML(yaml)
         XCTAssertEqual(manifest.snapshot?.boardingPasses.first { $0.id == trust.id }?.engineIds, ["hcs.decision-nudge"])
+    }
+
+    // MARK: Verify an action (build 9)
+
+    func testAPersonCanVerifyAKnownActionOnTheirOwn() throws {
+        var passport = Passport()
+        let actions = EngineRunner.knownActions(for: review, engines: tower.installedEngines)
+        XCTAssertEqual(actions.map(\.stampId), ["pe.advisor-meeting"])
+        let ref = EngineRunner.ref(for: review, in: tower.journey)
+        let yesterday = clock.now.addingTimeInterval(-86_400)
+        let stamp = try passport.verifyAction(stampId: actions[0].stampId, title: actions[0].title,
+                                              engineId: actions[0].engineId, ref: ref, happenedAt: yesterday,
+                                              note: "Zoom", now: clock.now)
+        XCTAssertEqual(stamp.at, yesterday)
+        XCTAssertEqual(stamp.source, .person)
+        XCTAssertEqual(passport.forms.last?.status, .verified)
+        XCTAssertThrowsError(try passport.verifyAction(stampId: actions[0].stampId, title: actions[0].title,
+                                                       engineId: actions[0].engineId, ref: ref, happenedAt: clock.now,
+                                                       now: clock.now), "Once per spot")
+        // The engine no longer asks for what the person already verified.
+        try completeReview()
+        syncPassport(&passport)
+        XCTAssertTrue(passport.pendingForms.isEmpty)
+    }
+
+    func testOtherActionsAreRecordedButCountForNothing() throws {
+        var passport = Passport()
+        try passport.verifyAction(stampId: nil, title: "Read the trust summary aloud", engineId: nil, ref: nil,
+                                  happenedAt: clock.now, now: clock.now)
+        XCTAssertEqual(passport.stamps.first?.ruleId, "other:read the trust summary aloud")
+        XCTAssertTrue(EngineRunner.passportAwards(for: passport, engines: tower.installedEngines, now: clock.now).isEmpty)
+        XCTAssertThrowsError(try passport.verifyAction(stampId: nil, title: "  ", engineId: nil, ref: nil,
+                                                       happenedAt: clock.now, now: clock.now))
+        XCTAssertThrowsError(try passport.verifyAction(stampId: nil, title: "Tomorrow's call", engineId: nil, ref: nil,
+                                                       happenedAt: clock.now.addingTimeInterval(86_400), now: clock.now))
+        XCTAssertNil(passport.verifyStamps())
     }
 }

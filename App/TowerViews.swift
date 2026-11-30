@@ -148,49 +148,7 @@ struct DeliverablesView: View {
     }
 }
 
-// MARK: - Airport Hub: hubs, packages and provider mode
-
-struct HubView: View {
-    var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    ProviderView()
-                } label: {
-                    Label("Flights I operate for other Captains", systemImage: "briefcase")
-                }
-            } header: {
-                Text("Provider mode")
-            } footer: {
-                Text("Import a .avj a Captain sent you, propose updates, send the reply back.")
-            }
-            ForEach(SampleCatalog.hubs) { hub in
-                let packages = SampleCatalog.packages.filter { $0.hubId == hub.id }
-                Section {
-                    if packages.isEmpty { Text("No packages yet").font(.footnote).foregroundStyle(.secondary) }
-                    ForEach(packages) { pkg in
-                        ForEach(pkg.journeyTemplates) { template in
-                            NavigationLink {
-                                StartJourneyView(package: pkg, template: template)
-                            } label: {
-                                VStack(alignment: .leading) {
-                                    Text(template.title).font(.headline)
-                                    Text("\(pkg.title) · \(pkg.publisher)").font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                    if let card = hub.contact, !card.isEmpty { BusinessCardView(card: card, caption: "Hub") }
-                } header: {
-                    Text(hub.name)
-                } footer: {
-                    Text(hub.summary)
-                }
-            }
-        }
-        .navigationTitle("Airport Hub")
-    }
-}
+// The Hub screen moved to HubViews.swift in build 9.
 
 struct StartJourneyView: View {
     @Environment(AppModel.self) private var model
@@ -201,7 +159,6 @@ struct StartJourneyView: View {
     @State private var title = ""
     @State private var captainName = ""
     @State private var coCaptainName = ""
-    @State private var confirmReplace = false
 
     var body: some View {
         Form {
@@ -238,17 +195,11 @@ struct StartJourneyView: View {
                 TextField("Captain (you)", text: $captainName)
                 TextField("Co-Captain (optional)", text: $coCaptainName)
             }
-            Button("Approve and start journey") {
-                if model.journey != nil { confirmReplace = true } else { start() }
-            }
+            Button("Approve and start journey") { start() }
         }
         .navigationTitle(template.title)
         // The onboarding name is the Captain by default.
         .onAppear { if captainName.isEmpty, jet.isSignedIn { captainName = jet.myName } }
-        .confirmationDialog("This replaces the journey on this device (MVP holds one journey).",
-                            isPresented: $confirmReplace, titleVisibility: .visible) {
-            Button("Replace journey", role: .destructive) { start() }
-        }
     }
 
     private func start() {
@@ -355,7 +306,7 @@ struct TowerSettingsView: View {
                     }
                 }
                 Section {
-                    Button("Delete this journey", role: .destructive) { model.resetJourney() }
+                    Button("Delete this journey", role: .destructive) { model.deleteSelectedJourney() }
                 }
             } else {
                 NoJourneyView()
@@ -396,13 +347,27 @@ struct FlightTowerView: View {
             }
         }
         .safeAreaInset(edge: .top) {
-            Picker("Section", selection: $section) {
-                ForEach(TowerSection.allCases) { s in
-                    Text(s == .inbox && !model.pending.isEmpty ? "Inbox \(model.pending.count)" : s.rawValue).tag(s)
+            VStack(spacing: 6) {
+                // The Tower follows the selected journey; switch here or by swiping in the Journey tab.
+                if model.journeys.count > 1, let current = model.journey {
+                    Menu {
+                        ForEach(model.journeys) { j in
+                            Button { model.selectJourney(j.id) } label: {
+                                if j.id == current.id { Label(j.title, systemImage: "checkmark") } else { Text(j.title) }
+                            }
+                        }
+                    } label: {
+                        Label(current.title, systemImage: "chevron.up.chevron.down").font(.subheadline.bold())
+                    }
                 }
+                Picker("Section", selection: $section) {
+                    ForEach(TowerSection.allCases) { s in
+                        Text(s == .inbox && !model.pending.isEmpty ? "Inbox \(model.pending.count)" : s.rawValue).tag(s)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
             .padding(.bottom, 6)
             .background(.bar)
         }

@@ -76,6 +76,7 @@ struct BoardingPassDetailView: View {
     @State private var shareItem: ShareItem?
     @State private var showAddCrew = false
     @State private var showStatus = false
+    @State private var showVerify = false
 
     var body: some View {
         if let journey = model.journey, let bp = journey.boardingPass(boardingPassId) {
@@ -126,6 +127,14 @@ struct BoardingPassDetailView: View {
                     }
                 }
 
+                Section {
+                    Button { showVerify = true } label: { Label("Verify an action", systemImage: "checkmark.seal") }
+                } header: {
+                    Text("Passport")
+                } footer: {
+                    Text("Say you completed something on this flight, such as attending a call. You get a timed stamp.")
+                }
+
                 Section("Findings") {
                     let findings = model.findings(for: bp.id)
                     if findings.isEmpty { Text("None yet. Run checks from the board.").foregroundStyle(.secondary) }
@@ -142,6 +151,7 @@ struct BoardingPassDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showAddCrew) { AddCrewView(boardingPass: bp) }
             .sheet(isPresented: $showStatus) { StatusChangeView(boardingPass: bp) }
+            .sheet(isPresented: $showVerify) { VerifyActionView(journeyId: journey.id, boardingPassId: bp.id) }
             .sheet(item: $shareItem) { item in ShareSheetView(url: item.url) }
         } else {
             NoJourneyView()
@@ -156,11 +166,12 @@ struct ShareItem: Identifiable {
 
 struct ShareSheetView: View {
     let url: URL
+    var note = "Send this file by Messages, email or AirDrop. It only contains what this credential may see."
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "doc.badge.arrow.up").font(.largeTitle)
             Text(url.lastPathComponent).font(.headline)
-            Text("Send this file by Messages, email or AirDrop. It only contains what this credential may see.")
+            Text(note)
                 .font(.footnote).multilineTextAlignment(.center).foregroundStyle(.secondary)
             ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                 .buttonStyle(.borderedProminent)
@@ -251,40 +262,69 @@ struct StatusChangeView: View {
     }
 }
 
+// MARK: - Journeys: swipe across every journey you are in
+
+/// One page per journey. Swiping changes the selected journey, which the Tower tab follows.
+struct JourneysView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let journeys = model.journeys
+        Group {
+            if journeys.isEmpty {
+                NoJourneyView()
+            } else {
+                TabView(selection: Binding(get: { model.journey?.id ?? journeys[0].id },
+                                           set: { model.selectJourney($0) })) {
+                    ForEach(Array(journeys.enumerated()), id: \.element.id) { index, journey in
+                        JourneyMapView(journeyId: journey.id,
+                                       position: journeys.count > 1 ? "Journey \(index + 1) of \(journeys.count)" : nil)
+                            .tag(journey.id)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: journeys.count > 1 ? .always : .never))
+                .indexViewStyle(.page(backgroundDisplayMode: .always))
+            }
+        }
+        .navigationTitle("Journey")
+        .navigationDestination(for: String.self) { id in BoardingPassDetailView(boardingPassId: id) }
+    }
+}
+
 // MARK: - Journey map: are we getting closer, and what's holding us up?
 
 struct JourneyMapView: View {
     @Environment(AppModel.self) private var model
+    let journeyId: String
+    var position: String?
 
     var body: some View {
-        Group {
-            if let journey = model.journey {
-                let rows = model.board
-                let currentId = rows.first { !$0.status.isTerminal }?.id
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(journey.title).font(.title2.bold())
-                            ProgressView(value: journey.completion)
-                            Text("\(Int(journey.completion * 100))% of the way to \(journey.destination.title)")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        .padding(.bottom, 20)
-
-                        ForEach(rows) { row in
-                            NavigationLink(value: row.id) {
-                                JourneyStopView(row: row, isCurrent: row.id == currentId)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        DestinationStopView(destination: journey.destination)
+        if let journey = model.journeys.first(where: { $0.id == journeyId }) {
+            let rows = model.board(for: journeyId)
+            let currentId = rows.first { !$0.status.isTerminal }?.id
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let position { Text(position).font(.caption.bold()).foregroundStyle(.secondary) }
+                        Text(journey.title).font(.title2.bold())
+                        ProgressView(value: journey.completion)
+                        Text("\(Int(journey.completion * 100))% of the way to \(journey.destination.title)")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
-                    .padding()
+                    .padding(.bottom, 20)
+
+                    ForEach(rows) { row in
+                        NavigationLink(value: row.id) {
+                            JourneyStopView(row: row, isCurrent: row.id == currentId)
+                        }
+                        .buttonStyle(.plain)
+                        // Opening a stop works on its own journey.
+                        .simultaneousGesture(TapGesture().onEnded { model.selectJourney(journeyId) })
+                    }
+                    DestinationStopView(destination: journey.destination)
                 }
-                .navigationTitle("Journey")
-                .navigationDestination(for: String.self) { id in BoardingPassDetailView(boardingPassId: id) }
-            } else {
-                NoJourneyView().navigationTitle("Journey")
+                .padding()
+                .padding(.bottom, 40)
             }
         }
     }

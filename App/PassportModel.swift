@@ -1,18 +1,18 @@
 import Foundation
 import AvalonCore
 
-// Passport on this device. Engines (in the FlightTower) decide when to ask for a Form or place a Stamp and
+// Passport on this device. Engines (in each FlightTower) decide when to ask for a Form and
 // which Badges and Credential levels are earned; the Passport only records. Nothing here goes through
 // Jet-Stream. Files linked from the Manifest are copied into the app's own "Passport" folder on this iPhone.
 
 extension AppModel {
 
-    /// Every engine the app knows: the tower's installed engines (latest versions first) plus the engines
-    /// in the built-in packages, so badges from finished journeys still count.
+    /// Every engine the app knows: each journey's installed engines (latest versions first) plus the engines
+    /// in the installed hub files, so badges from finished or deleted journeys still count.
     var knownEngines: [EngineDescriptor] {
         var seen = Set<String>()
         var out: [EngineDescriptor] = []
-        for engine in (tower?.installedEngines ?? []) + SampleCatalog.packages.flatMap(\.engines) where !seen.contains(engine.id) {
+        for engine in towers.flatMap(\.installedEngines) + hubs.allEngines where !seen.contains(engine.id) {
             seen.insert(engine.id)
             out.append(engine)
         }
@@ -21,14 +21,13 @@ extension AppModel {
 
     /// Moves what the engines ask for into the Passport, records awards, and pops up the first new Form.
     func syncPassport() {
-        guard let tower else { return }
+        guard !towers.isEmpty else { return }
         let now = Date()
         var newForm: PassportForm?
         var changed = false
-        for request in tower.passportRequests() {
+        for request in towers.flatMap({ $0.passportRequests() }) {
             let added = passport.receive(request, at: now)
             if let form = added.form { newForm = newForm ?? form; changed = true }
-            if let stamp = added.stamp { infoMessage = "Passport stamp: \(stamp.title)"; changed = true }
         }
         if awardPassport() { changed = true }
         if changed { savePassport() }
@@ -79,6 +78,41 @@ extension AppModel {
             errorMessage = error.localizedDescription
         }
         presentNextForm(after: id)
+    }
+
+    /// "Verify an action": the person says they completed something. A known action counts toward badges;
+    /// `action` nil is Other. An optional link (photo or video in their own cloud) is attached to the stamp.
+    @discardableResult
+    func verifyAction(_ action: KnownAction?, otherTitle: String, journeyId: String?, boardingPassId: String?,
+                      happenedAt: Date, note: String, linkTitle: String, linkURL: String,
+                      linkVisibility: ManifestVisibility) -> Bool {
+        let t = towers.first { $0.journey.id == journeyId }
+        let ref = t.map { tower in
+            EngineRunner.ref(for: boardingPassId.flatMap { tower.journey.boardingPass($0) }, in: tower.journey)
+        }
+        let link = linkURL.trimmingCharacters(in: .whitespaces)
+        if !link.isEmpty && link != "https://" && !link.lowercased().hasPrefix("https://") && !link.lowercased().hasPrefix("http://") {
+            errorMessage = "A link must be a web address (https://)"
+            return false
+        }
+        do {
+            let stamp = try passport.verifyAction(stampId: action?.stampId, title: action?.title ?? otherTitle,
+                                                  engineId: action?.engineId, ref: ref, happenedAt: happenedAt,
+                                                  note: note, now: Date())
+            let url = linkURL.trimmingCharacters(in: .whitespaces)
+            if !url.isEmpty && url != "https://" {
+                try passport.addLink(title: linkTitle.isEmpty ? stamp.title : linkTitle, location: url,
+                                     visibility: linkVisibility, attachedTo: stamp.id, at: Date())
+            }
+            infoMessage = "Stamped: \(stamp.title)"
+            awardPassport()
+            savePassport()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            savePassport()
+            return false
+        }
     }
 
     /// "Later": the Form stays in the Passport, pending.

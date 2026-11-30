@@ -31,7 +31,7 @@ public struct Recommendation: Hashable, Sendable {
     }
 }
 
-/// An engine asking the Passport for a Form (by form rule id) or to place a Stamp.
+/// An engine asking the Passport for a Form (by form rule id) or to have the person confirm a Stamp.
 public struct PassportAsk: Hashable, Sendable {
     public var form: String?
     public var stamp: String?

@@ -9,6 +9,7 @@ import AvalonCore
 struct PassportView: View {
     @Environment(AppModel.self) private var model
     @State private var addingLink = false
+    @State private var verifying = false
 
     var body: some View {
         let passport = model.passport
@@ -24,6 +25,12 @@ struct PassportView: View {
                 .listRowInsets(EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
             } footer: {
                 Text("Your Passport stays on this iPhone. Nothing in it is sent through Jet-Stream.")
+            }
+
+            Section {
+                Button { verifying = true } label: { Label("Verify an action", systemImage: "checkmark.seal") }
+            } footer: {
+                Text("Say you completed something, such as attending a call. Only your yes creates a stamp.")
             }
 
             Section("Forms") {
@@ -110,6 +117,7 @@ struct PassportView: View {
         }
         .navigationTitle("Passport")
         .sheet(isPresented: $addingLink) { AddManifestLinkView() }
+        .sheet(isPresented: $verifying) { VerifyActionView(journeyId: model.journey?.id) }
     }
 }
 
@@ -141,7 +149,7 @@ private struct StampRow: View {
             }
             Text(stamp.at.formatted(date: .abbreviated, time: .shortened)).font(.caption)
             if let ref = stamp.ref { Text(ref.label).font(.caption).foregroundStyle(.secondary) }
-            Text(stamp.source == .person ? "Verified by you" : "Placed by an engine from the journey")
+            Text(stamp.source == .person ? "Verified by you" : "Placed by an engine (before build 9)")
                 .font(.caption2).foregroundStyle(.secondary)
             if let note = stamp.note { Text(note).font(.caption).italic() }
             LinkList(links: links)

@@ -3,9 +3,9 @@ import Foundation
 /// Version numbers shown on the splash screen. Bump `core` with every AvalonCore change.
 public enum AvalonVersion {
     /// Build number. Every pull request bumps it by 1 (see AGENTS.md). Shown on the splash screen.
-    public static let build = 8
+    public static let build = 9
     /// AvalonCore version.
-    public static let core = "0.6.0"
+    public static let core = "0.7.0"
     /// Domain model / .avj schema version (matches spec/domain-model.md).
-    public static let schema = "0.5"
+    public static let schema = "0.6"
 }

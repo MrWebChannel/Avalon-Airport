@@ -7,11 +7,20 @@ extension UTType {
     static let avalonManifest = UTType(filenameExtension: "avj") ?? .data
 }
 
-/// Holds the FlightTower on this device (the Captain's), plus any snapshots received while acting as
-/// a provider. Every change goes through the tower, then the state is saved.
+/// Holds this person's journeys (one FlightTower each), the hub library, the Passport, the Atlas, and any
+/// snapshots received while acting as a provider. Every change goes through a tower, then it is saved.
+/// One Passport and one Atlas cover all journeys.
 @Observable
 final class AppModel {
-    private(set) var tower: FlightTower?
+    /// One tower per journey, in the order they were started.
+    private(set) var towers: [FlightTower] = []
+    /// The journey shown in the Journey and Tower tabs.
+    private(set) var selectedJourneyId: String?
+    /// The selected journey's tower.
+    var tower: FlightTower? { towers.first { $0.journey.id == selectedJourneyId } ?? towers.first }
+    let hubs = HubLibrary()
+    /// The person's long-term memory of arrivals, across all journeys.
+    private(set) var atlasEntries: [AtlasEntry] = []
     private(set) var version = 0
     var actingMemberId: String = ""
     var errorMessage: String?
@@ -27,7 +36,11 @@ final class AppModel {
     let notifier = LocalNotificationService()
     private var services: GroundServices { GroundServices(storage: storage, calendar: calendar, notifier: notifier) }
 
-    private var towerURL: URL { URL.documentsDirectory.appending(path: "avalon-tower.json") }
+    /// Build 8 and earlier kept one journey here; it moves into the journeys folder on first launch.
+    private var legacyTowerURL: URL { URL.documentsDirectory.appending(path: "avalon-tower.json") }
+    private var towersFolder: URL { URL.documentsDirectory.appending(path: "avalon-journeys", directoryHint: .isDirectory) }
+    private func towerURL(_ journeyId: String) -> URL { towersFolder.appending(path: "\(journeyId).json") }
+    private var atlasURL: URL { URL.documentsDirectory.appending(path: "avalon-atlas.json") }
     private var snapshotsURL: URL { URL.documentsDirectory.appending(path: "avalon-provider-snapshots.json") }
     var passportURL: URL { URL.documentsDirectory.appending(path: "avalon-passport.json") }
 
@@ -38,6 +51,13 @@ final class AppModel {
     // MARK: Reads (touch `version` so views refresh after each change)
 
     var journey: Journey? { _ = version; return tower?.journey }
+    var journeys: [Journey] { _ = version; return towers.map(\.journey) }
+    func board(for journeyId: String) -> [FlightBoardRow] {
+        _ = version
+        return towers.first { $0.journey.id == journeyId }?.flightBoard() ?? []
+    }
+    /// Proposals waiting in every journey (the Tower tab badge).
+    var pendingCount: Int { _ = version; return towers.reduce(0) { $0 + $1.pendingProposals.count } }
     var board: [FlightBoardRow] { _ = version; return tower?.flightBoard() ?? [] }
     var pending: [Proposal] { _ = version; return tower?.pendingProposals ?? [] }
     var decided: [Proposal] {
@@ -51,7 +71,7 @@ final class AppModel {
     var actionRecords: [ActionRecord] { _ = version; return tower.map { Array($0.state.actionRecords.reversed()) } ?? [] }
     var snapshots: [Manifest] { _ = version; return providerSnapshots }
     var acting: TowerMember? { journey?.member(actingMemberId) }
-    var atlas: [AtlasEntry] { _ = version; return tower?.atlasEntries ?? [] }
+    var atlas: [AtlasEntry] { _ = version; return atlasEntries.sorted { $0.completedAt > $1.completedAt } }
     var loungeMessages: [LoungeMessage] { _ = version; return tower?.loungeMessages ?? [] }
 
     func postToLounge(_ text: String) {
@@ -65,16 +85,26 @@ final class AppModel {
 
     // MARK: Changes
 
-    func perform(_ success: String? = nil, _ body: (FlightTower) throws -> Void) {
-        guard let tower else { errorMessage = "Start a journey first"; return }
+    /// Runs a change on the selected journey's tower (or the given one), then saves it.
+    func perform(_ success: String? = nil, on target: FlightTower? = nil, _ body: (FlightTower) throws -> Void) {
+        guard let tower = target ?? tower else { errorMessage = "Start a journey first"; return }
         do {
             try body(tower)
-            save()
+            save(tower)
             if let success { infoMessage = success }
         } catch {
             errorMessage = error.localizedDescription
         }
+        harvestAtlas()
         syncPassport()
+        version += 1
+    }
+
+    func selectJourney(_ journeyId: String) {
+        guard selectedJourneyId != journeyId, let t = towers.first(where: { $0.journey.id == journeyId }) else { return }
+        selectedJourneyId = journeyId
+        actingMemberId = t.captain?.id ?? ""
+        UserDefaults.standard.set(journeyId, forKey: "avalon.selectedJourney")
         version += 1
     }
 
@@ -82,18 +112,38 @@ final class AppModel {
         let captain = TowerMember(id: "M-CAP", displayName: captainName.isEmpty ? "Captain" : captainName, role: .captain)
         var others: [TowerMember] = []
         if !coCaptainName.isEmpty { others.append(TowerMember(id: "M-CO", displayName: coCaptainName, role: .coCaptain)) }
-        tower = FlightTower.create(from: template, in: package, title: title.isEmpty ? nil : title,
-                                   captain: captain, others: others, start: Date(), services: services)
-        actingMemberId = captain.id
+        let created = FlightTower.create(from: template, in: package, title: title.isEmpty ? nil : title,
+                                         captain: captain, others: others, start: Date(), services: services)
+        towers.append(created)
+        save(created)
+        selectJourney(created.journey.id)
         notifier.requestAuthorization()   // asked when a journey starts, not at launch
-        save()
         syncPassport()
         version += 1
     }
 
-    func resetJourney() {
-        tower = nil
-        try? FileManager.default.removeItem(at: towerURL)
+    /// Deletes the selected journey. Its Passport stamps and Atlas entries stay.
+    func deleteSelectedJourney() {
+        guard let t = tower else { return }
+        try? FileManager.default.removeItem(at: towerURL(t.journey.id))
+        towers.removeAll { $0 === t }
+        selectedJourneyId = nil
+        if let next = towers.last { selectJourney(next.journey.id) }
+        version += 1
+    }
+
+    /// Demo reset: deletes every journey, the Passport (with its linked files) and the Atlas. Hubs stay.
+    func resetDemo() {
+        try? FileManager.default.removeItem(at: towersFolder)
+        try? FileManager.default.removeItem(at: passportURL)
+        try? FileManager.default.removeItem(at: passportMediaFolder)
+        try? FileManager.default.removeItem(at: atlasURL)
+        towers = []
+        selectedJourneyId = nil
+        passport = Passport()
+        presentedFormId = nil
+        atlasEntries = []
+        infoMessage = "Demo reset: journeys and Passport cleared, hubs kept"
         version += 1
     }
 
@@ -108,9 +158,12 @@ final class AppModel {
 
     /// EngineRunner trigger onAppOpen: delay rules, flight checks and package engines run when the app opens.
     func appOpened() {
-        guard let tower else { return }
-        tower.tick(trigger: .onAppOpen)
-        save()
+        guard !towers.isEmpty else { return }
+        for t in towers {
+            t.tick(trigger: .onAppOpen)
+            save(t)
+        }
+        harvestAtlas()
         syncPassport()
         version += 1
     }
@@ -169,9 +222,13 @@ final class AppModel {
             let manifest = try Manifest.fromYAML(String(contentsOf: url, encoding: .utf8))
             switch manifest.kind {
             case .proposal:
-                perform { t in
+                guard let target = towers.first(where: { $0.journey.id == manifest.journeyId }) else {
+                    errorMessage = "That reply is for a journey that is not on this device"
+                    return
+                }
+                perform(on: target) { t in
                     let p = try t.receive(manifest)
-                    infoMessage = "Proposal received: \(p.status.rawValue)"
+                    infoMessage = "Proposal received for \(t.journey.title): \(p.status.rawValue)"
                 }
             case .snapshot:
                 providerSnapshots.removeAll { $0.journeyId == manifest.journeyId && $0.credentialId == manifest.credentialId }
@@ -206,9 +263,25 @@ final class AppModel {
 
     // MARK: Persistence
 
-    private func save() {
-        guard let tower else { return }
-        do { try tower.save().write(to: towerURL, options: .atomic) } catch { errorMessage = "Save failed: \(error.localizedDescription)" }
+    private func save(_ t: FlightTower) {
+        do {
+            try FileManager.default.createDirectory(at: towersFolder, withIntermediateDirectories: true)
+            try t.save().write(to: towerURL(t.journey.id), options: .atomic)
+        } catch {
+            errorMessage = "Save failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Copies each journey's arrival into the person's Atlas (kept even if the journey is deleted).
+    private func harvestAtlas() {
+        var added = false
+        for t in towers {
+            for entry in t.atlasEntries where !atlasEntries.contains(where: { $0.id == entry.id }) {
+                atlasEntries.append(entry)
+                added = true
+            }
+        }
+        if added, let data = try? JSONEncoder().encode(atlasEntries) { try? data.write(to: atlasURL, options: .atomic) }
     }
 
     private func saveSnapshots() {
@@ -216,10 +289,25 @@ final class AppModel {
     }
 
     private func load() {
-        if let data = try? Data(contentsOf: towerURL), let t = try? FlightTower.load(data, services: services) {
-            tower = t
+        let fm = FileManager.default
+        // Move a build 8 journey into the journeys folder.
+        if let data = try? Data(contentsOf: legacyTowerURL), let t = try? FlightTower.load(data, services: services) {
+            save(t)
+            try? fm.removeItem(at: legacyTowerURL)
+        }
+        let urls = (try? fm.contentsOfDirectory(at: towersFolder, includingPropertiesForKeys: nil)) ?? []
+        towers = urls.filter { $0.pathExtension == "json" }
+            .compactMap { url in (try? Data(contentsOf: url)).flatMap { try? FlightTower.load($0, services: services) } }
+            .sorted { $0.journey.createdAt < $1.journey.createdAt }
+        let remembered = UserDefaults.standard.string(forKey: "avalon.selectedJourney")
+        if let t = towers.first(where: { $0.journey.id == remembered }) ?? towers.last {
+            selectedJourneyId = t.journey.id
             actingMemberId = t.captain?.id ?? ""
         }
+        if let data = try? Data(contentsOf: atlasURL), let saved = try? JSONDecoder().decode([AtlasEntry].self, from: data) {
+            atlasEntries = saved
+        }
+        harvestAtlas()
         loadPassport()
         if let data = try? Data(contentsOf: snapshotsURL),
            let list = try? Manifest.savedList(from: data) {

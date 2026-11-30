@@ -17,7 +17,9 @@ If the checks fail, fix them on the same branch; do not open a new pull request.
 
 **App files:** `AvalonApp/Avalon.xcodeproj` syncs the `App/` folder automatically, so new `.swift` files there are included without touching the project. Do not edit `project.pbxproj` unless the change needs a new setting, and say so in the pull request.
 
-**Navigation (bottom tabs):** Hub, Tower, Journey, Lounge, Passport. The Tower holds Dashboard, Inbox, Documents, Atlas and Settings.
+**Navigation (bottom tabs):** Hub, Tower, Journey, Lounge, Passport. The Tower holds Dashboard, Inbox, Documents, Atlas and Settings. The Journey tab swipes across journeys; the Tower follows the selected one.
+
+**Hierarchy:** Hub (content with domains of expertise) → Airport (one domain) → Airline (service provider, own business card) → Flight (service). One YAML hub file per identity (`shared` or named). Do not add layers (no Terminals) without the owner.
 
 **Naming:** "Plugin" was renamed "Engine" in build 8 (code, YAML and UI). Do not reintroduce "plugin".
 
@@ -27,6 +29,8 @@ If the checks fail, fix them on the same branch; do not open a new pull request.
 - Humans retain authority. Agents provide recommendations. A human reviews every document.
 - Engines return Findings and Passport requests only. Run order: security, analytics, contentBehavior. Package engines never get native bridges. Enterprise engines are YAML + JavaScript (engine files).
 - The Passport holds results only (Forms, Stamps, Badges, Credentials, Manifest). Game rules and logic live in Engines, never in the Passport. Passport content and linked media never go through Jet-Stream.
+- Only a human creates a Passport stamp. Engines may ask and pre-fill a Form, never stamp.
+- Demo identities and sample data are fictional (made-up firms, people, 555 numbers, example.com).
 - Passport is not Atlas: Atlas is the history of journeys; Passport is verification of actions completed in them.
 - No Airline, Pilot or agent gets write access to the Captain's storage.
 - Avalon carries status, not substance. Never put documents or personal contact details in a `.avj` file. A Hub, Airport or Airline business card (`BusinessContact`) is allowed; Passenger and member contact details are not. Photos travel only as https links.
