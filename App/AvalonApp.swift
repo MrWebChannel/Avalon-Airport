@@ -38,6 +38,12 @@ struct AppShell: View {
                                                       set: { _ in })) {
                     OnboardingView(onSkip: { onboardingSkipped = true })
                 }
+                // Passport Form pop-up: an engine asked the person to verify an action (for example
+                // "Did you attend the Zoom call?"). Waits until the splash and first-run setup are gone.
+                .sheet(item: Binding(get: { formsCanShow ? model.presentedFormId.map(FormSheetID.init) : nil },
+                                     set: { model.presentedFormId = $0?.id })) { item in
+                    PassportFormSheet(formId: item.id)
+                }
                 .task { model.appOpened() }
                 // The default update check: pulls Jet-Stream packages once a minute while the app is active.
                 // The Lounge tab checks every few seconds on its own while it is open.
@@ -64,6 +70,10 @@ struct AppShell: View {
         }
     }
 
+    private var formsCanShow: Bool {
+        !showSplash && !holdSplash && (jet.isSignedIn || onboardingSkipped)
+    }
+
     private func hideSplash() {
         withAnimation(.easeOut(duration: 0.4)) { showSplash = false }
     }
@@ -85,6 +95,9 @@ struct RootView: View {
             NavigationStack { LoungeView() }
                 .tabItem { Label("Lounge", systemImage: "cup.and.saucer") }
                 .badge(jet.unread)
+            NavigationStack { PassportView() }
+                .tabItem { Label("Passport", systemImage: "person.text.rectangle") }
+                .badge(model.passport.pendingForms.count)
         }
         .alert("Avalon", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") { model.errorMessage = nil }

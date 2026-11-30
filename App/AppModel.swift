@@ -17,6 +17,10 @@ final class AppModel {
     var errorMessage: String?
     var infoMessage: String?
     private(set) var providerSnapshots: [Manifest] = []
+    /// The person's Passport (see PassportModel.swift). Kept on this device only.
+    var passport = Passport()
+    /// The Passport Form shown as a pop-up, if any.
+    var presentedFormId: String?
 
     let storage = FilesStorageService()
     let calendar = EventKitCalendarService()
@@ -25,6 +29,7 @@ final class AppModel {
 
     private var towerURL: URL { URL.documentsDirectory.appending(path: "avalon-tower.json") }
     private var snapshotsURL: URL { URL.documentsDirectory.appending(path: "avalon-provider-snapshots.json") }
+    var passportURL: URL { URL.documentsDirectory.appending(path: "avalon-passport.json") }
 
     init() {
         load()
@@ -69,6 +74,7 @@ final class AppModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+        syncPassport()
         version += 1
     }
 
@@ -81,6 +87,7 @@ final class AppModel {
         actingMemberId = captain.id
         notifier.requestAuthorization()   // asked when a journey starts, not at launch
         save()
+        syncPassport()
         version += 1
     }
 
@@ -99,11 +106,12 @@ final class AppModel {
         }
     }
 
-    /// PluginEngine trigger onAppOpen: delay rules, flight checks and package plugins run when the app opens.
+    /// EngineRunner trigger onAppOpen: delay rules, flight checks and package engines run when the app opens.
     func appOpened() {
         guard let tower else { return }
         tower.tick(trigger: .onAppOpen)
         save()
+        syncPassport()
         version += 1
     }
 
@@ -212,8 +220,9 @@ final class AppModel {
             tower = t
             actingMemberId = t.captain?.id ?? ""
         }
+        loadPassport()
         if let data = try? Data(contentsOf: snapshotsURL),
-           let list = try? JSONDecoder().decode([Manifest].self, from: data) {
+           let list = try? Manifest.savedList(from: data) {
             providerSnapshots = list
         }
     }

@@ -29,7 +29,7 @@ public enum SampleCatalog {
                    typicalDurationDays: 10),
             Flight(id: "FL-AH", airlineId: hcsStudio.id, title: "Anti-Hustle Persuasion Workshop",
                    description: "Course and workshop from the Anti-Hustle material", defaultDeliverables: ["Workshop plan"],
-                   typicalDurationDays: 14),
+                   typicalDurationDays: 14, engineIds: [acceleratorPassport.id]),
             Flight(id: "FL-BBT", airlineId: hcsStudio.id, title: "Beyond the Black Turtleneck Review",
                    description: "Leadership review from HCS research", defaultDeliverables: ["Review memo"],
                    typicalDurationDays: 10),
@@ -45,9 +45,55 @@ public enum SampleCatalog {
             id: "PKG-BA", hubId: "HUB-BA", publisher: "HCS Studio", title: "HCS Business Accelerators",
             summary: "HCS research, courses and services that make business journeys perform",
             contentRefs: ["Profit of Dysfunction", "Anti-Hustle", "Beyond the Black Turtleneck", "Gods of Gig"],
-            journeyTemplates: [sprint], flights: flights, plugins: [],
+            journeyTemplates: [sprint], flights: flights, engines: [acceleratorPassport],
             airports: [Airport(id: "AP-HCS", name: "HCS Studio", airlineIds: [hcsStudio.id])],
             airlines: [hcsStudio])
+    }
+
+    // Passport engine for the sprint. The same engine as an engine file: samples/engines/hcs-accelerator-passport.yaml
+    // (a test checks the two stay identical).
+    public static let acceleratorPassportScript = """
+    function evaluate(ctx) {
+      var bp = ctx.boardingPass;
+      if (!bp || bp.status !== "in-flight") { return []; }
+      var days = parseInt(ctx.settings.practiceDays || "7", 10);
+      if (bp.daysToEta !== undefined && bp.daysToEta !== null && bp.daysToEta <= days) {
+        return [{ passport: { form: "hcs.ah-practice" } }];
+      }
+      return [];
+    }
+    """
+
+    public static var acceleratorPassport: EngineDescriptor {
+        let rules = PassportRules(
+            forms: [
+                FormRule(id: "hcs.pod-debrief", title: "Diagnostic debrief call",
+                         prompt: "Did you attend the Profit of Dysfunction debrief call on Zoom?",
+                         stamp: "hcs.pod-debrief", stampTitle: "Attended the diagnostic debrief",
+                         when: PassportWhen(event: .flightLanded, flight: "FL-POD")),
+                FormRule(id: "hcs.ah-session", title: "Anti-Hustle workshop session",
+                         prompt: "Did you attend the live Anti-Hustle workshop session on Zoom?",
+                         stamp: "hcs.ah-session", stampTitle: "Attended the workshop session",
+                         when: PassportWhen(event: .flightDeparted, flight: "FL-AH")),
+                FormRule(id: "hcs.ah-practice", title: "Practice conversation",
+                         prompt: "Did you hold one practice conversation using the Anti-Hustle method?",
+                         stamp: "hcs.ah-practice", stampTitle: "Held a practice conversation")
+            ],
+            stamps: [StampRule(id: "hcs.focus-chosen", title: "Focus area chosen",
+                               when: PassportWhen(event: .flightLanded, step: "Choose focus area"))],
+            badges: [
+                BadgeRule(id: "hcs.accelerator-starter", title: "Accelerator Starter",
+                          summary: "Debrief attended and a focus area chosen", requires: ["hcs.pod-debrief", "hcs.focus-chosen"]),
+                BadgeRule(id: "hcs.anti-hustle-practitioner", title: "Anti-Hustle Practitioner",
+                          summary: "Workshop attended and the method practised", requires: ["hcs.ah-session", "hcs.ah-practice"])
+            ],
+            credentials: [CredentialRule(id: "hcs.business-accelerator", title: "Business Accelerator",
+                                         levels: [CredentialLevel(level: 1, title: "Bronze", badges: 1),
+                                                  CredentialLevel(level: 2, title: "Silver", badges: 2)])])
+        return EngineDescriptor(id: "hcs.accelerator-passport", name: "HCS Accelerator Passport", type: .contentBehavior,
+                                tier: .package, signature: Hashing.sha256(acceleratorPassportScript),
+                                settings: ["practiceDays": "7"], script: acceleratorPassportScript,
+                                passport: rules, flights: ["FL-AH"])
     }
 
     // MARK: Protected Estate (sample PSF package)
@@ -78,10 +124,37 @@ public enum SampleCatalog {
     }
     """
 
-    public static var decisionNudge: PluginDescriptor {
-        PluginDescriptor(id: "hcs.decision-nudge", name: "HCS decision nudge", type: .contentBehavior, tier: .package,
+    public static var decisionNudge: EngineDescriptor {
+        EngineDescriptor(id: "hcs.decision-nudge", name: "HCS decision nudge", type: .contentBehavior, tier: .package,
                          signature: Hashing.sha256(decisionNudgeScript), settings: ["waitingDays": "3"],
                          script: decisionNudgeScript)
+    }
+
+    /// Passport rules only, no script (signed as an empty script).
+    public static var estatePassport: EngineDescriptor {
+        let rules = PassportRules(
+            forms: [
+                FormRule(id: "pe.advisor-meeting", title: "Advisor meeting",
+                         prompt: "Did you meet with your wealth advisor (call, Zoom or in person)?",
+                         stamp: "pe.advisor-meeting", stampTitle: "Met with the wealth advisor",
+                         when: PassportWhen(event: .flightLanded, flight: "FL-ER")),
+                FormRule(id: "pe.attorney-intake", title: "Attorney intake call",
+                         prompt: "Did you attend the intake call with the estate attorney?",
+                         stamp: "pe.attorney-intake", stampTitle: "Attended the attorney intake call",
+                         when: PassportWhen(event: .flightDeparted, flight: "FL-TR"))
+            ],
+            stamps: [StampRule(id: "pe.trust-signed", title: "Trust reviewed and signed",
+                               when: PassportWhen(event: .flightLanded, step: "Review & Sign"))],
+            badges: [
+                BadgeRule(id: "pe.estate-in-motion", title: "Estate in Motion",
+                          summary: "Advisor met and attorney engaged", requires: ["pe.advisor-meeting", "pe.attorney-intake"]),
+                BadgeRule(id: "pe.trust-signed", title: "Trust Signed", requires: ["pe.trust-signed"])
+            ],
+            credentials: [CredentialRule(id: "pe.estate-ready", title: "Estate Ready",
+                                         levels: [CredentialLevel(level: 1, title: "Started", badges: 1),
+                                                  CredentialLevel(level: 2, title: "Complete", badges: 2)])])
+        return EngineDescriptor(id: "pe.estate-passport", name: "Estate Passport", type: .contentBehavior, tier: .package,
+                                signature: Hashing.sha256(""), passport: rules)
     }
 
     public static var protectedEstate: HubPackage {
@@ -91,7 +164,7 @@ public enum SampleCatalog {
                    defaultDeliverables: ["Asset summary and referral"], typicalDurationDays: 7),
             Flight(id: "FL-TR", airlineId: lawFirm.id, title: "Trust Rewrite",
                    description: "Draft the updated trust", defaultDeliverables: ["Final draft of the trust"],
-                   typicalDurationDays: 21, pluginIds: ["hcs.decision-nudge"]),
+                   typicalDurationDays: 21, engineIds: ["hcs.decision-nudge"]),
             Flight(id: "FL-PU", airlineId: wealthFirm.id, title: "Portfolio Update",
                    description: "Retitle accounts and align them with the trust",
                    defaultDeliverables: ["Accounts retitled"], typicalDurationDays: 14)
@@ -104,7 +177,7 @@ public enum SampleCatalog {
         return HubPackage(
             id: "PKG-PE", hubId: "HUB-FF", publisher: "HCS Studio (sample)", title: "Protected Estate",
             summary: "Estate review, trust rewrite, signing and portfolio update across two firms",
-            contentRefs: ["Anti-Hustle"], journeyTemplates: [template], flights: flights, plugins: [decisionNudge],
+            contentRefs: ["Anti-Hustle"], journeyTemplates: [template], flights: flights, engines: [decisionNudge, estatePassport],
             airports: [Airport(id: "AP-EST", name: "Trusted Estate Partners", airlineIds: [wealthFirm.id, lawFirm.id])],
             airlines: [wealthFirm, lawFirm])
     }

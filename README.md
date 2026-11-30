@@ -4,7 +4,7 @@ The client owns the airport; providers operate flights. Domain model v0.3 — se
 
 ```
 spec/domain-model.md      single source of truth (v0.3)
-AvalonCore/               Swift package: model, FlightTower, PluginEngine, GroundCrew, .avj manifests, tests, demo
+AvalonCore/               Swift package: model, FlightTower, EngineRunner and engines, Passport, GroundCrew, .avj manifests, tests, demo
 App/                      SwiftUI app sources (iPhone and iPad)
 AvalonApp/                the Xcode project (open Avalon.xcodeproj)
 samples/                  sample files (anti-hustle.avj is still in the v0.2 format)
@@ -20,7 +20,7 @@ swift run avalon-demo      # walks the Protected Estate journey end to end
 swift test                 # tests covering the v0.3 rules
 ```
 
-The demo shows, in order: a package approved into a journey, crew credentials, a filtered `.avj` snapshot, a `.avj` reply round trip, pre-flight checks holding a flight, a deliverable notice and the Captain filing it, a read-only folder grant, an AI agent blocked from granting itself access, the Delay plugin auto-delaying an overdue flight, delay accountability (reason and cause), the HCS content plugin running in JavaScriptCore, a grant expiring at landing, customs, arrival, and the hash-chained audit trail.
+The demo shows, in order: a package approved into a journey, crew credentials, a filtered `.avj` snapshot, a `.avj` reply round trip, pre-flight checks holding a flight, a deliverable notice and the Captain filing it, a read-only folder grant, an AI agent blocked from granting itself access, the Delay engine auto-delaying an overdue flight, delay accountability (reason and cause), the HCS content engine running in JavaScriptCore, a grant expiring at landing, customs, arrival, the hash-chained audit trail, and the Passport: engine-requested Forms verified into timed Stamps, then Badges and a Credential level.
 
 ## 2. Run the app on the simulator or your iPhone/iPad
 
@@ -33,12 +33,13 @@ The project is in the repo, so Xcode's **Integrate → Pull** brings every new b
 ### Trying it
 
 - **Hub**: open Financial Freedom → Protected Estate → Approve and start journey.
-- **Tower → Dashboard**: tap a flight → add a Pilot → "Send .avj" shares that provider's filtered snapshot. Pull down to run the plugins.
+- **Tower → Dashboard**: tap a flight → add a Pilot → "Send .avj" shares that provider's filtered snapshot. Pull down to run the engines.
 - **Hub → Provider mode** (the same app acts as the airline): import the snapshot, compose an update, "Create reply .avj".
-- **Tower → Inbox**: import the reply; approve or reject. Blocked proposals show the plugin's reason.
+- **Tower → Inbox**: import the reply; approve or reject. Blocked proposals show the engine's reason.
 - **Tower → Docs**: mark received, reviewed, then "File it". The next flight is held until you do.
-- **Tower → Atlas / Settings**: completed journeys; connectors, grants, plugins, Ground Crew and the event log.
+- **Tower → Atlas / Settings**: completed journeys; connectors, grants, engines (import an engine file here), Ground Crew and the event log.
 - **Journey**: the route as a map of stops. **Lounge**: private messages for tower members.
+- **Passport**: Forms waiting for your yes, Stamps (timed audit trail), Badges, Credentials and the Manifest of links. Stays on the phone.
 
 For a two-device test (you and your HCS partner): run the app on both, start the journey on yours, add your partner as crew, send them the `.avj`, they reply from their Provider tab.
 
@@ -48,4 +49,4 @@ The splash screen shows the build number on every launch (also at the top of the
 
 ## MVP limits
 
-One journey per device; one active flight at a time; one hub per journey. The Files connector cannot create provider share links, so a folder share asks you to share it in Dropbox/Box/Drive and the grant is still recorded and expires at landing. Package plugin signatures are SHA-256 checks standing in for real code signing.
+One journey per device; one active flight at a time; one hub per journey. The Files connector cannot create provider share links, so a folder share asks you to share it in Dropbox/Box/Drive and the grant is still recorded and expires at landing. Package engine signatures are SHA-256 checks standing in for real code signing.

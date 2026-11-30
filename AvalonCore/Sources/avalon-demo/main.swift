@@ -1,7 +1,7 @@
 import Foundation
 import AvalonCore
 
-// Walks the Protected Estate journey end to end so the v0.3 rules can be seen working:
+// Walks the Protected Estate journey end to end so the rules can be seen working (Passport added in build 8):
 //   swift run avalon-demo
 
 var clockNow = ISO8601DateFormatter().date(from: "2026-12-01T09:00:00Z")!
@@ -28,7 +28,7 @@ let (review, trust, sign, portfolio) = (bp[0], bp[1], bp[2], bp[3])
 
 section("1. Package approved and appended: Protected Estate")
 print(tower.flightBoardText())
-print("   package plugins loaded: \(tower.engine.loadedPluginIds.joined(separator: ", "))")
+print("   package engines loaded: \(tower.runner.loadedEngineIds.joined(separator: ", "))")
 
 section("2. Connectors and crew")
 try tower.linkConnector(Connector(id: "C-DBX", type: .storage, provider: "dropbox", auth: "iOS Files",
@@ -109,10 +109,10 @@ show(tower.submit(Proposal(boardingPassId: trust.id, authorId: intakeAgent.id, a
                            actionRequests: [ActionRequest(type: .shareFolderLink, params: ["credentialId": agentCred.id, "folder": "/"])]),
                   credentialId: agentCred.id))
 
-section("10. Time passes: the Delay plugin marks the trust rewrite delayed")
+section("10. Time passes: the Delay engine marks the trust rewrite delayed")
 advance(days: 23)
-for f in tower.tick() where f.severity != .info || f.pluginId == DelayPlugin.pluginId {
-    print("   finding [\(f.pluginType.rawValue)/\(f.severity.rawValue)] \(f.message)")
+for f in tower.tick() where f.severity != .info || f.engineId == DelayEngine.engineId {
+    print("   finding [\(f.engineType.rawValue)/\(f.severity.rawValue)] \(f.message)")
 }
 print(tower.flightBoardText())
 
@@ -129,10 +129,10 @@ p = tower.submit(Proposal(boardingPassId: trust.id, authorId: attorney.id, autho
 show(p)
 show(try tower.approve(p.id, by: captain.id))
 
-section("12. Four days waiting on the Captain: the HCS content plugin speaks up")
+section("12. Four days waiting on the Captain: the HCS content engine speaks up")
 advance(days: 4)
-for f in tower.tick() where f.pluginType == .contentBehavior {
-    print("   finding [\(f.pluginType.rawValue)/\(f.severity.rawValue)] \(f.message)")
+for f in tower.tick() where f.engineType == .contentBehavior {
+    print("   finding [\(f.engineType.rawValue)/\(f.severity.rawValue)] \(f.message)")
     if let rec = f.recommendation { print("      recommendation: \(rec)") }
 }
 
@@ -174,3 +174,19 @@ print("   journey: \(tower.journey.status.rawValue), destination: \(tower.journe
 print("   events: \(tower.events.count), chain intact: \(tower.state.log.verify() == nil)")
 print("   proposals: \(tower.state.proposals.count) (blocked \(tower.state.proposals.filter { $0.status == .blocked }.count), auto-approved \(tower.state.proposals.filter { $0.status == .autoApproved }.count))")
 print("   notifications to the Captain/Co-Captain: \(notifier.sent.count)")
+
+section("17. Passport: the engines ask, the Captain's Passport records")
+var passport = Passport()
+for r in tower.passportRequests() {
+    let added = passport.receive(r, at: clockNow)
+    if let f = added.form { print("   form: \(f.prompt)  [\(f.ref?.label ?? "")]") }
+    if let s = added.stamp { print("   stamp placed by engine: \(s.title)") }
+}
+for form in passport.pendingForms {
+    let stamp = try passport.verify(formId: form.id, at: clockNow)
+    print("   verified -> stamp \(stamp.id) \(stamp.title)")
+}
+passport.record(EngineRunner.passportAwards(for: passport, engines: tower.installedEngines, now: clockNow))
+for b in passport.badges { print("   badge: \(b.title)") }
+for c in passport.credentials { print("   credential: \(c.title), level \(c.level) of \(c.maxLevel) (\(c.levelTitle))") }
+print("   stamps: \(passport.stamps.count), chain intact: \(passport.verifyStamps() == nil)")

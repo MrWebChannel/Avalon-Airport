@@ -1,0 +1,63 @@
+# Avalon engine file (YAML + JavaScript). Build 8, schema 0.5.
+# Enterprise customers update an engine by editing this file, raising `version`, re-signing, and
+# importing it: Tower > Settings > Engines > Import engine file.
+#
+# signature: SHA-256 (hex) of `script` exactly as YAML reads it (or of an empty string if there is no
+# script). Stand-in for real code signing. On a Mac:  printf '%s' "<script>" | shasum -a 256
+id: hcs.accelerator-passport
+name: HCS Accelerator Passport
+type: contentBehavior        # security | analytics | contentBehavior
+version: "1.0"
+signature: b344a8c921d678e1c14a90c8ab754648355fd16a51f80afbf851959e843fa19e
+flights: [FL-AH]             # the engine's script runs on these flights
+settings:
+  practiceDays: "7"
+passport:
+  forms:
+    - id: hcs.pod-debrief
+      title: Diagnostic debrief call
+      prompt: Did you attend the Profit of Dysfunction debrief call on Zoom?
+      stamp: hcs.pod-debrief
+      stampTitle: Attended the diagnostic debrief
+      when: { event: flightLanded, flight: FL-POD }
+    - id: hcs.ah-session
+      title: Anti-Hustle workshop session
+      prompt: Did you attend the live Anti-Hustle workshop session on Zoom?
+      stamp: hcs.ah-session
+      stampTitle: Attended the workshop session
+      when: { event: flightDeparted, flight: FL-AH }
+    - id: hcs.ah-practice
+      title: Practice conversation
+      prompt: Did you hold one practice conversation using the Anti-Hustle method?
+      stamp: hcs.ah-practice
+      stampTitle: Held a practice conversation
+      # no `when`: the script below asks for this form
+  stamps:
+    - id: hcs.focus-chosen
+      title: Focus area chosen
+      when: { event: flightLanded, step: Choose focus area }
+  badges:
+    - id: hcs.accelerator-starter
+      title: Accelerator Starter
+      summary: Debrief attended and a focus area chosen
+      requires: [hcs.pod-debrief, hcs.focus-chosen]
+    - id: hcs.anti-hustle-practitioner
+      title: Anti-Hustle Practitioner
+      summary: Workshop attended and the method practised
+      requires: [hcs.ah-session, hcs.ah-practice]
+  credentials:
+    - id: hcs.business-accelerator
+      title: Business Accelerator
+      levels:
+        - { level: 1, title: Bronze, badges: 1 }
+        - { level: 2, title: Silver, badges: 2 }
+script: |-
+  function evaluate(ctx) {
+    var bp = ctx.boardingPass;
+    if (!bp || bp.status !== "in-flight") { return []; }
+    var days = parseInt(ctx.settings.practiceDays || "7", 10);
+    if (bp.daysToEta !== undefined && bp.daysToEta !== null && bp.daysToEta <= days) {
+      return [{ passport: { form: "hcs.ah-practice" } }];
+    }
+    return [];
+  }

@@ -2,6 +2,23 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 8 · 2026-11-29 · Claude
+
+- **"Plugin" is now "Engine"** everywhere: code, YAML, screens and docs. An Engine is the set of rules that reads Avalon's YAML. Towers saved by build 7 and older `.avj` files still load (old key names are read as the new ones, and older event logs still verify).
+- **Passport (new fifth tab, at the bottom: Hub, Tower, Journey, Lounge, Passport).** Verification of actions completed in journeys, kept on this iPhone only:
+  - **Forms**: a one-step pop-up when an engine needs you to confirm something you did ("Did you attend the debrief call on Zoom?"). Yes, I did this / It didn't happen / Later. Pending forms show as a badge on the Passport tab.
+  - **Stamps**: each finished action gets a stamp with date and time. The stamp trail is hash-chained like the event log.
+  - **Badges**: awarded by engines when the right stamps are in.
+  - **Credentials**: levels reached by completing badges (Bronze, Silver...).
+  - **Manifest**: links to content, each Personal, Privately shared or Public. Pick a file on the iPhone and it is copied into the app's own Passport folder and linked (never public, never sent through Jet-Stream).
+- **The Passport holds no rules.** Engines decide when to ask for a form, place a stamp, or award a badge or level (`passport:` rules in the engine's YAML, or the engine's JavaScript). **Passport is not Atlas**: Atlas stays the history of journeys in the Tower.
+- **Engine files for enterprise customers (YAML + JavaScript).** Tower → Settings → Engines → **Import engine file (YAML)**. A newer version replaces the old one, the signature must match, a file can never replace a default engine, and every install is logged. Example: `samples/engines/hcs-accelerator-passport.yaml`.
+- Sample engines: **HCS Accelerator Passport** (Business Acceleration Sprint: debrief call and workshop session forms, a practice-conversation form asked by the script, a focus-area stamp, two badges, Business Accelerator credential) and **Estate Passport** (Protected Estate: advisor meeting and attorney intake forms, trust-signed stamp, two badges, Estate Ready credential).
+- Core 0.6.0, schema 0.5: `Passport.swift`, `PassportRules.swift`, `LegacyKeys.swift`; `PluginEngine` → `EngineRunner`; `FlightTower.engine` → `runner`; new event `engine_installed`. 11 new tests; the demo ends with a Passport walk-through.
+- No project setting changes. New app files: `App/PassportModel.swift`, `App/PassportViews.swift`.
+- **Test:** splash shows **Build 8**; a fifth tab, Passport, is at the bottom. Delete the journey (Tower → Settings) and start **Protected Estate** from the Hub. Tap PE-101, add a Pilot, then mark it departed and then landed. After landing, a form pops up: "Did you meet with your wealth advisor...". Tap **Yes, I did this**: the Passport shows a stamp with the time. Tap PE-201, add a Pilot and mark it departed: the attorney intake form pops up; verify it and the **Estate in Motion** badge and **Estate Ready: Started** credential appear. In Passport, tap **Add a link or file** and link a web page to that stamp.
+- **Not verified:** written without a Swift compiler or simulator here; the GitHub checks are the first compile.
+
 ## Build 7 · 2026-11-25 · Claude
 
 - **Business cards.** Hubs, airports and airlines can carry a business card in their YAML: name, job title, firm, phone, email, website and a photo link (https only). Rule agreed with the owner: business cards may travel; Passenger and member contact details never do. `AGENTS.md` and the spec say so.

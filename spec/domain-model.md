@@ -1,13 +1,14 @@
-# Avalon Airport — Domain Model v0.4
+# Avalon Airport — Domain Model v0.5
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
+v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
 This file is the single source of truth. Code, prompts and other AI tools read from it. Code lives in `AvalonCore/`.
 
 ## Principles
 
 1. **The client owns the airport.** Airlines (service providers) operate flights; they never own journeys.
 2. **Only the FlightTower persists Journey state.** It lives on the active controller's device. Everyone else proposes.
-3. **Humans retain authority. Agents provide recommendations.** Captains and Co-Captains commit; crew, plugins and the Concierge submit Proposals.
+3. **Humans retain authority. Agents provide recommendations.** Captains and Co-Captains commit; crew, engines and the Concierge submit Proposals.
 4. **A human reviews every document.** Providers send deliverables to the Captain through their own channel. Avalon carries only the notice. No Airline, Pilot or agent gets write access to the Captain's storage.
 5. **Nothing is overwritten.** Every change is an Event in a hash-chained, append-only log.
 6. **Bottlenecks are always visible.** Every delay names who or what is holding the flight, including the Captain.
@@ -21,7 +22,7 @@ HCS hubs: Business Accelerators, Human Transformation, Society and Technology, O
 
 ## The pipeline
 
-Plugin → Finding → Proposal → Captain approves (or an auto-approve rule) → GroundCrew runs the action → ActionRecord → Event.
+Engine → Finding → Proposal → Captain approves (or an auto-approve rule) → GroundCrew runs the action → ActionRecord → Event.
 
 ## Roles
 
@@ -41,37 +42,68 @@ Crew `kind`: human or agent.
 
 **Business cards (v0.4):** Hub, Airport and Airline may carry a `contact` BusinessContact (name, jobTitle, organization, phone, email, website, photoURL). This is the firm's public card and may travel in YAML. Personal contact details of Passengers and tower members never do. Photos travel only as https links the app downloads.
 
-**Product (sellable):** HubPackage (content refs, JourneyTemplates, Flights, plugins, Airports, Airlines, customizedFor), JourneyTemplate (ordered steps: an Airline's Flight or a Customs step), Flight (template), Plugin (PluginDescriptor).
+**Product (sellable):** HubPackage (content refs, JourneyTemplates, Flights, engines, Airports, Airlines, customizedFor), JourneyTemplate (ordered steps: an Airline's Flight or a Customs step), Flight (template, engineIds), Engine (EngineDescriptor).
 
-**Journey:** Journey, Destination, BoardingPass (kind flight or customs; status, ETAs, waitingOn, dependsOn, crew, waypoints, deliverables, pluginIds), Waypoint, Deliverable (sent → received → reviewed → filed), Repository (a folder in the Captain's storage, via a Connector), Lounge (members only), AtlasEntry (reserved).
+**Journey:** Journey, Destination, BoardingPass (kind flight or customs; status, ETAs, waitingOn, dependsOn, crew, waypoints, deliverables, engineIds), Waypoint, Deliverable (sent → received → reviewed → filed), Repository (a folder in the Captain's storage, via a Connector), Lounge (members only), AtlasEntry (reserved).
 
-**Governance (device only):** FlightTower (controllers, autoApproveRules, hosts PluginEngine and GroundCrew), Credential (journey access: permissions read/propose/invite/observe, scope, keyCode, expiry), StorageGrant (read-only folder access tied to a Credential, expires at landing), Connector (storage or calendar; MVP uses the iOS Files app and the device calendar), Proposal (replaces Update), ActionRequest.
+**Governance (device only):** FlightTower (controllers, autoApproveRules, hosts the EngineRunner and GroundCrew), Credential (journey access: permissions read/propose/invite/observe, scope, keyCode, expiry), StorageGrant (read-only folder access tied to a Credential, expires at landing), Connector (storage or calendar; MVP uses the iOS Files app and the device calendar), Proposal (replaces Update), ActionRequest.
 
-**Log:** Event (immutable, hash-chained), StatusChange, ActionRecord, Finding, Manifest (`.avj`, renamed from JourneyPackage).
+**Log:** Event (immutable, hash-chained), StatusChange, ActionRecord, Finding (engineId, engineType), Manifest (`.avj`, renamed from JourneyPackage; not the Passport Manifest).
+
+**Passport (device only, v0.5):** Passport, PassportForm, PassportStamp, PassportBadge, PassportCredential, ManifestLink; engine rules PassportRules, FormRule, StampRule, BadgeRule, CredentialRule, PassportWhen. See `Passport.swift` and `PassportRules.swift`.
 
 **Transport:** JetStreamPackage (one small YAML package carried by Jet-Stream; kind `lounge` in build 5).
 
-## Plugins
+## Engines (renamed from Plugins in v0.5)
 
-- One **PluginEngine** inside the FlightTower. It verifies package plugin signatures, loads the plugins of the boarding pass being evaluated (plugins ride on one Flight), runs them on triggers (onProposal, onEvent, onAppOpen, onSchedule) and collects Findings.
-- **PluginType** and run order: security → analytics → contentBehavior.
+An **Engine** is a set of rules that reads Avalon's YAML. Engines decide; nothing else holds game rules or logic.
+
+- One **EngineRunner** inside the FlightTower. It verifies package engine signatures, loads the engines of the boarding pass being evaluated (engines ride on one Flight), runs them on triggers (onProposal, onEvent, onAppOpen, onSchedule) and collects Findings and Passport requests.
+- **EngineType** and run order: security → analytics → contentBehavior.
   - security: block, warning, info
   - analytics: warning, info, may raise a Proposal
   - contentBehavior: info and recommendation only
-- Once a security plugin blocks, later types do not run.
-- **Tiers:** default (ships in the app, always wins) and package (arrives in a HubPackage). A package plugin can add rules but never replace or weaken a default.
+- Once a security engine blocks, later types do not run.
+- **Tiers:** default (ships in the app, always wins) and package (arrives in a HubPackage or an engine file). A package engine can add rules but never replace or weaken a default.
 - **Defaults:** Security (permissions, credentials, access control, delay accountability), Flight checks (pre-flight, in-flight, landing; security type because it holds flights), Delay rules (analytics; settings graceHours, staleContactDays).
-- Package plugins are YAML settings plus a JavaScript `evaluate(context)` function run in JavaScriptCore with nothing bridged in. They return Findings only.
+- Package engines are YAML (settings and Passport rules) plus a JavaScript `evaluate(context)` function run in JavaScriptCore with nothing bridged in. They return Findings and Passport requests only.
+- **Engine files (enterprise updates).** Enterprise customers update engines without an app build: an engine file is YAML + JavaScript (`samples/engines/hcs-accelerator-passport.yaml`). Fields: id, name, type, version, signature, settings, passport, flights, script. Imported in Tower → Settings → Engines by a Captain or Co-Captain. An imported file is always a package engine; a newer file with the same id replaces the old one; `flights` attaches it to those flights; every install is an `engine_installed` Event. `signature` is the SHA-256 of `script` (of an empty string for a rules-only engine), standing in for real code signing.
+- Files written before v0.5 (`plugins`, `pluginIds`, `packagePlugins`, `pluginId`, `pluginType`, author `plugin`) still load and are read with the new names. Event hashes keep the old author name so older logs still verify.
 
-## Delay rules (default Delay plugin)
+## Passport (v0.5)
 
-1. Past ETA + graceHours and not landed, closed or cancelled: the plugin raises a Proposal to mark the flight delayed; the `delayRule` auto-approves it.
+**Passport** is verification of actions completed in journeys, including actions outside Avalon and Jet-Stream ("I attended the Zoom call"). It lives on the person's own device, and is the fifth bottom tab.
+
+**Passport is not Atlas.** Atlas holds the history of journeys: timeline and outcomes. Passport holds proof of the actions inside them.
+
+| Part | What it is |
+|---|---|
+| Forms | One-step verification of an action. An engine asks; the person answers "Yes, I did this", "It didn't happen" or "Later". |
+| Stamps | Timed audit trail of finished actions. Hash-chained (like the Event log), so an edit or gap is detectable. Placed when a Form is verified, or by an engine when the journey itself shows the action happened. |
+| Badges | A collection of completed actions: a set of Stamps. |
+| Credentials | Levels reached by completing Badges (Bronze, Silver...). One record per credential; it moves up in place. Not the journey access `Credential` a Captain issues to crew. |
+| Manifest | Links to content, each personal, privately shared or public. Media is not passed through Jet-Stream: it stays on the device (copied into the app's Passport folder) or wherever the person keeps it; the Manifest only links to it. A file on the device cannot be public. |
+
+- **The Passport contains no game rules or logic.** It records what Engines ask for and ignores repeats (the same Form or Stamp at the same journey and boarding pass).
+- **Engines hold the rules** (`passport:` in an engine's YAML):
+  - `forms`: id, title, prompt, stamp, stampTitle, when. A Form without `when` is asked for only by the engine's script.
+  - `stamps`: id, title, when. Placed without asking.
+  - `badges`: id, title, summary, requires (Stamp ids).
+  - `credentials`: id, title, badges (Badge ids; default: the engine's own badges), levels (level, title, badges needed).
+  - `when`: event (flightDeparted, flightLanded, deliverableFiled, journeyArrived), optional flight (flight id) or step (boarding pass title, for Customs steps). Engines check the journey as it is now, so a rule fires on the first check after it becomes true.
+  - A script may return `{ passport: { form: "<form id>" } }` or `{ passport: { stamp: "<id>", title: "<title>" } }`.
+- Pipeline: Engine rule or script → PassportRequest → Passport Form (pop-up) → person verifies → Stamp → Engine awards Badges and Credential levels → Passport records them.
+- Use namespaced ids (`hcs.ah-session`, `pe.trust-signed`): Stamp, Badge and Credential ids are shared across engines.
+
+## Delay rules (default Delay engine)
+
+1. Past ETA + graceHours and not landed, closed or cancelled: the engine raises a Proposal to mark the flight delayed; the `delayRule` auto-approves it.
 2. No update for staleContactDays: "No contact from aircraft."
-3. Changing the ETA of a delayed flight, or clearing the delay, needs a reason and a cause (enforced by the Security plugin, which may block).
+3. Changing the ETA of a delayed flight, or clearing the delay, needs a reason and a cause (enforced by the Security engine, which may block).
 4. Blame follows waitingOn, not the airline by default.
 5. Every flight downstream on the dependsOn chain shows "Delayed by XX-nnn".
 
-## Flight checks (default plugin)
+## Flight checks (default engine)
 
 - Pre-flight: previous flights landed, their deliverables filed by the Captain, a Pilot assigned, an ETA set.
 - In-flight: overdue waypoints.
@@ -86,6 +118,7 @@ A deliverable that changes firms or needs the Captain's approval is a new Boardi
 - StorageGrants are read-only, folder-scoped, created only by GroundCrew after approval, expire when their boarding pass lands, and every grant and revocation is an Event.
 - Agents the Captain points at her own storage (Dash or others) are her choice, outside Avalon.
 - Snapshots sent to providers never include the Lounge, member contacts, credentials or grants.
+- The Passport and the media its Manifest links to never leave the device through Jet-Stream.
 - Business cards of hubs, airports and airlines may appear in YAML and snapshots. Passenger and member contact details never do.
 - Address book: Avalon reads Contacts only to find a match for a business card (with the person's permission), and adds a card only through Apple's own New Contact screen where the person taps Save. Nothing from Contacts is sent anywhere. Other airlines' flights show code, status and ETA only, never titles.
 

@@ -22,7 +22,7 @@ public extension FlightTower {
     func flightBoard() -> [FlightBoardRow] {
         let j = journey
         let now = now()
-        let staleDays = Int(engine.setting(pluginId: DelayPlugin.pluginId, key: "staleContactDays") ?? "7") ?? 7
+        let staleDays = Int(runner.setting(engineId: DelayEngine.engineId, key: "staleContactDays") ?? "7") ?? 7
         return j.boardingPasses.map { bp in
             var holding: String?
             if let w = bp.waitingOn {
@@ -45,7 +45,7 @@ public extension FlightTower {
                 id: bp.id, code: bp.code, title: bp.title,
                 operatedBy: bp.kind == .customs ? (captain?.displayName ?? "Captain") : (j.airline(bp.airlineId)?.name ?? "Unassigned"),
                 kind: bp.kind, status: bp.status, eta: bp.eta, originalEta: bp.originalEta,
-                holdingParty: holding, delayedBy: DelayPlugin.upstreamDelay(of: bp, in: j).map(\.code),
+                holdingParty: holding, delayedBy: DelayEngine.upstreamDelay(of: bp, in: j).map(\.code),
                 noContact: noContact, deliverablesAwaitingReview: awaiting, openFindings: open)
         }
     }

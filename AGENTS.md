@@ -17,13 +17,17 @@ If the checks fail, fix them on the same branch; do not open a new pull request.
 
 **App files:** `AvalonApp/Avalon.xcodeproj` syncs the `App/` folder automatically, so new `.swift` files there are included without touching the project. Do not edit `project.pbxproj` unless the change needs a new setting, and say so in the pull request.
 
-**Navigation (bottom tabs):** Hub, Tower, Journey, Lounge. The Tower holds Dashboard, Inbox, Documents, Atlas and Settings.
+**Navigation (bottom tabs):** Hub, Tower, Journey, Lounge, Passport. The Tower holds Dashboard, Inbox, Documents, Atlas and Settings.
+
+**Naming:** "Plugin" was renamed "Engine" in build 8 (code, YAML and UI). Do not reintroduce "plugin".
 
 ## Design rules (from the domain model)
 
 - The client owns the airport. Only the FlightTower persists Journey state; everyone else proposes.
 - Humans retain authority. Agents provide recommendations. A human reviews every document.
-- Plugins return Findings only. Run order: security, analytics, contentBehavior. Package plugins never get native bridges.
+- Engines return Findings and Passport requests only. Run order: security, analytics, contentBehavior. Package engines never get native bridges. Enterprise engines are YAML + JavaScript (engine files).
+- The Passport holds results only (Forms, Stamps, Badges, Credentials, Manifest). Game rules and logic live in Engines, never in the Passport. Passport content and linked media never go through Jet-Stream.
+- Passport is not Atlas: Atlas is the history of journeys; Passport is verification of actions completed in them.
 - No Airline, Pilot or agent gets write access to the Captain's storage.
 - Avalon carries status, not substance. Never put documents or personal contact details in a `.avj` file. A Hub, Airport or Airline business card (`BusinessContact`) is allowed; Passenger and member contact details are not. Photos travel only as https links.
 - Keep third-party dependencies to a minimum. The only one today is Yams (YAML).

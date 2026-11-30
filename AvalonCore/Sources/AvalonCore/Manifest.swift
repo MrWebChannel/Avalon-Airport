@@ -43,7 +43,15 @@ public struct Manifest: Codable, Hashable, Sendable {
     public var proposal: Proposal?
 
     public func yaml() throws -> String { try YAMLEncoder().encode(self) }
-    public static func fromYAML(_ text: String) throws -> Manifest { try YAMLDecoder().decode(Manifest.self, from: text) }
+    /// Also reads files written before build 8 (when engines were called plugins).
+    public static func fromYAML(_ text: String) throws -> Manifest {
+        try YAMLDecoder().decode(Manifest.self, from: LegacyKeys.modernizedYAML(text))
+    }
+
+    /// Reads a list of manifests saved on the device (JSON), including lists saved before build 8.
+    public static func savedList(from data: Data) throws -> [Manifest] {
+        try LegacyKeys.jsonDecoder().decode([Manifest].self, from: data)
+    }
 
     /// Builds the reply a provider sends back to the FlightTower.
     public func reply(with proposal: Proposal, sentAt: Date) -> Manifest {
@@ -66,7 +74,7 @@ public extension FlightTower {
             if inScope.contains(bp.id) { return bp }
             var r = bp
             r.title = bp.code
-            r.crewIds = []; r.waypoints = []; r.deliverableIds = []; r.pluginIds = []; r.waitingOn = nil
+            r.crewIds = []; r.waypoints = []; r.deliverableIds = []; r.engineIds = []; r.waitingOn = nil
             return r
         }
         let crew = j.crew.filter { c in j.boardingPasses.contains { inScope.contains($0.id) && $0.crewIds.contains(c.id) } }

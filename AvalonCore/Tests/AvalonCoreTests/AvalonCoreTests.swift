@@ -64,8 +64,8 @@ final class AvalonCoreTests: XCTestCase {
         XCTAssertEqual(passes.map(\.code), ["PE-101", "PE-201", "PE-301", "PE-401"])
         XCTAssertEqual(passes[2].kind, .customs)
         XCTAssertEqual(passes[1].dependsOn, [passes[0].id])
-        XCTAssertEqual(passes[1].pluginIds, ["hcs.decision-nudge"])
-        XCTAssertNotNil(tower.engine.packagePlugins["hcs.decision-nudge"])
+        XCTAssertEqual(passes[1].engineIds, ["hcs.decision-nudge"])
+        XCTAssertNotNil(tower.runner.packageEngines["hcs.decision-nudge"])
     }
 
     // MARK: Governance
@@ -148,7 +148,7 @@ final class AvalonCoreTests: XCTestCase {
         XCTAssertThrowsError(try tower.markDeliverable(d.id, as: .filed, filedPath: "/x", by: passenger.id))
     }
 
-    // MARK: Delay plugin
+    // MARK: Delay engine
 
     func testOverdueFlightIsAutoDelayedAndBlameFollowsWaitingOn() throws {
         try completeReview()
@@ -157,7 +157,7 @@ final class AvalonCoreTests: XCTestCase {
         clock.advance(days: 40)
         tower.tick()
         XCTAssertEqual(trust.status, .delayed)
-        XCTAssertTrue(tower.state.proposals.contains { $0.status == .autoApproved && $0.authorId == DelayPlugin.pluginId })
+        XCTAssertTrue(tower.state.proposals.contains { $0.status == .autoApproved && $0.authorId == DelayEngine.engineId })
         let row = tower.flightBoard().first { $0.id == sign.id }!
         XCTAssertEqual(row.delayedBy, trust.code)
         XCTAssertTrue(tower.flightBoard().first { $0.id == trust.id }!.noContact)
@@ -177,37 +177,37 @@ final class AvalonCoreTests: XCTestCase {
         XCTAssertEqual(p.status, .pending)
     }
 
-    // MARK: Plugin engine
+    // MARK: Engine runner
 
     func testRunOrderAndTypeLimits() {
-        XCTAssertEqual(tower.engine.runOrder, [.security, .analytics, .contentBehavior])
+        XCTAssertEqual(tower.runner.runOrder, [.security, .analytics, .contentBehavior])
         let script = "function evaluate(ctx) { return [{severity: 'block', message: 'loud content'}]; }"
-        let loud = PluginDescriptor(id: "test.loud", name: "Loud", type: .contentBehavior, tier: .package,
+        let loud = EngineDescriptor(id: "test.loud", name: "Loud", type: .contentBehavior, tier: .package,
                                     signature: Hashing.sha256(script), script: script)
-        let engine = PluginEngine(defaults: [], runtime: StubRuntime(output: "[{\"severity\":\"block\",\"message\":\"loud\"}]"))
-        XCTAssertTrue(engine.register(loud))
+        let runner = EngineRunner(defaults: [], runtime: StubRuntime(output: "[{\"severity\":\"block\",\"message\":\"loud\"}]"))
+        XCTAssertTrue(runner.register(loud))
         var bp = review
-        bp.pluginIds = ["test.loud"]
-        let result = engine.run(PluginContext(trigger: .onSchedule, now: clock.now, journey: tower.journey, boardingPass: bp))
+        bp.engineIds = ["test.loud"]
+        let result = runner.run(EngineContext(trigger: .onSchedule, now: clock.now, journey: tower.journey, boardingPass: bp))
         XCTAssertEqual(result.findings.first?.severity, .info, "contentBehavior may only inform")
         XCTAssertFalse(result.blocked)
     }
 
-    func testUnsignedOrTamperedPluginIsRejected() {
+    func testUnsignedOrTamperedEngineIsRejected() {
         var tampered = SampleCatalog.decisionNudge
         tampered.id = "test.tampered"
         tampered.script = (tampered.script ?? "") + "\n// changed"
-        XCTAssertFalse(tower.engine.register(tampered))
+        XCTAssertFalse(tower.runner.register(tampered))
         var impostor = SampleCatalog.decisionNudge
         impostor.id = "avalon.security"
-        XCTAssertFalse(tower.engine.register(impostor), "A package plugin cannot replace a default")
+        XCTAssertFalse(tower.runner.register(impostor), "A package engine cannot replace a default")
     }
 
-    func testPluginsOnlyRunOnTheirFlight() {
-        let engine = PluginEngine(defaults: [], runtime: StubRuntime(output: "[{\"severity\":\"info\",\"message\":\"hi\"}]"))
-        engine.register(SampleCatalog.decisionNudge)
-        let onReview = engine.run(PluginContext(trigger: .onSchedule, now: clock.now, journey: tower.journey, boardingPass: review))
-        let onTrust = engine.run(PluginContext(trigger: .onSchedule, now: clock.now, journey: tower.journey, boardingPass: trust))
+    func testEnginesOnlyRunOnTheirFlight() {
+        let runner = EngineRunner(defaults: [], runtime: StubRuntime(output: "[{\"severity\":\"info\",\"message\":\"hi\"}]"))
+        runner.register(SampleCatalog.decisionNudge)
+        let onReview = runner.run(EngineContext(trigger: .onSchedule, now: clock.now, journey: tower.journey, boardingPass: review))
+        let onTrust = runner.run(EngineContext(trigger: .onSchedule, now: clock.now, journey: tower.journey, boardingPass: trust))
         XCTAssertTrue(onReview.findings.isEmpty)
         XCTAssertEqual(onTrust.findings.count, 1)
     }
@@ -222,7 +222,7 @@ final class AvalonCoreTests: XCTestCase {
         try tower.approve(p.id, by: captain.id)
         clock.advance(days: 4)
         let findings = tower.tick()
-        XCTAssertTrue(findings.contains { $0.pluginId == "hcs.decision-nudge" && $0.recommendation != nil })
+        XCTAssertTrue(findings.contains { $0.engineId == "hcs.decision-nudge" && $0.recommendation != nil })
     }
     #endif
 
@@ -298,7 +298,7 @@ final class AvalonCoreTests: XCTestCase {
         let loaded = try FlightTower.load(data)
         XCTAssertEqual(loaded.journey.boardingPasses.map(\.status), tower.journey.boardingPasses.map(\.status))
         XCTAssertNil(loaded.state.log.verify())
-        XCTAssertNotNil(loaded.engine.packagePlugins["hcs.decision-nudge"])
+        XCTAssertNotNil(loaded.runner.packageEngines["hcs.decision-nudge"])
     }
 
     func testArrivalWhenEveryFlightLandsAndEveryDocumentIsFiled() throws {
