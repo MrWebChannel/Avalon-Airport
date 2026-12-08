@@ -41,7 +41,8 @@ public struct Passport: Codable, Hashable, Sendable {
         }
         let form = PassportForm(id: Ids.make("PF"), ruleId: ruleId, engineId: r.engineId, title: r.title,
                                 prompt: prompt, stampId: r.stampId, stampTitle: r.stampTitle, ref: r.ref,
-                                requestedAt: now, status: .pending, answeredAt: nil, note: nil)
+                                requestedAt: now, status: .pending, answeredAt: nil, note: nil,
+                                media: r.media, questions: r.questions)
         forms.append(form)
         return (form, nil)
     }
@@ -77,7 +78,8 @@ public struct Passport: Codable, Hashable, Sendable {
 
     /// "Yes, I did this": the Form is verified and its Stamp placed with the time.
     @discardableResult
-    public mutating func verify(formId: String, note: String? = nil, at now: Date) throws -> PassportStamp {
+    public mutating func verify(formId: String, note: String? = nil, answers: [String: String]? = nil,
+                                at now: Date) throws -> PassportStamp {
         guard let i = forms.firstIndex(where: { $0.id == formId }) else { throw TowerError.notFound("No form \(formId)") }
         guard forms[i].status == .pending else { throw TowerError.invalid("This form is already answered") }
         let clean = note?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -85,6 +87,7 @@ public struct Passport: Codable, Hashable, Sendable {
         forms[i].status = .verified
         forms[i].answeredAt = now
         forms[i].note = trimmed
+        if let answers, !answers.isEmpty { forms[i].answers = answers }
         let f = forms[i]
         return appendStamp(ruleId: f.stampId, title: f.stampTitle, engineId: f.engineId, source: .person,
                            formId: f.id, ref: f.ref, at: now, note: trimmed)

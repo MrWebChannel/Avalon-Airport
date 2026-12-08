@@ -66,11 +66,15 @@ public struct PassportRequest: Hashable, Sendable {
     public var stampId: String
     public var stampTitle: String
     public var ref: PassportRef?
+    public var media: FormMedia?
+    public var questions: [FormQuestion]?
 
     public init(kind: Kind, engineId: String, ruleId: String, title: String, prompt: String? = nil,
-                stampId: String, stampTitle: String, ref: PassportRef?) {
+                stampId: String, stampTitle: String, ref: PassportRef?,
+                media: FormMedia? = nil, questions: [FormQuestion]? = nil) {
         self.kind = kind; self.engineId = engineId; self.ruleId = ruleId; self.title = title; self.prompt = prompt
         self.stampId = stampId; self.stampTitle = stampTitle; self.ref = ref
+        self.media = media; self.questions = questions
     }
 }
 
@@ -87,10 +91,15 @@ public struct PassportForm: Codable, Identifiable, Hashable, Sendable {
     public var status: PassportFormStatus
     public var answeredAt: Date?
     public var note: String?
+    /// Build 14: media to open or play first, quiz questions, and the person's answers (question id → choice).
+    public var media: FormMedia?
+    public var questions: [FormQuestion]?
+    public var answers: [String: String]?
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
-    public init(id: String, ruleId: String, engineId: String, title: String, prompt: String, stampId: String, stampTitle: String, ref: PassportRef? = nil, requestedAt: Date, status: PassportFormStatus, answeredAt: Date? = nil, note: String? = nil) {
+    public init(id: String, ruleId: String, engineId: String, title: String, prompt: String, stampId: String, stampTitle: String, ref: PassportRef? = nil, requestedAt: Date, status: PassportFormStatus, answeredAt: Date? = nil, note: String? = nil, media: FormMedia? = nil, questions: [FormQuestion]? = nil, answers: [String: String]? = nil) {
         self.id = id; self.ruleId = ruleId; self.engineId = engineId; self.title = title; self.prompt = prompt; self.stampId = stampId; self.stampTitle = stampTitle; self.ref = ref; self.requestedAt = requestedAt; self.status = status; self.answeredAt = answeredAt; self.note = note
+        self.media = media; self.questions = questions; self.answers = answers
     }
 }
 

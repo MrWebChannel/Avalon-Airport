@@ -105,11 +105,8 @@ struct JourneyPictureView: View {
                         .frame(minHeight: 320)
                         .padding()
                         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20))
-                case .orbit:
-                    ContentUnavailableView("Orbit arrives in Build 13", systemImage: "circle.circle",
-                                           description: Text("Each waiting action placed on the BTS3 ring of who has to act next."))
-                case .stops:
-                    EmptyView()
+                case .orbit, .stops:
+                    EmptyView()  // Orbit spans journeys, so JourneysView shows OrbitScreen instead.
                 }
             }
             .padding()

@@ -23,7 +23,7 @@ public enum SampleCatalog {
 
     /// Signed, so it shows the gold wings.
     public static var hcs: HubFile {
-        HubFile(identity: hcsIdentity, version: "1.0",
+        HubFile(identity: hcsIdentity, version: "1.1",
                 hubs: [
                     Hub(id: "HUB-BA", name: "Business Accelerators", summary: "External-Facing Mechanics"),
                     Hub(id: "HUB-HT", name: "Human Transformers", summary: "Individual Evolution"),
@@ -137,7 +137,13 @@ public enum SampleCatalog {
                 FormRule(id: "hcs.ah-session", title: "Anti-Hustle workshop session",
                          prompt: "Did you attend the live Anti-Hustle workshop session on Zoom?",
                          stamp: "hcs.ah-session", stampTitle: "Attended the workshop session",
-                         when: PassportWhen(event: .flightDeparted, flight: "FL-AH")),
+                         when: PassportWhen(event: .flightDeparted, flight: "FL-AH"),
+                         // Sample pre-roll (Apple's public test stream stands in for the real lesson video).
+                         media: FormMedia(type: .preroll,
+                                          url: "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8",
+                                          require: .played, title: "Session pre-roll (sample video)"),
+                         questions: [FormQuestion(id: "q1", ask: "What's the first move when a buyer says \"too expensive\"?",
+                                                  choices: ["Offer a discount", "Ask what they're comparing it to", "Walk away"])]),
                 FormRule(id: "hcs.ah-practice", title: "Practice conversation",
                          prompt: "Did you hold one practice conversation using the Anti-Hustle method?",
                          stamp: "hcs.ah-practice", stampTitle: "Held a practice conversation")

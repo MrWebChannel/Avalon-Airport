@@ -289,6 +289,9 @@ struct JourneysView: View {
                     .padding(.horizontal)
                     .padding(.top, 8)
 
+                    if style == .orbit {
+                        OrbitScreen()
+                    } else {
                     TabView(selection: Binding(get: { model.journey?.id ?? journeys[0].id },
                                                set: { model.selectJourney($0) })) {
                         ForEach(Array(journeys.enumerated()), id: \.element.id) { index, journey in
@@ -298,6 +301,7 @@ struct JourneysView: View {
                     }
                     .tabViewStyle(.page(indexDisplayMode: journeys.count > 1 ? .always : .never))
                     .indexViewStyle(.page(backgroundDisplayMode: .always))
+                    }
                 }
             }
         }

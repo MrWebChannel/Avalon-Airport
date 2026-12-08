@@ -26,6 +26,16 @@ passport:
       stamp: hcs.ah-session
       stampTitle: Attended the workshop session
       when: { event: flightDeparted, flight: FL-AH }
+      # Build 14: media to play before answering, and a quiz question (the Engine holds the answer key).
+      media:
+        type: preroll
+        url: https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8
+        require: played
+        title: Session pre-roll (sample video)
+      questions:
+        - id: q1
+          ask: 'What''s the first move when a buyer says "too expensive"?'
+          choices: [Offer a discount, "Ask what they're comparing it to", Walk away]
     - id: hcs.ah-practice
       title: Practice conversation
       prompt: Did you hold one practice conversation using the Anti-Hustle method?
