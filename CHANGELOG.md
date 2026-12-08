@@ -2,6 +2,17 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 12 · 2026-12-07 · Claude
+
+- **Journey tab has four views** (segmented control, remembered): Stops (the list, as before), **Route** (flight arcs: solid = flown, dashed = still to fly, plane at the current leg, holds named in gold), **Altitude** (climb, cruise, descent, landing; a gold band over each delayed leg names what it is waiting on) and **Orbit** (placeholder until build 13). Swiping between journeys works in every view.
+- **Departures** (Journey tab, top right): every leg of every journey on one split-flap style board, open legs first by date; delayed rows show their bottleneck. Fewer columns on iPhone.
+- **Find** (magnifying glass in the Hub, or **⌘K** anywhere on iPad with a keyboard): airports, airlines, flights and journeys across all installed hubs. Prefixes `a:` airports, `l:` airlines, `f:` flights, `#` journeys. Three columns on iPad, a list on iPhone. Same shapes everywhere: square airport, circle airline, triangle flight.
+- **Airports map** (open a hub, map button top right): the hub's airports on a ring, bigger = more airlines. On iPad the selected airport's airlines and flights show alongside; on iPhone tapping opens it.
+- **iPad sidebar:** on iPadOS 18 the five tabs become a sidebar (iPhone keeps the tab bar).
+- The Route Map, Altitude Profile and Departures Board live in AvalonKit `Visuals` so the Apple TV app can reuse them in build 14. The Avalon app target now links Visuals.
+- Core 0.9.0, schema 0.6. Real journey data only; no sample journeys added.
+- **Test:** iPad simulator (landscape): sidebar on the left; Journey → try Route and Altitude, swipe between journeys; Departures; Hub → a hub → map button; ⌘K → type `a: anti`. iPhone simulator: same screens with the tab bar.
+
 ## Build 11 · 2026-12-07 · Claude
 
 - **Fixes Build 10 so it compiles.** `TowerError` moved from Engine to Model (the Passport module throws it and cannot depend on Engine). `JetStream.swift` now imports Model (it uses `AvalonVersion`).

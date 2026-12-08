@@ -54,6 +54,9 @@ struct HubView: View {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink { ManageHubsView() } label: { Label("Manage hubs", systemImage: "slider.horizontal.3") }
             }
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { FindView() } label: { Label("Find", systemImage: "magnifyingglass") }
+            }
         }
         .sheet(item: $shareItem) { item in ShareSheetView(url: item.url, note: "A hub file (YAML). Edit it in any editor, then import it again from Manage hubs.") }
     }
@@ -191,6 +194,11 @@ struct HubDetailView: View {
             }
         }
         .navigationTitle(hub.name)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { AirportsMapView(file: file, hub: hub) } label: { Label("Airports map", systemImage: "map") }
+            }
+        }
     }
 }
 

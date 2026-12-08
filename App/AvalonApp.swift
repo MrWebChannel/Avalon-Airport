@@ -86,6 +86,7 @@ struct AppShell: View {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(JetStream.self) private var jet
+    @State private var showFind = false
 
     var body: some View {
         TabView {
@@ -103,6 +104,17 @@ struct RootView: View {
                 .tabItem { Label("Passport", systemImage: "person.text.rectangle") }
                 .badge(model.passport.pendingForms.count)
         }
+        .modifier(SidebarOnIPad())
+        // ⌘K opens Find from anywhere (iPad with a keyboard).
+        .background {
+            Button("Find") { showFind = true }
+                .keyboardShortcut("k", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
+        .sheet(isPresented: $showFind) {
+            NavigationStack { FindView() }
+        }
         .alert("Avalon", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") { model.errorMessage = nil }
         } message: { Text(model.errorMessage ?? "") }
@@ -119,6 +131,17 @@ struct RootView: View {
                         if model.infoMessage == info { model.infoMessage = nil }
                     }
             }
+        }
+    }
+}
+
+/// iPad shows the tabs as a sidebar (iOS 18 and later); iPhone keeps the tab bar.
+struct SidebarOnIPad: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.tabViewStyle(.sidebarAdaptable)
+        } else {
+            content
         }
     }
 }

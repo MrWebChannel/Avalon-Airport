@@ -271,6 +271,7 @@ struct StatusChangeView: View {
 /// One page per journey. Swiping changes the selected journey, which the Tower tab follows.
 struct JourneysView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("journeyStyle") private var style: JourneyStyle = .stops
 
     var body: some View {
         let journeys = model.journeys
@@ -278,20 +279,50 @@ struct JourneysView: View {
             if journeys.isEmpty {
                 NoJourneyView()
             } else {
-                TabView(selection: Binding(get: { model.journey?.id ?? journeys[0].id },
-                                           set: { model.selectJourney($0) })) {
-                    ForEach(Array(journeys.enumerated()), id: \.element.id) { index, journey in
-                        JourneyMapView(journeyId: journey.id,
-                                       position: journeys.count > 1 ? "Journey \(index + 1) of \(journeys.count)" : nil)
-                            .tag(journey.id)
+                VStack(spacing: 0) {
+                    Picker("View", selection: $style) {
+                        ForEach(JourneyStyle.allCases) { s in
+                            Label(s.rawValue, systemImage: s.symbol).tag(s)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+                    .padding(.top, 8)
+
+                    TabView(selection: Binding(get: { model.journey?.id ?? journeys[0].id },
+                                               set: { model.selectJourney($0) })) {
+                        ForEach(Array(journeys.enumerated()), id: \.element.id) { index, journey in
+                            page(journey, index: index, count: journeys.count)
+                                .tag(journey.id)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: journeys.count > 1 ? .always : .never))
+                    .indexViewStyle(.page(backgroundDisplayMode: .always))
                 }
-                .tabViewStyle(.page(indexDisplayMode: journeys.count > 1 ? .always : .never))
-                .indexViewStyle(.page(backgroundDisplayMode: .always))
             }
         }
         .navigationTitle("Journey")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink {
+                    DeparturesView()
+                } label: {
+                    Label("Departures", systemImage: "airplane.departure")
+                }
+            }
+        }
         .navigationDestination(for: String.self) { id in BoardingPassDetailView(boardingPassId: id) }
+    }
+
+    @ViewBuilder private func page(_ journey: Journey, index: Int, count: Int) -> some View {
+        let position = count > 1 ? "Journey \(index + 1) of \(count)" : nil
+        if style == .stops {
+            JourneyMapView(journeyId: journey.id, position: position)
+        } else {
+            ScrollView {
+                JourneyPictureView(journeyId: journey.id, style: style, position: position)
+            }
+        }
     }
 }
 
