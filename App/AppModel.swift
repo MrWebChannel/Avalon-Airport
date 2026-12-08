@@ -32,6 +32,8 @@ final class AppModel {
     private(set) var providerSnapshots: [Manifest] = []
     /// The person's Passport (see PassportModel.swift). Kept on this device only.
     var passport = Passport()
+    /// Flights built in the Flight Builder, kept on this device (build 16).
+    let drafts = DraftStore()
     /// The Passport Form shown as a pop-up, if any.
     var presentedFormId: String?
 

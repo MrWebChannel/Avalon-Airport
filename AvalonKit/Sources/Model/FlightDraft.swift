@@ -1,0 +1,130 @@
+import Foundation
+
+// Build 16: flights built in the Flight Builder. A Brigadier or Pilot builds a draft from Waypoints and
+// Form actions (no YAML typing). In the MVP a draft stays on their device until they send it to a Captain;
+// the Captain approves it into a Hub (the HCS hub for now).
+
+public enum DraftActionKind: String, Codable, CaseIterable, Sendable {
+    case ask, media, document, answers, quiz, authorize, verify
+
+    public var name: String {
+        switch self {
+        case .ask: return "Ask questions"
+        case .media: return "Watch media"
+        case .document: return "Review document"
+        case .answers: return "Collect answers"
+        case .quiz: return "Quiz"
+        case .authorize: return "Request authorization"
+        case .verify: return "Verify (stamp)"
+        }
+    }
+}
+
+public enum QuizRetry: String, Codable, CaseIterable, Sendable {
+    /// Draw other questions from the bank; reshuffles when the bank runs out.
+    case newQuestions
+    /// Ask the same questions in a different order.
+    case reshuffle
+}
+
+/// One quiz question with its answer. In a published flight the answer key lives in the Engine file,
+/// never in what the traveler's Form shows.
+public struct QuizQuestion: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var ask: String
+    public var choices: [String]
+    public var correct: Int
+
+    public init(id: String = UUID().uuidString, ask: String = "", choices: [String] = ["", "", ""], correct: Int = 0) {
+        self.id = id; self.ask = ask; self.choices = choices; self.correct = correct
+    }
+}
+
+/// Quiz rules (decided 2026-12-07): a fail blocks the flight; each retry draws new questions or reshuffles;
+/// after `notifyAfterFails` fails the pilot or quiz creator is notified. The pilot may then reset attempts,
+/// edit the quiz, or ask the Captain to grant "mark passed".
+public struct QuizSpec: Codable, Hashable, Sendable {
+    public var bank: [QuizQuestion]
+    public var askCount: Int
+    public var passCount: Int
+    public var retry: QuizRetry
+    public var notifyAfterFails: Int
+
+    public init(bank: [QuizQuestion] = [QuizQuestion()], askCount: Int = 1, passCount: Int = 1,
+                retry: QuizRetry = .newQuestions, notifyAfterFails: Int = 3) {
+        self.bank = bank; self.askCount = askCount; self.passCount = passCount
+        self.retry = retry; self.notifyAfterFails = notifyAfterFails
+    }
+}
+
+public struct DraftAction: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var kind: DraftActionKind
+    /// Ask questions / Collect answers / Verify: the prompt or stamp title. Request authorization: what is asked.
+    public var prompt: String?
+    public var media: FormMedia?
+    public var documentURL: String?
+    public var quiz: QuizSpec?
+    /// Request authorization: who must answer (a human role).
+    public var authorizer: String?
+
+    public init(id: String = UUID().uuidString, kind: DraftActionKind, prompt: String? = nil, media: FormMedia? = nil,
+                documentURL: String? = nil, quiz: QuizSpec? = nil, authorizer: String? = nil) {
+        self.id = id; self.kind = kind; self.prompt = prompt; self.media = media
+        self.documentURL = documentURL; self.quiz = quiz; self.authorizer = authorizer
+    }
+
+    /// A new action with sensible starting values for its kind.
+    public static func new(_ kind: DraftActionKind) -> DraftAction {
+        switch kind {
+        case .media: return DraftAction(kind: kind, media: FormMedia(type: .video, url: "https://", require: .played))
+        case .quiz: return DraftAction(kind: kind, quiz: QuizSpec())
+        case .authorize: return DraftAction(kind: kind, prompt: "Approve the next step", authorizer: "Captain")
+        default: return DraftAction(kind: kind)
+        }
+    }
+
+    /// Something the builder should point out before the flight is sent.
+    public var needsDetails: Bool {
+        switch kind {
+        case .ask, .answers, .verify: return (prompt ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+        case .media: return (media?.url ?? "").count < 10
+        case .document: return (documentURL ?? "").count < 10
+        case .quiz: return quiz?.bank.contains { $0.ask.trimmingCharacters(in: .whitespaces).isEmpty } ?? true
+        case .authorize: return false
+        }
+    }
+}
+
+public struct DraftWaypoint: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var actions: [DraftAction]
+
+    public init(id: String = UUID().uuidString, title: String = "", actions: [DraftAction] = []) {
+        self.id = id; self.title = title; self.actions = actions
+    }
+}
+
+public enum FlightDraftStatus: String, Codable, Sendable { case draft, sent }
+
+public struct FlightDraft: Codable, Hashable, Identifiable, Sendable {
+    public var schemaVersion: String = AvalonVersion.schema
+    public var id: String
+    public var title: String
+    public var author: String
+    public var airline: String?
+    public var waypoints: [DraftWaypoint]
+    public var status: FlightDraftStatus
+    public var createdAt: Date
+    public var updatedAt: Date
+
+    public init(id: String = UUID().uuidString, title: String = "New flight", author: String, airline: String? = nil,
+                waypoints: [DraftWaypoint] = [], status: FlightDraftStatus = .draft, createdAt: Date, updatedAt: Date) {
+        self.id = id; self.title = title; self.author = author; self.airline = airline; self.waypoints = waypoints
+        self.status = status; self.createdAt = createdAt; self.updatedAt = updatedAt
+    }
+
+    public var actionCount: Int { waypoints.reduce(0) { $0 + $1.actions.count } }
+    public var openDetails: Int { waypoints.reduce(0) { $0 + $1.actions.filter(\.needsDetails).count } }
+}
