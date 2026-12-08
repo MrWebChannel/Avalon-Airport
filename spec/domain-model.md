@@ -3,6 +3,7 @@
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
 v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, stamps only from a human, Verify an action.
+Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 This file is the single source of truth. Code, prompts and other AI tools read from it. Code lives in `AvalonKit/` (shared Swift package) and the app folders `App/`, `TV/`, `Watch/`, `Widgets/`.
 
@@ -86,6 +87,105 @@ BTS3 (Backward Triple Spiral). The Orbit view places each waiting action on a ri
 | Outer | Third-party providers that are not on the manifest or the boarding pass |
 
 A journey may have several waiting actions in different rings at once (for example the Captain owes a decision while an outside lab owes a result).
+
+## Authority and Trust (decided 2026-12-07, planned)
+
+Avalon accepts agents but keeps humans in the loop: **the human Captain owns every authorization.**
+HITL authority queue: **Human initializes → Agent recommends → Human authorizes → Agent executes → Human verifies.** Every step may also be done by a human.
+
+### Two tracks on every Flight
+
+| Track | States | Says |
+|---|---|---|
+| Motion | Initialize → Recommend → Authorize → Execute → Verify → Close | where the flight is |
+| Authority | Requested, Granted, Rejected, Expired | who has let it move |
+
+- Every **authority request names the move it unlocks** (from one motion state to the next), who asked, who may answer, and when it expires.
+- **Any verified entity** (human or agent) may request; **only a human** may grant or reject.
+- **Expired** is set by an Engine when the deadline passes. Engines hold rules; a human still answers.
+- The existing flight statuses (scheduled, boarding, in flight, delayed, landed, ...) become a **display derived from the motion state**, not a second record.
+- **Verify completes when a human signs a Form**, and that signature is the Passport Stamp: one act moves the flight and records the proof.
+
+```yaml
+flight:
+  state: authorize
+authority:
+  - id: AR-17
+    unlocks: { from: authorize, to: execute }
+    requestedBy: agent:harbor-pilot   # any verified entity
+    answeredBy: captain:kole          # humans only
+    state: granted                    # requested | granted | rejected | expired
+    reason: null                      # set when rejected
+    expiresAt: 2026-12-10T17:00:00Z
+```
+
+**Rejection reasons** (the person picks one):
+
+| Reason | Counts toward |
+|---|---|
+| No interest | Self-Orientation (the recommendation did not serve the Captain) |
+| Resource conflict (time, money, capacity) | Nothing; neutral |
+| Unclear purpose | Credibility (a communication failure) |
+
+### Waypoints
+
+A Flight has Waypoints; each Waypoint holds **Forms, Authority requests, Stamps and Messages**.
+A **Form is a guided decision-support artifact**: questions to ask, media to watch, a document to review, answers to collect, an authorization to request (see Form media and Quizzes).
+
+### Who is my person?
+
+Every waiting action shows a **named human who answers for it**, even when an agent does the work (e.g. "Pilot: AI crew, sponsored by <person>, <airline>"). On the BTS3 rings: Inner = the Captain; Middle = the Brigadier or a human pilot of the Airline; Outer = a named contact at the outside provider where one exists.
+
+### Trust Engine
+
+The Passport holds results only; a separate **Trust Engine** computes standing. Basis: Maister, Green and Galford's trust equation, **Trust = (Credibility + Reliability + Intimacy) / Self-Orientation**.
+
+| Component | Question | Signals |
+|---|---|---|
+| Credibility | Does this member know what they are doing? | journeys completed, outcomes verified, specialization stamps, crew roles served, months on Avalon; "unclear purpose" rejections count against |
+| Reliability | Does this member follow through? | tasks assigned vs completed, average completion time, authority granted vs rejected |
+| Intimacy | Do people feel understood, supported and safe? | distinct Captains helped, kudos received |
+| Self-Orientation (lower is better) | Do actions serve the member or the outcome? | "no interest" rejections, flight abandonment, policy violations |
+
+- **Tiers, not numbers.** Each component and overall Trust is one of:
+
+| Tier | Colour | Meaning |
+|---|---|---|
+| New | blue | not enough flights yet (neutral, not a judgment) |
+| Training | brown | below Fine |
+| Fine | bronze | |
+| Good | silver | |
+| Great | gold | |
+
+- **A tier is always shown with the flight count** ("Training · 6 flights" reads differently from "Training · 120 flights").
+- **Trust is per Hub** (content category). For the MVP **HCS defines the Hubs**; every hub file carries a `category` field (for now, the hub itself) so enterprise-defined hubs or generic HCS categories can be added later without rework.
+- Tier labels share colours with Passport Credential levels (Bronze, Silver) on purpose; keep the labels distinct.
+- **Later:** the numeric score and its formulas are published to members (as on Yelp or Meetup).
+- Each component is normalized to the same range before combining; Self-Orientation uses a neutral starting value so a new member's score cannot explode. Formulas are tuned once real data exists.
+
+### Jet-Stream: minimal traffic
+
+- **Completed flight:** one summary at Close, signed by the Captain and the pilot, carrying the counts the Trust Engine needs (authority granted, rejections by reason, tasks assigned and completed, kudos). Only co-signed events count, so a member cannot inflate their own record, and journey details stay on the Captain's device.
+- **Cancelled flight:** the flight closes as cancelled; only the status goes through Jet-Stream. No credibility or trust is recorded.
+
+### Cancellations and abandonment
+
+- Every cancellation records **who cancelled**: Captain or pilot/airline.
+- **Captain cancels:** neutral, nothing recorded against anyone.
+- **Pilot or airline cancels mid-flight (abandonment):** no credibility or trust, but it counts toward the member's **abandonment rate** (part of Self-Orientation).
+- **Grace period:** during a member's first 90 days, 5 pilot cancellations per month do not count. Per member (not per hub), no pool: unused allowance does not carry over. After 90 days every abandonment counts.
+- Abandonments count over a **rolling 12 months**.
+
+### Identity (resisting account resets)
+
+- **MVP:** phone-number verification at sign-up (one number per account), plus **Airline vouching**: a pilot attached to an Airline is vouched for by its Brigadier, and a reset loses that affiliation. Firm email domains are one way an Airline vouches.
+- New accounts start at "New · 0 flights"; a cap on open flights for New members is to be decided.
+- **Later:** HCS-certified CDDs and OBAs require an ID check, shown with the gold wings pin (as verified hub identities are).
+
+### Open questions
+
+- Do agents earn their own Trust, or only their human sponsors?
+- Is "Training" shown publicly from the start, or only once a member passes a minimum number of flights?
 
 ## The pipeline
 
