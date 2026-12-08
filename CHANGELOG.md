@@ -2,6 +2,11 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 13 · 2026-12-07 · Claude
+
+- **Spec only, no app change:** new section "Authority and Trust" in `spec/domain-model.md`: the HITL authority queue, motion and authority tracks on every flight, rejection reasons, waypoints, "who is my person", the Trust Engine with tiers (New, Training, Fine, Good, Great), minimal Jet-Stream traffic, cancellations and abandonment (90-day grace, rolling 12 months), and MVP identity checks. Planned, not yet in code; schema stays 0.6.
+- **Test:** splash shows Build 13; nothing else changes.
+
 ## Build 12 · 2026-12-07 · Claude
 
 - **Journey tab has four views** (segmented control, remembered): Stops (the list, as before), **Route** (flight arcs: solid = flown, dashed = still to fly, plane at the current leg, holds named in gold), **Altitude** (climb, cruise, descent, landing; a gold band over each delayed leg names what it is waiting on) and **Orbit** (placeholder until build 13). Swiping between journeys works in every view.
