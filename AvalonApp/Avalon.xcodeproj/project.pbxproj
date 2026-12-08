@@ -12,6 +12,7 @@
 		A1000000000000000000B003 /* Engine in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D003 /* Engine */; };
 		A1000000000000000000B004 /* JetStream in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D004 /* JetStream */; };
 		A1000000000000000000B005 /* Passport in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D005 /* Passport */; };
+		A1000000000000000000B006 /* Visuals in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D006 /* Visuals */; };
 		A1000000000000000000B011 /* Model in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D011 /* Model */; };
 		A1000000000000000000B012 /* Visuals in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D012 /* Visuals */; };
 		A1000000000000000000B021 /* Model in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D021 /* Model */; };
@@ -56,6 +57,7 @@
 				A1000000000000000000B003 /* Engine in Frameworks */,
 				A1000000000000000000B004 /* JetStream in Frameworks */,
 				A1000000000000000000B005 /* Passport in Frameworks */,
+				A1000000000000000000B006 /* Visuals in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -126,6 +128,7 @@
 				A1000000000000000000D003 /* Engine */,
 				A1000000000000000000D004 /* JetStream */,
 				A1000000000000000000D005 /* Passport */,
+				A1000000000000000000D006 /* Visuals */,
 			);
 			productName = Avalon;
 			productReference = A1000000000000000000F001 /* Avalon.app */;
@@ -549,6 +552,10 @@
 		A1000000000000000000D005 /* Passport */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Passport;
+		};
+		A1000000000000000000D006 /* Visuals */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Visuals;
 		};
 		A1000000000000000000D011 /* Model */ = {
 			isa = XCSwiftPackageProductDependency;
