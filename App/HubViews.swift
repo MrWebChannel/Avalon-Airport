@@ -43,10 +43,15 @@ struct HubView: View {
                 } label: {
                     Label("Flights I operate for other Captains", systemImage: "briefcase")
                 }
+                NavigationLink {
+                    FlightDraftsView()
+                } label: {
+                    Label("Flight Builder", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                }
             } header: {
                 Text("Provider mode")
             } footer: {
-                Text("Import a .avj a Captain sent you, propose updates, send the reply back.")
+                Text("Import a .avj a Captain sent you, propose updates, send the reply back. Build new flights in the Flight Builder and send them to a Captain.")
             }
         }
         .navigationTitle("Airport Hub")

@@ -1,0 +1,430 @@
+import SwiftUI
+import Model
+import Visuals
+
+// Build 16: Flight Builder. Tiles live in a tray at the bottom; drag them up onto the flight path.
+// iPhone: a vertical line, destination at the top. iPad: a curved path, like the Route Map.
+// Waypoints take Form actions. Tap a placed tile to fill in details; drag a placed tile to the tray to remove it.
+
+extension DraftActionKind {
+    var symbol: String {
+        switch self {
+        case .ask: return "questionmark"
+        case .media: return "play.fill"
+        case .document: return "doc.text"
+        case .answers: return "pencil"
+        case .quiz: return "checklist"
+        case .authorize: return "key.fill"
+        case .verify: return "checkmark.seal.fill"
+        }
+    }
+}
+
+/// What a drag carries: a new tile from the tray, or a placed waypoint or action.
+enum BuilderPayload {
+    case newWaypoint
+    case newAction(DraftActionKind)
+    case waypoint(String)
+    case action(waypointId: String, actionId: String)
+
+    var text: String {
+        switch self {
+        case .newWaypoint: return "new:waypoint"
+        case .newAction(let k): return "new:\(k.rawValue)"
+        case .waypoint(let id): return "wp:\(id)"
+        case .action(let w, let a): return "act:\(w):\(a)"
+        }
+    }
+
+    init?(_ text: String) {
+        let parts = text.split(separator: ":", maxSplits: 2).map(String.init)
+        switch parts.first {
+        case "new" where parts.count == 2:
+            if parts[1] == "waypoint" { self = .newWaypoint }
+            else if let k = DraftActionKind(rawValue: parts[1]) { self = .newAction(k) }
+            else { return nil }
+        case "wp" where parts.count == 2: self = .waypoint(parts[1])
+        case "act" where parts.count == 3: self = .action(waypointId: parts[1], actionId: parts[2])
+        default: return nil
+        }
+    }
+}
+
+struct BuilderEdit: Identifiable {
+    var waypointId: String
+    var actionId: String?
+    var id: String { waypointId + (actionId ?? "") }
+}
+
+// MARK: - List of drafts
+
+struct FlightDraftsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var openId: String?
+
+    var body: some View {
+        let store = model.drafts
+        List {
+            Section {
+                Button {
+                    let name = model.journey?.members.first { $0.role == .captain }?.displayName ?? "Pilot"
+                    openId = store.create(author: name).id
+                } label: {
+                    Label("New flight", systemImage: "plus.circle.fill").font(.headline)
+                }
+            } footer: {
+                Text("Flights you build stay on this device until you send one to a Captain. The Captain approves it into a hub (the HCS hub for now).")
+            }
+            if !store.drafts.isEmpty {
+                Section("Your flights") {
+                    ForEach(store.drafts) { d in
+                        NavigationLink { FlightBuilderView(draftId: d.id) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(d.title).font(.headline)
+                                Text("\(d.waypoints.count) waypoints · \(d.actionCount) actions · \(d.status == .sent ? "sent" : "draft")")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .onDelete { idx in idx.map { store.drafts[$0].id }.forEach(store.delete) }
+                }
+            }
+        }
+        .navigationTitle("Flight Builder")
+        .navigationDestination(item: $openId) { id in FlightBuilderView(draftId: id) }
+    }
+}
+
+// MARK: - Builder
+
+struct FlightBuilderView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    let draftId: String
+    @State private var draft: FlightDraft?
+    @State private var editing: BuilderEdit?
+    @State private var share: ShareItem?
+    @State private var trayTargeted = false
+
+    private var curved: Bool { sizeClass == .regular }
+
+    var body: some View {
+        Group {
+            if let draft {
+                VStack(spacing: 0) {
+                    header(draft)
+                    GeometryReader { geo in canvas(draft, size: geo.size) }
+                    tray
+                }
+                .background(AvalonPalette.navy)
+            } else {
+                ContentUnavailableView("Flight not found", systemImage: "airplane")
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    do { share = ShareItem(url: try model.drafts.exportForCaptain(draftId)); reload() }
+                    catch { model.errorMessage = error.localizedDescription }
+                } label: { Label("Send to Captain", systemImage: "paperplane.fill") }
+            }
+        }
+        .onAppear(perform: reload)
+        .onChange(of: draft) { _, new in if let new { model.drafts.update(new) } }
+        .sheet(item: $editing) { edit in
+            NavigationStack { editor(edit) }
+        }
+        .sheet(item: $share) { item in
+            ShareSheetView(url: item.url, note: "A flight for your Captain. When they approve it, it joins a hub (the HCS hub for now).")
+        }
+    }
+
+    private func reload() { draft = model.drafts.draft(draftId) }
+
+    // MARK: Header
+
+    private func header(_ d: FlightDraft) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("FLIGHT BUILDER · \(d.status == .sent ? "SENT" : "DRAFT, ON THIS DEVICE")")
+                .font(.caption2.bold()).foregroundStyle(.white.opacity(0.6))
+            TextField("Flight name", text: Binding(get: { draft?.title ?? "" }, set: { draft?.title = $0 }))
+                .font(.title2.bold())
+                .foregroundStyle(.white)
+            if d.openDetails > 0 {
+                Label("\(d.openDetails) tile\(d.openDetails == 1 ? "" : "s") need details: tap the ones with an orange dot",
+                      systemImage: "exclamationmark.circle")
+                    .font(.caption).foregroundStyle(AvalonPalette.gold)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal).padding(.top, 8).padding(.bottom, 4)
+    }
+
+    // MARK: Path geometry
+
+    /// t = 0 is boarding, t = 1 is landing.
+    private func point(_ t: CGFloat, in size: CGSize) -> CGPoint {
+        if curved {
+            let x = size.width * (0.06 + 0.86 * t)
+            let y = size.height * (0.80 - 0.62 * t) + size.height * 0.16 * CGFloat(sin(Double(t) * 2 * .pi * 1.1))
+            return CGPoint(x: x, y: y)
+        } else {
+            return CGPoint(x: size.width * 0.2, y: size.height * (0.93 - 0.86 * t))
+        }
+    }
+
+    private func t(forWaypoint i: Int, count: Int) -> CGFloat { CGFloat(i + 1) / CGFloat(count + 1) }
+    private func t(forGap i: Int, count: Int) -> CGFloat { (CGFloat(i) + 0.5) / CGFloat(count + 1) }
+
+    // MARK: Canvas
+
+    private func canvas(_ d: FlightDraft, size: CGSize) -> some View {
+        let n = d.waypoints.count
+        return ZStack {
+            Color.clear
+                .contentShape(Rectangle())
+                .dropDestination(for: String.self) { items, _ in
+                    handle(items, insertAt: n)
+                }
+            pathLine(size)
+            endpoints(size)
+            ForEach(0...n, id: \.self) { gap in
+                GapTarget { items in handle(items, insertAt: gap) }
+                    .position(point(t(forGap: gap, count: n), in: size))
+            }
+            ForEach(Array(d.waypoints.enumerated()), id: \.element.id) { i, wp in
+                waypointView(wp, number: i + 1)
+                    .position(point(t(forWaypoint: i, count: n), in: size))
+            }
+        }
+    }
+
+    private func pathLine(_ size: CGSize) -> some View {
+        Path { p in
+            for s in 0...100 {
+                let pt = point(CGFloat(s) / 100, in: size)
+                if s == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+            }
+        }
+        .stroke(AvalonPalette.teal, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+    }
+
+    @ViewBuilder private func endpoints(_ size: CGSize) -> some View {
+        let start = point(0, in: size)
+        let end = point(1, in: size)
+        Circle().fill(AvalonPalette.teal).frame(width: 18, height: 18).position(start)
+        Text("BOARD").font(.caption2.bold()).foregroundStyle(.white.opacity(0.6))
+            .position(x: start.x + (curved ? 0 : 40), y: start.y + (curved ? 22 : 0))
+        RoundedRectangle(cornerRadius: 6).stroke(AvalonPalette.gold, lineWidth: 3).frame(width: 28, height: 28).position(end)
+        Text("LAND").font(.caption.bold()).foregroundStyle(AvalonPalette.gold)
+            .position(x: end.x + (curved ? 0 : 40), y: end.y - (curved ? 24 : 0))
+    }
+
+    private func waypointView(_ wp: DraftWaypoint, number: Int) -> some View {
+        let tiles = HStack(spacing: 6) {
+            ForEach(wp.actions) { a in
+                ActionTile(kind: a.kind, size: 38, needsDetails: a.needsDetails)
+                    .onTapGesture { editing = BuilderEdit(waypointId: wp.id, actionId: a.id) }
+                    .draggable(BuilderPayload.action(waypointId: wp.id, actionId: a.id).text) {
+                        ActionTile(kind: a.kind, size: 44, needsDetails: false)
+                    }
+            }
+        }
+        let diamond = WaypointDiamond(number: number)
+            .onTapGesture { editing = BuilderEdit(waypointId: wp.id, actionId: nil) }
+            .draggable(BuilderPayload.waypoint(wp.id).text) { WaypointDiamond(number: number) }
+            .dropDestination(for: String.self) { items, _ in handle(items, onto: wp.id) }
+        let title = Text(wp.title.isEmpty ? "Waypoint \(number)" : wp.title)
+            .font(.caption.bold()).foregroundStyle(.white).lineLimit(1)
+        return Group {
+            if curved {
+                VStack(spacing: 6) { diamond; title; tiles }
+            } else {
+                HStack(spacing: 10) { diamond; VStack(alignment: .leading, spacing: 4) { title; tiles } }
+                    .offset(x: 70)
+            }
+        }
+    }
+
+    // MARK: Tray
+
+    private var tray: some View {
+        VStack(spacing: 10) {
+            Capsule().fill(.white.opacity(0.3)).frame(width: 44, height: 5)
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: curved ? 8 : 4)
+            LazyVGrid(columns: columns, spacing: 10) {
+                WaypointDiamond(number: nil)
+                    .draggable(BuilderPayload.newWaypoint.text) { WaypointDiamond(number: nil) }
+                    .contextMenu { Text("Waypoint") }
+                    .accessibilityLabel("Waypoint")
+                ForEach(DraftActionKind.allCases, id: \.self) { kind in
+                    ActionTile(kind: kind, size: curved ? 58 : 46, needsDetails: false)
+                        .draggable(BuilderPayload.newAction(kind).text) { ActionTile(kind: kind, size: 52, needsDetails: false) }
+                        .contextMenu { Text(kind.name) }
+                        .accessibilityLabel(kind.name)
+                }
+            }
+            Text(trayTargeted ? "Let go to remove" : "Drag a tile up onto the path · long-press a tile for its name")
+                .font(.caption2).foregroundStyle(trayTargeted ? AvalonPalette.red : .white.opacity(0.5))
+        }
+        .padding(.horizontal).padding(.top, 8).padding(.bottom, 14)
+        .background(trayTargeted ? AvalonPalette.red.opacity(0.25) : Color(red: 0.07, green: 0.15, blue: 0.23),
+                    in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26))
+        .dropDestination(for: String.self) { items, _ in remove(items) } isTargeted: { trayTargeted = $0 }
+    }
+
+    // MARK: Drops
+
+    /// A drop in a gap between waypoints (or on empty canvas): new or moved waypoint at that index.
+    private func handle(_ items: [String], insertAt index: Int) -> Bool {
+        guard var d = draft, let payload = items.first.flatMap(BuilderPayload.init) else { return false }
+        switch payload {
+        case .newWaypoint:
+            d.waypoints.insert(DraftWaypoint(title: "Waypoint \(d.waypoints.count + 1)"), at: min(index, d.waypoints.count))
+        case .waypoint(let id):
+            guard let from = d.waypoints.firstIndex(where: { $0.id == id }) else { return false }
+            let wp = d.waypoints.remove(at: from)
+            d.waypoints.insert(wp, at: min(from < index ? index - 1 : index, d.waypoints.count))
+        case .newAction(let kind):
+            // An action dropped between waypoints gets a waypoint of its own.
+            d.waypoints.insert(DraftWaypoint(title: "Waypoint \(d.waypoints.count + 1)", actions: [.new(kind)]),
+                               at: min(index, d.waypoints.count))
+        case .action:
+            return false
+        }
+        withAnimation { draft = d }
+        return true
+    }
+
+    /// A drop onto a waypoint: add or move an action there.
+    private func handle(_ items: [String], onto waypointId: String) -> Bool {
+        guard var d = draft, let payload = items.first.flatMap(BuilderPayload.init),
+              let target = d.waypoints.firstIndex(where: { $0.id == waypointId }) else { return false }
+        switch payload {
+        case .newAction(let kind):
+            d.waypoints[target].actions.append(.new(kind))
+        case .action(let fromWp, let actionId):
+            guard let w = d.waypoints.firstIndex(where: { $0.id == fromWp }),
+                  let a = d.waypoints[w].actions.firstIndex(where: { $0.id == actionId }) else { return false }
+            let action = d.waypoints[w].actions.remove(at: a)
+            d.waypoints[target].actions.append(action)
+        case .newWaypoint:
+            d.waypoints.insert(DraftWaypoint(title: "Waypoint \(d.waypoints.count + 1)"), at: target + 1)
+        case .waypoint:
+            return false
+        }
+        withAnimation { draft = d }
+        return true
+    }
+
+    /// A placed tile dropped on the tray is removed.
+    private func remove(_ items: [String]) -> Bool {
+        guard var d = draft, let payload = items.first.flatMap(BuilderPayload.init) else { return false }
+        switch payload {
+        case .waypoint(let id): d.waypoints.removeAll { $0.id == id }
+        case .action(let w, let a):
+            guard let i = d.waypoints.firstIndex(where: { $0.id == w }) else { return false }
+            d.waypoints[i].actions.removeAll { $0.id == a }
+        default: return false
+        }
+        withAnimation { draft = d }
+        return true
+    }
+
+    // MARK: Editors
+
+    @ViewBuilder private func editor(_ edit: BuilderEdit) -> some View {
+        if let actionId = edit.actionId, let binding = actionBinding(edit.waypointId, actionId) {
+            ActionEditor(action: binding)
+        } else if let binding = waypointBinding(edit.waypointId) {
+            Form {
+                TextField("Waypoint name", text: binding.title)
+                Section("Actions here") {
+                    ForEach(binding.wrappedValue.actions) { a in Label(a.kind.name, systemImage: a.kind.symbol) }
+                    if binding.wrappedValue.actions.isEmpty { Text("Drag tiles from the tray onto this waypoint.").foregroundStyle(.secondary) }
+                }
+            }
+            .navigationTitle("Waypoint")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editing = nil } } }
+        }
+    }
+
+    private func waypointBinding(_ id: String) -> Binding<DraftWaypoint>? {
+        guard draft?.waypoints.contains(where: { $0.id == id }) == true else { return nil }
+        return Binding(
+            get: { draft?.waypoints.first { $0.id == id } ?? DraftWaypoint() },
+            set: { new in
+                if let i = draft?.waypoints.firstIndex(where: { $0.id == id }) { draft?.waypoints[i] = new }
+            })
+    }
+
+    private func actionBinding(_ wpId: String, _ actionId: String) -> Binding<DraftAction>? {
+        guard let w = draft?.waypoints.firstIndex(where: { $0.id == wpId }),
+              draft?.waypoints[w].actions.contains(where: { $0.id == actionId }) == true else { return nil }
+        return Binding(
+            get: {
+                draft?.waypoints.first { $0.id == wpId }?.actions.first { $0.id == actionId } ?? DraftAction(kind: .ask)
+            },
+            set: { new in
+                guard let w = draft?.waypoints.firstIndex(where: { $0.id == wpId }),
+                      let a = draft?.waypoints[w].actions.firstIndex(where: { $0.id == actionId }) else { return }
+                draft?.waypoints[w].actions[a] = new
+            })
+    }
+}
+
+// MARK: - Pieces
+
+struct ActionTile: View {
+    let kind: DraftActionKind
+    var size: CGFloat = 46
+    var needsDetails: Bool
+
+    var body: some View {
+        Image(systemName: kind.symbol)
+            .font(.system(size: size * 0.42, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(kind == .verify ? AvalonPalette.teal : AvalonPalette.slate, in: RoundedRectangle(cornerRadius: size * 0.28))
+            .overlay(alignment: .topTrailing) {
+                if needsDetails {
+                    Circle().fill(Color.orange).frame(width: 10, height: 10).offset(x: 3, y: -3)
+                }
+            }
+    }
+}
+
+struct WaypointDiamond: View {
+    var number: Int?
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(AvalonPalette.gold)
+                .frame(width: 34, height: 34)
+                .rotationEffect(.degrees(45))
+            if let number {
+                Text("\(number)").font(.headline.bold()).foregroundStyle(AvalonPalette.navy)
+            } else {
+                Image(systemName: "plus").font(.headline.bold()).foregroundStyle(AvalonPalette.navy)
+            }
+        }
+        .frame(width: 50, height: 50)
+    }
+}
+
+/// A drop spot between waypoints that lights up while a tile hovers over it.
+struct GapTarget: View {
+    let onDrop: ([String]) -> Bool
+    @State private var targeted = false
+
+    var body: some View {
+        Circle()
+            .stroke(AvalonPalette.gold.opacity(targeted ? 1 : 0.35), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
+            .background(Circle().fill(AvalonPalette.gold.opacity(targeted ? 0.25 : 0)))
+            .frame(width: targeted ? 44 : 26, height: targeted ? 44 : 26)
+            .contentShape(Circle().inset(by: -14))
+            .dropDestination(for: String.self) { items, _ in onDrop(items) } isTargeted: { targeted = $0 }
+            .animation(.easeOut(duration: 0.15), value: targeted)
+    }
+}

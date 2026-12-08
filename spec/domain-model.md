@@ -190,6 +190,22 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - Do agents earn their own Trust, or only their human sponsors?
 - Is "Training" shown publicly from the start, or only once a member passes a minimum number of flights?
 
+## Flight Builder (build 16)
+
+- **Brigadiers and Pilots** build and edit flights without typing YAML: Waypoints and Form actions are tiles dragged from a tray at the bottom onto the flight path. Tap a placed tile to fill in details; drag it back to the tray to remove it; drag a Waypoint along the path to reorder.
+- **iPhone:** a vertical line, boarding at the bottom, LAND at the top. **iPad (landscape):** a curved path like the Route Map.
+- **Tiles:** Waypoint, Ask questions, Watch media, Review document, Collect answers, Quiz, Request authorization, Verify (stamp). Icons only; a long-press shows the name.
+- **Publishing (MVP):** a built flight (`FlightDraft`) stays on the builder's device until they send it to a Captain (a YAML file, `*.avflight.yaml`). The Captain approves it into a Hub; in the MVP that is the HCS hub. Captain approval and import are the next step (not in build 16).
+- Waypoints are a straight sequence in the MVP (no branches).
+
+### Quiz rules (decided 2026-12-07)
+
+- A quiz has a **question bank**, a number to **ask per attempt**, a **pass mark** (e.g. 2 of 3), a **retry style** (draw new questions from the bank, or reshuffle the same ones; falls back to reshuffling when the bank runs out) and **notify after** N fails (default 3).
+- **A fail blocks the flight:** the Waypoint can't be completed until the quiz is passed.
+- After N fails the **pilot or quiz creator is notified**, and a waiting action appears on the **Middle** ring of Orbit.
+- The pilot may then **reset attempts**, **edit the quiz** (the traveler starts fresh), or **mark passed**, which is an authority request the **Captain must grant**.
+- The **answer key and pass mark live in the Engine**; travelers never see them.
+
 ## The pipeline
 
 Engine → Finding → Proposal → Captain approves (or an auto-approve rule) → GroundCrew runs the action → ActionRecord → Event.

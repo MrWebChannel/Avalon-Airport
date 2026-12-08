@@ -2,6 +2,16 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 16 · 2026-12-08 · Claude
+
+- **Flight Builder** (Hub → Provider mode → Flight Builder): build flights by dragging tiles, no YAML. A tray at the bottom holds a Waypoint and seven Form actions (Ask questions, Watch media, Review document, Collect answers, Quiz, Request authorization, Verify), icons only, long-press for the name. Drag a tile into a gap on the path to add a Waypoint (an action dropped in a gap gets its own Waypoint), onto a Waypoint to add the action there, along the path to reorder, and back onto the tray to remove. Tiles that still need details show an orange dot.
+- **iPhone:** a vertical line, LAND at the top. **iPad:** a curved path like the Route Map.
+- **Tap a tile to fill it in:** question text, media link with Optional / Opened / Played to the end (with the warning when a link can't report playback), document link, who must authorize (Captain or Co-Captain), stamp title, and the **quiz settings**: question bank with the right answer per question, ask per attempt, pass mark, retry style (new questions or reshuffle) and notify-after-fails.
+- **Send to Captain** writes the flight as a YAML file (`*.avflight.yaml`) and opens the share sheet; drafts stay on the device until then. Captain approval into the HCS hub comes next.
+- **Model:** `FlightDraft`, `DraftWaypoint`, `DraftAction`, `QuizSpec`, `QuizQuestion` (AvalonKit Model; YAML read/write in YAML). Spec: Flight Builder and the quiz rules.
+- Core 0.11.0, schema 0.6.
+- **Test:** iPad (landscape) and iPhone: Hub → Flight Builder → New flight. Drag the diamond up into a gap, drag a Quiz tile onto a Waypoint, tap it and set 3 questions / pass 2 of 3, drag a tile back to the tray to remove it, then Send to Captain.
+
 ## Build 15 · 2026-12-07 · Claude
 
 - **Demo journeys:** Hub → Manage hubs → **Load demo journeys** (also offered when there are no journeys yet) adds five fictional journeys in different states: Protected Estate (delayed, waiting on the county recorder's office), Explore SoCal (a flight in progress, the next waiting on a kayak rental), Heart Health Check (holding for insurance pre-approval; a later leg waiting on you to book), Business Acceleration Sprint (your decision step is open) and Learn Anti-Hustle (course under way, waiting on the airline). Together they fill all three Orbit rings, the Route and Altitude views, Departures and the Tower. Reset demo removes them.
