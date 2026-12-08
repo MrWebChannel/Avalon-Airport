@@ -2,6 +2,17 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 10 · 2026-12-02 · Claude
+
+- **Restructured for four devices; no visible change on iPhone.** `AvalonCore` is now the local Swift package **AvalonKit** with six modules: `Model` (Hub, Airport, Airline, Flight, Journey, BoardingPass, Passport parts, sample data; no Yams), `YAML` (hub files, `.avj` manifests, engine files), `Engine` (EngineRunner with JavaScriptCore, default engines, FlightTower, GroundCrew), `JetStream` (package format), `Passport` (the Passport holder), `Visuals` (shared SwiftUI: `BuildBadge`, `SummaryRow`). Code moved without behavior changes; the only code edits are explicit `public init`s where a struct is now built from another module (same parameters as the old memberwise init), `LegacyKeys` made public, and the YAML read/write functions moved into `YAML` as extensions.
+- **New app targets** (thin shells, placeholder home with the build number and the shipped hubs): `AvalonTV` (Apple TV, `TV/`) and `AvalonWatch` (Apple Watch, watch-only for now, `Watch/`). Neither links `Engine`. Widget extension code is in `Widgets/`; the target is added by hand in Xcode (steps in the pull request).
+- **iPad prefers landscape** (landscape listed first in the iPad orientations).
+- **GitHub:** `.github/workflows/simulators.yml` builds Avalon, AvalonTV, AvalonWatch and (once it exists) AvalonWidgets for their simulators on every pull request. `test.yml` now runs in `AvalonKit/`.
+- **Spec:** device roles, AvalonKit modules, Form media, quizzes, course as journey, BTS3 Orbit rings. The last four are specified only; schema stays 0.6 until they are in code.
+- Core 0.8.0, schema 0.6. Project changes: package path `../AvalonKit`, new targets AvalonTV and AvalonWatch with shared schemes, iPad orientation order.
+- **Test:** iPhone and iPad simulators: splash shows **Build 10** and everything works as in build 9 (iPad opens in landscape when the simulator is rotated). Apple TV simulator: scheme AvalonTV shows Build 10 and the hubs list. Apple Watch simulator: scheme AvalonWatch shows Build 10 and the hubs.
+- **Not verified:** written without a Swift compiler, Xcode or simulator here.
+
 ## Build 9 · 2026-11-30 · Claude
 
 - **Hubs come from hub files, one per identity.** Hub → Manage hubs: import a hub file (YAML), export any hub to edit it elsewhere and import it again, remove a hub (journeys already started keep running), restore the samples. Example: `samples/hubs/community-sample.yaml`.

@@ -1,0 +1,94 @@
+import XCTest
+@testable import Model
+@testable import YAML
+@testable import Engine
+@testable import JetStream
+@testable import Passport
+
+// Hub files (build 9): one YAML file per identity, holding hubs → airports → airlines → flights.
+final class HubFileTests: XCTestCase {
+
+    func testHCSHasFourHubsAndSixteenAirports() {
+        let hcs = SampleCatalog.hcs
+        XCTAssertEqual(hcs.hubs.map(\.name),
+                       ["Business Accelerators", "Human Transformers", "Organizational Navigators", "Culture Futures"])
+        let airports = hcs.hubs.flatMap { hcs.airports(in: $0.id) }
+        XCTAssertEqual(airports.count, 16)
+        let antiHustle = hcs.airports(in: "HUB-BA").first { $0.name == "Anti-Hustle" }
+        XCTAssertEqual(antiHustle?.summary, "Persuasion and Sales success without stress")
+        let airlines = antiHustle.map { hcs.airlines(in: $0) } ?? []
+        XCTAssertEqual(airlines.map(\.name), ["Anti-Hustle Coaching", "Anti-Hustle Course"])
+        XCTAssertEqual(hcs.flights(of: "AL-AH-COURSE").map(\.title), ["Anti-Hustle on Udemy", "Anti-Hustle on LinkedIn Learning"])
+        XCTAssertTrue(airlines.allSatisfy { $0.contact != nil }, "Every airline carries its own business card")
+    }
+
+    func testShippedFilesAreUsable() {
+        for file in SampleCatalog.hubFiles {
+            XCTAssertEqual(file.problems(), [], file.identity.name)
+            for engine in file.allEngines {
+                XCTAssertTrue(EngineRunner(defaults: []).verifySignature(engine), engine.id)
+            }
+        }
+        XCTAssertEqual(Set(SampleCatalog.hubFiles.map(\.id)).count, SampleCatalog.hubFiles.count, "One file per identity")
+    }
+
+    func testOnlySignedNamedIdentitiesAreVerified() {
+        XCTAssertTrue(SampleCatalog.hcs.isVerified, "HCS ships signed: gold wings")
+        XCTAssertFalse(SampleCatalog.financialAdvisor.isVerified, "Unsigned demo files show no wings")
+
+        var tampered = SampleCatalog.hcs
+        tampered.hubs[0].name = "Business Accelerators (edited)"
+        XCTAssertFalse(tampered.isVerified, "Any change breaks the signature")
+
+        var shared = SampleCatalog.meetupOrganizer
+        shared.identity = HubIdentity(id: HubIdentity.sharedId, name: "Community")
+        XCTAssertFalse(shared.signed().isVerified, "A shared hub has no owner to verify")
+    }
+
+    func testHubFileRoundTripsAsYAML() throws {
+        for file in SampleCatalog.hubFiles {
+            let yaml = try file.yaml()
+            let back = try HubFile.fromYAML(yaml)
+            XCTAssertEqual(back.identity, file.identity)
+            XCTAssertEqual(back.hubs, file.hubs)
+            XCTAssertEqual(back.packages.map(\.id), file.packages.map(\.id))
+            XCTAssertEqual(back.fingerprint, file.fingerprint)
+            XCTAssertEqual(back.isVerified, file.isVerified)
+        }
+    }
+
+    func testProblemsAreReported() {
+        var file = SampleCatalog.meetupOrganizer
+        file.packages[0].airports[0].airlineIds.append("AL-NOPE")
+        file.packages[0].flights[0].url = "http://insecure.example.com"
+        file.packages[0].hubId = "HUB-MISSING"
+        let problems = file.problems()
+        XCTAssertTrue(problems.contains { $0.contains("AL-NOPE") })
+        XCTAssertTrue(problems.contains { $0.contains("https") })
+        XCTAssertTrue(problems.contains { $0.contains("HUB-MISSING") })
+    }
+
+    func testSampleHubFileInTheRepoReads() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let text = try String(contentsOf: root.appending(path: "samples/hubs/community-sample.yaml"), encoding: .utf8)
+        let file = try HubFile.fromYAML(text)
+        XCTAssertEqual(file.problems(), [])
+        XCTAssertTrue(file.identity.isShared)
+        XCTAssertFalse(file.isVerified)
+        XCTAssertEqual(file.hubs.first?.name, "Community Gatherings")
+    }
+
+    func testJourneyStartsFromEveryDemoTemplate() {
+        for file in SampleCatalog.hubFiles {
+            for pkg in file.packages {
+                for template in pkg.journeyTemplates {
+                    let tower = FlightTower.create(from: template, in: pkg,
+                                                   captain: TowerMember(id: "M-CAP", displayName: "Demo", role: .captain),
+                                                   start: Date())
+                    XCTAssertEqual(tower.journey.boardingPasses.count, template.steps.count, template.title)
+                }
+            }
+        }
+    }
+}

@@ -1,6 +1,10 @@
 import SwiftUI
 import UniformTypeIdentifiers
-import AvalonCore
+import Model
+import YAML
+import Engine
+import JetStream
+import Passport
 
 /// Provider mode: the same app used by an Airline's crew. Import the snapshot .avj the Captain sent,
 /// propose an update, and send the reply .avj back. Nothing here changes the journey; the Captain's

@@ -1,6 +1,10 @@
 import Foundation
 import Observation
-import AvalonCore
+import Model
+import YAML
+import Engine
+import JetStream
+import Passport
 
 /// The hub files installed on this device: one per identity. The shipped files (HCS and the fictional
 /// demo identities) are installed on first launch; a newer shipped version replaces an older one.

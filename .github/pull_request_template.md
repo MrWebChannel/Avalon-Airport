@@ -15,6 +15,6 @@ Agent:
 ## Checklist
 
 - [ ] Branch is `<agent>/build-<N>`
-- [ ] `build` bumped in `AvalonCore/Sources/AvalonCore/Version.swift`
+- [ ] `build` bumped in `AvalonKit/Sources/Model/Version.swift`
 - [ ] `CHANGELOG.md` entry added
 - [ ] `spec/domain-model.md` updated if the model changed

@@ -4,8 +4,9 @@ The client owns the airport; providers operate flights. Domain model v0.3 — se
 
 ```
 spec/domain-model.md      single source of truth (v0.3)
-AvalonCore/               Swift package: model, FlightTower, EngineRunner and engines, Passport, GroundCrew, .avj manifests, tests, demo
+AvalonKit/                Swift package: Model, YAML, Engine (FlightTower, EngineRunner, engines, GroundCrew), JetStream, Passport, Visuals, tests, demo
 App/                      SwiftUI app sources (iPhone and iPad)
+TV/ Watch/ Widgets/       Apple TV app, Apple Watch app, widget extension (thin shells)
 AvalonApp/                the Xcode project (open Avalon.xcodeproj)
 samples/                  sample files (anti-hustle.avj is still in the v0.2 format)
 ```
@@ -15,7 +16,7 @@ samples/                  sample files (anti-hustle.avj is still in the v0.2 for
 Needs Xcode 15.3 or later on the Mac. The first build downloads Yams (the one dependency, for YAML).
 
 ```bash
-cd AvalonCore
+cd AvalonKit
 swift run avalon-demo      # walks the Protected Estate journey end to end
 swift test                 # tests covering the v0.3 rules
 ```
