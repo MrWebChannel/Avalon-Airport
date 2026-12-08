@@ -178,9 +178,17 @@ extension FindingSeverity {
 }
 
 struct NoJourneyView: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
-        ContentUnavailableView("No journey yet", systemImage: "airplane",
-                               description: Text("Open the Hub, choose a journey template, and approve it to start."))
+        ContentUnavailableView {
+            Label("No journey yet", systemImage: "airplane")
+        } description: {
+            Text("Open the Hub, choose a journey template, and approve it to start. Or load demo journeys to look around.")
+        } actions: {
+            Button("Load demo journeys") { model.loadDemoJourneys() }
+                .buttonStyle(.borderedProminent)
+        }
     }
 }
 
