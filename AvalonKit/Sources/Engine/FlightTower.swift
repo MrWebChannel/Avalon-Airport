@@ -2,17 +2,6 @@ import Foundation
 import Model
 import YAML
 
-public enum TowerError: Error, LocalizedError, Equatable {
-    case notAuthorized(String)
-    case notFound(String)
-    case invalid(String)
-    public var errorDescription: String? {
-        switch self {
-        case .notAuthorized(let m), .notFound(let m), .invalid(let m): return m
-        }
-    }
-}
-
 /// Everything the FlightTower persists on the controller's device. Never written to a repository
 /// and never included whole in a manifest.
 public struct TowerState: Codable {

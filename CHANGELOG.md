@@ -2,6 +2,12 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 11 · 2026-12-07 · Claude
+
+- **Fixes Build 10 so it compiles.** `TowerError` moved from Engine to Model (the Passport module throws it and cannot depend on Engine). `JetStream.swift` now imports Model (it uses `AvalonVersion`).
+- No behavior change. Core 0.8.1, schema 0.6.
+- **Test:** iPhone and iPad simulators, scheme Avalon: splash shows **Build 11** and everything works as in build 9. AvalonTV and AvalonWatch schemes show Build 11.
+
 ## Build 10 · 2026-12-02 · Claude
 
 - **Restructured for four devices; no visible change on iPhone.** `AvalonCore` is now the local Swift package **AvalonKit** with six modules: `Model` (Hub, Airport, Airline, Flight, Journey, BoardingPass, Passport parts, sample data; no Yams), `YAML` (hub files, `.avj` manifests, engine files), `Engine` (EngineRunner with JavaScriptCore, default engines, FlightTower, GroundCrew), `JetStream` (package format), `Passport` (the Passport holder), `Visuals` (shared SwiftUI: `BuildBadge`, `SummaryRow`). Code moved without behavior changes; the only code edits are explicit `public init`s where a struct is now built from another module (same parameters as the old memberwise init), `LegacyKeys` made public, and the YAML read/write functions moved into `YAML` as extensions.

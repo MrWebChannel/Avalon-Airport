@@ -1,5 +1,6 @@
 import Foundation
 import Yams
+import Model
 
 // Jet-Stream is the plain transport between Avalon apps (a Supabase project).
 // Every account is just a user. The sending app decides who receives each package and sends one
