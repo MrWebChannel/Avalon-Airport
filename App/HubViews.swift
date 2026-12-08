@@ -271,11 +271,12 @@ struct ManageHubsView: View {
                 Button("Restore sample hubs") { model.hubs.restoreSamples() }
             }
             Section {
+                Button("Load demo journeys") { model.loadDemoJourneys() }
                 Button("Reset demo", role: .destructive) { confirmReset = true }
             } header: {
                 Text("Demo")
             } footer: {
-                Text("Deletes every journey, the Passport and the Atlas on this device. Hubs stay.")
+                Text("Load demo journeys adds five fictional journeys in different states (flown, under way, delayed, waiting on you, an airline or an outside provider). Reset demo deletes every journey, the Passport and the Atlas on this device. Hubs stay.")
             }
         }
         .navigationTitle("Manage hubs")

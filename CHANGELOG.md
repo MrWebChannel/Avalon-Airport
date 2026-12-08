@@ -2,6 +2,13 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 15 · 2026-12-07 · Claude
+
+- **Demo journeys:** Hub → Manage hubs → **Load demo journeys** (also offered when there are no journeys yet) adds five fictional journeys in different states: Protected Estate (delayed, waiting on the county recorder's office), Explore SoCal (a flight in progress, the next waiting on a kayak rental), Heart Health Check (holding for insurance pre-approval; a later leg waiting on you to book), Business Acceleration Sprint (your decision step is open) and Learn Anti-Hustle (course under way, waiting on the airline). Together they fill all three Orbit rings, the Route and Altitude views, Departures and the Tower. Reset demo removes them.
+- **Tower journey switcher is larger:** a full-width card with the journey title, "Journey 2 of 5 · tap to switch" and an up/down chevron, so it reads as a switch.
+- Core unchanged (0.10.0), schema 0.6.
+- **Test:** Hub → Manage hubs → Load demo journeys. Then Journey → Orbit (All), Route, Altitude; Departures; Tower → tap the journey card to switch.
+
 ## Build 14 · 2026-12-07 · Claude
 
 - **Orbit (BTS3)** in the Journey tab: three coloured rings named by who acts next (outer slate = outside providers, middle teal = orgs: crew and pilots, inner gold = captains and passengers), each with its count. Waiting actions are dots coloured by journey and labelled journey letter + flight number (e.g. B3); angle = legs left, counted back from LAND at 12 o'clock. Show **All / Chosen / One** journeys (checklist for Chosen), bottleneck bars by ring with a callout naming the busiest ring, a list of what's waiting, and a card when you tap a dot (who, how long, legs to land). The Orbit picture is in AvalonKit `Visuals` for Apple TV and Watch.

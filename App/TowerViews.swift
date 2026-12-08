@@ -361,8 +361,34 @@ struct FlightTowerView: View {
                             }
                         }
                     } label: {
-                        Label(current.title, systemImage: "chevron.up.chevron.down").font(.subheadline.bold())
+                        // Large and obviously a switch: tap to change which journey the Tower shows.
+                        HStack(spacing: 12) {
+                            Image(systemName: "airplane.circle.fill")
+                                .font(.title)
+                                .foregroundStyle(.tint)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Journey \((model.journeys.firstIndex { $0.id == current.id } ?? 0) + 1) of \(model.journeys.count) · tap to switch")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Text(current.title)
+                                    .font(.title3.bold())
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.headline.bold())
+                                .foregroundStyle(.secondary)
+                                .padding(8)
+                                .background(.fill.tertiary, in: Circle())
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.separator, lineWidth: 1))
+                        .contentShape(RoundedRectangle(cornerRadius: 16))
                     }
+                    .padding(.horizontal)
+                    .accessibilityLabel("Journey: \(current.title). Double-tap to switch journeys.")
                 }
                 Picker("Section", selection: $section) {
                     ForEach(TowerSection.allCases) { s in

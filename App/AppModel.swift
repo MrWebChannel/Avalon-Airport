@@ -136,6 +136,21 @@ final class AppModel {
         version += 1
     }
 
+    /// Adds the demo journeys (fictional firms and people) so every view has something to show.
+    func loadDemoJourneys() {
+        let name = towers.first?.captain?.displayName ?? "Captain"
+        let created = DemoJourneys.make(captainName: name, packages: hubs.files.flatMap(\.packages) + SampleCatalog.packages,
+                                        services: services)
+        for t in created {
+            towers.append(t)
+            save(t)
+        }
+        if let first = created.first { selectJourney(first.journey.id) }
+        syncPassport()
+        infoMessage = "Added \(created.count) demo journeys"
+        version += 1
+    }
+
     /// Demo reset: deletes every journey, the Passport (with its linked files) and the Atlas. Hubs stay.
     func resetDemo() {
         try? FileManager.default.removeItem(at: towersFolder)
