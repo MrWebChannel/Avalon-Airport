@@ -58,10 +58,14 @@ public struct FormRule: Codable, Hashable, Identifiable, Sendable {
     public var stampTitle: String?
     /// nil: only a script asks for this Form.
     public var when: PassportWhen?
+    /// Media to open or play before answering (build 14).
+    public var media: FormMedia?
+    /// Quiz questions; the Engine holds the answer key (build 14).
+    public var questions: [FormQuestion]?
     public init(id: String, title: String, prompt: String? = nil, stamp: String, stampTitle: String? = nil,
-                when: PassportWhen? = nil) {
+                when: PassportWhen? = nil, media: FormMedia? = nil, questions: [FormQuestion]? = nil) {
         self.id = id; self.title = title; self.prompt = prompt; self.stamp = stamp
-        self.stampTitle = stampTitle; self.when = when
+        self.stampTitle = stampTitle; self.when = when; self.media = media; self.questions = questions
     }
 }
 

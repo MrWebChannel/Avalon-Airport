@@ -2,6 +2,15 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 14 · 2026-12-07 · Claude
+
+- **Orbit (BTS3)** in the Journey tab: three coloured rings named by who acts next (outer slate = outside providers, middle teal = orgs: crew and pilots, inner gold = captains and passengers), each with its count. Waiting actions are dots coloured by journey and labelled journey letter + flight number (e.g. B3); angle = legs left, counted back from LAND at 12 o'clock. Show **All / Chosen / One** journeys (checklist for Chosen), bottleneck bars by ring with a callout naming the busiest ring, a list of what's waiting, and a card when you tap a dot (who, how long, legs to land). The Orbit picture is in AvalonKit `Visuals` for Apple TV and Watch.
+- **Model:** `BTS3Ring`, `WaitingAction`, `Journey.waitingActions()` (ring from `waitingOn`; see the spec).
+- **Forms with media and questions:** a Form can carry media (image, audio, video, pre-roll, lesson) and quiz questions. "Played" for audio and video unlocks signing only when Apple's player reaches the end; other links count once opened, with a warning. Lesson pages open in an in-app browser. Answers are recorded on the Form; scoring by the Engine comes later. Signing stays disabled until the steps are done.
+- **Sample:** the HCS "Anti-Hustle workshop session" Form now has a pre-roll (Apple's public test video stands in) and one question. The HCS hub file is now version 1.1, so it replaces the installed copy.
+- Core 0.10.0, schema 0.6 (new fields are optional; older files load unchanged).
+- **Test:** Journey → Orbit; try All / Chosen / One and tap a dot. For the Form: start a new "Anti-Hustle" journey from the HCS hub, move the workshop flight to departed (Tower), open the Passport Form, play the video to the end, answer the question, then sign.
+
 ## Build 13 · 2026-12-07 · Claude
 
 - **Spec only, no app change:** new section "Authority and Trust" in `spec/domain-model.md`: the HITL authority queue, motion and authority tracks on every flight, rejection reasons, waypoints, "who is my person", the Trust Engine with tiers (New, Training, Fine, Good, Great), minimal Jet-Stream traffic, cancellations and abandonment (90-day grace, rolling 12 months), and MVP identity checks. Planned, not yet in code; schema stays 0.6.

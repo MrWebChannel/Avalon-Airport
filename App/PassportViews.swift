@@ -275,10 +275,15 @@ struct PassportFormSheet: View {
     @Environment(AppModel.self) private var model
     let formId: String
     @State private var note = ""
+    @State private var opened = false
+    @State private var played = false
+    @State private var answers: [String: String] = [:]
 
     var body: some View {
         NavigationStack {
             if let form = model.passport.form(formId) {
+                let ready = form.ready(opened: opened, played: played, answers: answers)
+                ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Label("Passport", systemImage: "person.text.rectangle")
                         .font(.caption.bold()).foregroundStyle(.secondary)
@@ -286,18 +291,27 @@ struct PassportFormSheet: View {
                     if let ref = form.ref {
                         Label(ref.label, systemImage: "airplane").font(.subheadline).foregroundStyle(.secondary)
                     }
+                    if let media = form.media {
+                        FormMediaButton(media: media, opened: $opened, played: $played)
+                    }
+                    if let questions = form.questions, !questions.isEmpty {
+                        FormQuestionsView(questions: questions, answers: $answers)
+                    }
                     TextField("Note (optional)", text: $note, axis: .vertical)
                         .textFieldStyle(.roundedBorder)
                     Text("Saying yes places a stamp with today's date and time: \(form.stampTitle).")
                         .font(.footnote).foregroundStyle(.secondary)
-                    Spacer()
                     Button {
-                        model.verifyForm(form.id, note: note)
+                        model.verifyForm(form.id, note: note, answers: answers)
                     } label: {
                         Label("Yes, I did this", systemImage: "checkmark.seal.fill").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
+                    .disabled(!ready)
+                    if !ready {
+                        Text("Finish the steps above to sign.").font(.caption).foregroundStyle(.secondary)
+                    }
                     HStack {
                         Button("It didn't happen", role: .destructive) { model.declineForm(form.id, note: note) }
                         Spacer()
@@ -305,6 +319,7 @@ struct PassportFormSheet: View {
                     }
                 }
                 .padding()
+                }
                 .navigationTitle(form.title)
                 .navigationBarTitleDisplayMode(.inline)
             } else {

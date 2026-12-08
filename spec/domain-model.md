@@ -44,7 +44,7 @@ One Avalon, four devices. The iPhone/iPad app is the only writer.
 
 **AvalonKit modules** (`AvalonKit/Package.swift`): `Model` (Hub, Airport, Airline, Flight, Journey, BoardingPass, Passport parts, Credential, roles including the Captain, sample data; no Yams), `YAML` (hub files, `.avj` manifests, engine files), `Engine` (EngineRunner with JavaScriptCore, default engines, FlightTower, GroundCrew; never linked by the watch app), `JetStream` (package format), `Passport` (the Passport holder; results only), `Visuals` (shared SwiftUI pieces). The watch and TV apps use Model, YAML, Passport, JetStream and Visuals only.
 
-## Form media (build 10, planned)
+## Form media (build 14)
 
 A Form may carry media the person has to open or play before answering:
 
@@ -57,9 +57,10 @@ media:
 
 - `played` applies to audio and video only, and is only enforceable for direct media files or HLS streams that AVPlayer can play. Any other link (a YouTube or Vimeo page, etc.) is treated as `opened`, and the YAML editor warns the Captain when a Form asks for `played` on such a link.
 - Images and lesson pages support `opened` only.
+- Build 14: `FormRule` and `PassportForm` carry optional `media` and `questions`; the verified Form records `answers` (question id → choice). Older saved forms load unchanged.
 - Media is linked, never sent through Jet-Stream. Private media uses signed, expiring URLs from wherever it is hosted.
 
-## Quizzes (build 10, planned)
+## Quizzes (build 14: questions and answers; scoring in the Engine still planned)
 
 - A Form may carry questions.
 - The answer key and the scoring live in the Engine. The Passport holds no logic: it records the answers and the result.
@@ -76,7 +77,7 @@ A course is modelled with the existing objects, no new layer:
 | Lesson + quiz | Form (with media and questions) |
 | Certificate | Credential (Passport) |
 
-## Orbit: BTS3 rings (build 10, planned)
+## Orbit: BTS3 rings (build 14)
 
 BTS3 (Backward Triple Spiral). The Orbit view places each waiting action on a ring named by **who takes the flight's next action**:
 
@@ -87,6 +88,8 @@ BTS3 (Backward Triple Spiral). The Orbit view places each waiting action on a ri
 | Outer | Third-party providers that are not on the manifest or the boarding pass |
 
 A journey may have several waiting actions in different rings at once (for example the Captain owes a decision while an outside lab owes a result).
+
+How a waiting action gets its ring (build 14, from `waitingOn`): passenger or document → Inner; airline or another flight → Middle; external → Outer. A Customs step with nothing else holding it → Inner (the Captain's decision). A flight under way with nothing holding it → Middle (the airline is acting). Scheduled legs that haven't started are ahead, not waiting. `legsToLand` counts open legs from this one to the destination.
 
 ## Authority and Trust (decided 2026-12-07, planned)
 

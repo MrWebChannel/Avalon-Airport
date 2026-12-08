@@ -15,7 +15,8 @@ public extension EngineRunner {
                 for ref in Self.matches(when, in: journey) {
                     out.append(PassportRequest(kind: .form, engineId: engine.id, ruleId: rule.id, title: rule.title,
                                                prompt: rule.prompt, stampId: rule.stamp,
-                                               stampTitle: rule.stampTitle ?? rule.title, ref: ref))
+                                               stampTitle: rule.stampTitle ?? rule.title, ref: ref,
+                                               media: rule.media, questions: rule.questions))
                 }
             }
             for rule in rules.stamps ?? [] {

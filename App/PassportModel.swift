@@ -62,9 +62,9 @@ extension AppModel {
 
     // MARK: Forms
 
-    func verifyForm(_ id: String, note: String) {
+    func verifyForm(_ id: String, note: String, answers: [String: String] = [:]) {
         do {
-            let stamp = try passport.verify(formId: id, note: note, at: Date())
+            let stamp = try passport.verify(formId: id, note: note, answers: answers, at: Date())
             infoMessage = "Stamped: \(stamp.title)"
             awardPassport()
             savePassport()
