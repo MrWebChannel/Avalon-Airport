@@ -1,6 +1,10 @@
 import SwiftUI
 import UniformTypeIdentifiers
-import AvalonCore
+import Model
+import YAML
+import Engine
+import JetStream
+import Passport
 
 // MARK: - Inbox: proposals waiting for the Captain
 

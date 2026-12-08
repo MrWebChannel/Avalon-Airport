@@ -1,0 +1,39 @@
+name: Simulator builds
+
+# Builds every app scheme for its simulator on every pull request:
+# Avalon (iPhone + iPad), AvalonTV (Apple TV), AvalonWatch (Apple Watch) and, once it exists, AvalonWidgets.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scheme: Avalon
+            destination: "generic/platform=iOS Simulator"
+          - scheme: AvalonTV
+            destination: "generic/platform=tvOS Simulator"
+          - scheme: AvalonWatch
+            destination: "generic/platform=watchOS Simulator"
+          - scheme: AvalonWidgets
+            destination: "generic/platform=iOS Simulator"
+    name: ${{ matrix.scheme }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ${{ matrix.scheme }}
+        run: |
+          xcodebuild -version
+          if ! xcodebuild -project AvalonApp/Avalon.xcodeproj -list | sed -n '/Schemes:/,$p' | grep -qE "^[[:space:]]+${{ matrix.scheme }}$"; then
+            echo "::notice::Scheme ${{ matrix.scheme }} is not in the project yet; skipping."
+            exit 0
+          fi
+          set -o pipefail
+          xcodebuild -project AvalonApp/Avalon.xcodeproj -scheme "${{ matrix.scheme }}" \
+            -destination "${{ matrix.destination }}" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -40

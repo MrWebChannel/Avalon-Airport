@@ -12,13 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        working-directory: AvalonCore
+        working-directory: AvalonKit
         run: swift build
       - name: Test
-        working-directory: AvalonCore
+        working-directory: AvalonKit
         run: swift test
       - name: Demo
-        working-directory: AvalonCore
+        working-directory: AvalonKit
         run: swift run avalon-demo
 
   app:

@@ -3,7 +3,8 @@
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
 v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, stamps only from a human, Verify an action.
-This file is the single source of truth. Code, prompts and other AI tools read from it. Code lives in `AvalonCore/`.
+Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
+This file is the single source of truth. Code, prompts and other AI tools read from it. Code lives in `AvalonKit/` (shared Swift package) and the app folders `App/`, `TV/`, `Watch/`, `Widgets/`.
 
 ## Principles
 
@@ -29,6 +30,63 @@ HCS hubs (default identity): Business Accelerators, Human Transformers, Organiza
 - **Hub library** (Hub → Manage hubs): import (a file with the same identity replaces the installed one), export as YAML to edit elsewhere, remove (journeys already started keep running), restore the shipped samples, and **Reset demo** (deletes every journey, the Passport and the Atlas; hubs stay).
 - Shipped identities: HCS (verified) and fictional demo identities: a financial advisor, a medical boutique, and a Meetup organizer with three exploring meetups. All demo firms, people and numbers are made up.
 
+## Device roles (build 10)
+
+One Avalon, four devices. The iPhone/iPad app is the only writer.
+
+| Device | Role | Can | Cannot |
+|---|---|---|---|
+| iPhone and iPad (one app; iPad defaults to landscape) | The writer | Edit YAML (hub files, engine files), run Engines (JavaScriptCore), hold the Captain keys, host the FlightTower, send and receive on Jet-Stream | |
+| Apple Watch | Views and signs | Show journeys, flights and Forms; sign (a human yes on a Form, so a Stamp) | Run Engines (no JavaScriptCore), edit YAML, talk to Jet-Stream directly. Gets its data via the iPhone. |
+| Apple TV | Read-only and shared | Show journeys, boards and the Passport on a shared screen | Sign anything, show web views, keep more than a tiny local cache. Pulls what it shows from sync. |
+| Widgets | Glanceable | Show status from the app's shared data | Write anything |
+
+**AvalonKit modules** (`AvalonKit/Package.swift`): `Model` (Hub, Airport, Airline, Flight, Journey, BoardingPass, Passport parts, Credential, roles including the Captain, sample data; no Yams), `YAML` (hub files, `.avj` manifests, engine files), `Engine` (EngineRunner with JavaScriptCore, default engines, FlightTower, GroundCrew; never linked by the watch app), `JetStream` (package format), `Passport` (the Passport holder; results only), `Visuals` (shared SwiftUI pieces). The watch and TV apps use Model, YAML, Passport, JetStream and Visuals only.
+
+## Form media (build 10, planned)
+
+A Form may carry media the person has to open or play before answering:
+
+```yaml
+media:
+  type: image | audio | video | preroll | lesson
+  url: https://...
+  require: none | opened | played
+```
+
+- `played` applies to audio and video only, and is only enforceable for direct media files or HLS streams that AVPlayer can play. Any other link (a YouTube or Vimeo page, etc.) is treated as `opened`, and the YAML editor warns the Captain when a Form asks for `played` on such a link.
+- Images and lesson pages support `opened` only.
+- Media is linked, never sent through Jet-Stream. Private media uses signed, expiring URLs from wherever it is hosted.
+
+## Quizzes (build 10, planned)
+
+- A Form may carry questions.
+- The answer key and the scoring live in the Engine. The Passport holds no logic: it records the answers and the result.
+- The Engine places the Stamp or Badge request from the score; a human still signs (the Stamp exists only after the person's yes, as in v0.6).
+
+## Course as journey (build 10, planned)
+
+A course is modelled with the existing objects, no new layer:
+
+| Course | Avalon |
+|---|---|
+| Course | Journey |
+| Module | Flight |
+| Lesson + quiz | Form (with media and questions) |
+| Certificate | Credential (Passport) |
+
+## Orbit: BTS3 rings (build 10, planned)
+
+BTS3 (Backward Triple Spiral). The Orbit view places each waiting action on a ring named by **who takes the flight's next action**:
+
+| Ring | Who acts next |
+|---|---|
+| Inner | Captains, Co-Captains and Passengers |
+| Middle | Organizations and their people (crew, pilots) |
+| Outer | Third-party providers that are not on the manifest or the boarding pass |
+
+A journey may have several waiting actions in different rings at once (for example the Captain owes a decision while an outside lab owes a result).
+
 ## The pipeline
 
 Engine → Finding → Proposal → Captain approves (or an auto-approve rule) → GroundCrew runs the action → ActionRecord → Event.
@@ -47,7 +105,7 @@ Engine → Finding → Proposal → Captain approves (or an auto-approve rule) �
 
 Crew `kind`: human or agent.
 
-## Objects (see `AvalonCore/Sources/AvalonCore/Models.swift` for every field)
+## Objects (see `AvalonKit/Sources/Model/Models.swift` for every field)
 
 **Business cards (v0.4):** Hub, Airport and Airline may carry a `contact` BusinessContact (name, jobTitle, organization, phone, email, website, photoURL). This is the firm's public card and may travel in YAML. Personal contact details of Passengers and tower members never do. Photos travel only as https links the app downloads.
 

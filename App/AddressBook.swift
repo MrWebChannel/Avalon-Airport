@@ -1,7 +1,11 @@
 import SwiftUI
 import Contacts
 import ContactsUI
-import AvalonCore
+import Model
+import YAML
+import Engine
+import JetStream
+import Passport
 
 /// The device address book. Avalon only reads it to find a matching card, and only writes through
 /// Apple's own contact screen, where the person checks the card and taps Save. Nothing from the
