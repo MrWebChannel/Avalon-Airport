@@ -36,4 +36,9 @@ jobs:
           set -o pipefail
           xcodebuild -project AvalonApp/Avalon.xcodeproj -scheme "${{ matrix.scheme }}" \
             -destination "${{ matrix.destination }}" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build | tail -40
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | tail -40 || {
+              echo "::group::Compile errors"
+              grep -E "error:" build.log | sort -u | head -60
+              echo "::endgroup::"
+              exit 1
+            }
