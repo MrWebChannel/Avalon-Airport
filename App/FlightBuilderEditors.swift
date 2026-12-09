@@ -5,6 +5,8 @@ import Model
 
 struct ActionEditor: View {
     @Binding var action: DraftAction
+    /// Removes this action from its waypoint (build 21).
+    var onRemove: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -35,6 +37,16 @@ struct ActionEditor: View {
                 }
             case .quiz:
                 QuizEditor(quiz: Binding(get: { action.quiz ?? QuizSpec() }, set: { action.quiz = $0 }))
+            }
+            if let onRemove {
+                Section {
+                    Button(role: .destructive) {
+                        onRemove()
+                        dismiss()
+                    } label: {
+                        Label("Remove from waypoint", systemImage: "trash")
+                    }
+                }
             }
         }
         .navigationTitle(action.kind.name)
