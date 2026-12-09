@@ -39,9 +39,12 @@ public struct JourneyLeg: Identifiable, Hashable, Sendable {
 public struct RouteMapView: View {
     public var legs: [JourneyLeg]
     public var destination: String
+    /// Build 24: the waypoint whose card is showing (ringed), and what a tap on a waypoint does.
+    public var selectedId: String?
+    public var onSelect: ((String) -> Void)?
 
-    public init(legs: [JourneyLeg], destination: String) {
-        self.legs = legs; self.destination = destination
+    public init(legs: [JourneyLeg], destination: String, selectedId: String? = nil, onSelect: ((String) -> Void)? = nil) {
+        self.legs = legs; self.destination = destination; self.selectedId = selectedId; self.onSelect = onSelect
     }
 
     private var nodeCount: Int { legs.count + 1 }
@@ -67,7 +70,7 @@ public struct RouteMapView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 20))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: onSelect == nil ? .combine : .contain)
         .accessibilityLabel("Route map to \(destination)")
     }
 
@@ -100,7 +103,19 @@ public struct RouteMapView: View {
     @ViewBuilder private func stops(_ size: CGSize) -> some View {
                 ForEach(Array(legs.enumerated()), id: \.element.id) { i, leg in
                     let p = point(i, in: size)
+                    if leg.id == selectedId {
+                        Circle().fill(AvalonPalette.gold.opacity(0.25)).frame(width: 48, height: 48).position(p)
+                        Circle().stroke(Color.white, lineWidth: 2).frame(width: 38, height: 38).position(p)
+                    }
                     node(for: leg).position(p)
+                    if let onSelect {
+                        Circle().fill(Color.white.opacity(0.001)).frame(width: 56, height: 56)
+                            .contentShape(Circle())
+                            .onTapGesture { onSelect(leg.id) }
+                            .position(p)
+                            .accessibilityLabel("\(leg.code) \(leg.title)")
+                            .accessibilityAddTraits(.isButton)
+                    }
                     VStack(spacing: 2) {
                         Text(leg.code).font(.caption2.monospaced()).foregroundStyle(.white.opacity(0.6))
                         Text(leg.title).font(.caption.bold()).foregroundStyle(.white)
@@ -111,6 +126,8 @@ public struct RouteMapView: View {
                         }
                     }
                     .frame(width: max(min(size.width / CGFloat(nodeCount) * 1.3, 160), 70))
+                    .contentShape(Rectangle())
+                    .onTapGesture { onSelect?(leg.id) }
                     .position(x: p.x, y: p.y + (i % 2 == 0 ? 44 : -48))
                 }
     }

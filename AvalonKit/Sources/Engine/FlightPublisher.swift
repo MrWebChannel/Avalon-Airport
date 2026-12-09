@@ -15,8 +15,16 @@ public enum FlightPublisher {
         return ("FL-B-\(short)", "EN-B-\(short)", "JT-B-\(short)")
     }
 
-    /// Form rules for every action, in waypoint order. Request-authorization tiles are kept for the
-    /// authority track (not yet in code) and produce no Form.
+    /// What each action delivers, in waypoint order ("Waypoint 1: Quiz passed"). Every action is a deliverable.
+    public static func deliverables(for draft: FlightDraft) -> [String] {
+        draft.waypoints.enumerated().flatMap { w, wp in
+            let place = wp.title.isEmpty ? "Waypoint \(w + 1)" : wp.title
+            return wp.actions.map { "\(place): \($0.kind.deliverableName)" }
+        }
+    }
+
+    /// Form rules for every action, in waypoint order. Request authorization becomes a Form the authorizer
+    /// answers until the authority track is in code.
     public static func formRules(for draft: FlightDraft, flightId: String) -> [FormRule] {
         var rules: [FormRule] = []
         let when = PassportWhen(event: .flightDeparted, flight: flightId)
@@ -46,7 +54,11 @@ public enum FlightPublisher {
                     rules.append(FormRule(id: id, title: "\(place): Verify", prompt: "Did you do this: \(what)?",
                                           stamp: id, stampTitle: what, when: when))
                 case .authorize:
-                    continue
+                    // Build 24: a decision is a deliverable too. Until the authority track is in code,
+                    // the authorizer answers it as a Form.
+                    let what = prompt?.isEmpty == false ? prompt! : "Approve the next step"
+                    rules.append(FormRule(id: id, title: "\(place): \(action.authorizer ?? "Captain") authorizes",
+                                          prompt: what, stamp: id, stampTitle: "\(place): authorized", when: when))
                 }
             }
         }
@@ -71,7 +83,7 @@ public enum FlightPublisher {
         file.packages[p].flights.append(Flight(
             id: ids.flight, airlineId: airlineId, title: draft.title,
             description: "Built by \(draft.author) in the Flight Builder; approved by the Captain.",
-            defaultDeliverables: [], typicalDurationDays: max(draft.waypoints.count * 2, 2), engineIds: [ids.engine]))
+            defaultDeliverables: deliverables(for: draft), typicalDurationDays: max(draft.waypoints.count * 2, 2), engineIds: [ids.engine]))
         file.packages[p].engines.append(EngineDescriptor(
             id: ids.engine, name: "\(draft.title) Forms", type: .contentBehavior, tier: .package,
             signature: Hashing.sha256(""), passport: PassportRules(forms: formRules(for: draft, flightId: ids.flight)),

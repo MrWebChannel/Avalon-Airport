@@ -247,9 +247,13 @@ public struct JourneyStep: Codable, Hashable, Sendable {
     public var flightId: String?
     public var title: String?
     public var durationDays: Int?
+    /// Build 24: what a customs step delivers (a flight step's deliverables come from its Flight).
+    /// Every waypoint delivers something; see "Waypoints deliver" in spec/domain-model.md.
+    public var deliverables: [String]?
     public init(flight flightId: String) { kind = .flight; self.flightId = flightId }
-    public init(customs title: String, durationDays: Int = 3) {
+    public init(customs title: String, durationDays: Int = 3, deliverables: [String] = []) {
         kind = .customs; self.title = title; self.durationDays = durationDays
+        self.deliverables = deliverables.isEmpty ? nil : deliverables
     }
 }
 
@@ -368,10 +372,14 @@ public struct BoardingPass: Codable, Identifiable, Hashable, Sendable {
     public var waitingOn: WaitingOn?
     public var deliverableIds: [String]
     public var engineIds: [String]
+    /// Build 24: what this leg is expected to deliver, copied from its Flight (or customs step) when the
+    /// journey starts. Journeys started before build 24 have none recorded.
+    public var expectedDeliverables: [String]?
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
-    public init(id: String, code: String, title: String, kind: BoardingKind, flightId: String? = nil, airlineId: String? = nil, status: FlightStatus, originalEta: Date? = nil, eta: Date? = nil, departedAt: Date? = nil, landedAt: Date? = nil, lastContactAt: Date? = nil, dependsOn: [String], crewIds: [String], waypoints: [Waypoint], waitingOn: WaitingOn? = nil, deliverableIds: [String], engineIds: [String]) {
+    public init(id: String, code: String, title: String, kind: BoardingKind, flightId: String? = nil, airlineId: String? = nil, status: FlightStatus, originalEta: Date? = nil, eta: Date? = nil, departedAt: Date? = nil, landedAt: Date? = nil, lastContactAt: Date? = nil, dependsOn: [String], crewIds: [String], waypoints: [Waypoint], waitingOn: WaitingOn? = nil, deliverableIds: [String], engineIds: [String], expectedDeliverables: [String]? = nil) {
         self.id = id; self.code = code; self.title = title; self.kind = kind; self.flightId = flightId; self.airlineId = airlineId; self.status = status; self.originalEta = originalEta; self.eta = eta; self.departedAt = departedAt; self.landedAt = landedAt; self.lastContactAt = lastContactAt; self.dependsOn = dependsOn; self.crewIds = crewIds; self.waypoints = waypoints; self.waitingOn = waitingOn; self.deliverableIds = deliverableIds; self.engineIds = engineIds
+        self.expectedDeliverables = expectedDeliverables
     }
 }
 

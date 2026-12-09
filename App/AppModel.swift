@@ -328,6 +328,9 @@ final class AppModel {
         towers = urls.filter { $0.pathExtension == "json" }
             .compactMap { url in (try? Data(contentsOf: url)).flatMap { try? FlightTower.load($0, services: services) } }
             .sorted { $0.journey.createdAt < $1.journey.createdAt }
+        // Build 24: journeys started earlier get the deliverables their waypoints were meant to deliver.
+        let packages = hubs.files.flatMap(\.packages) + SampleCatalog.packages
+        for tower in towers { tower.backfillExpectedDeliverables(from: packages) }
         let remembered = UserDefaults.standard.string(forKey: "avalon.selectedJourney")
         if let t = towers.first(where: { $0.journey.id == remembered }) ?? towers.last {
             selectedJourneyId = t.journey.id

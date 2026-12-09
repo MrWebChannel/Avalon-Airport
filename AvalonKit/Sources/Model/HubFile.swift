@@ -123,8 +123,23 @@ public struct HubFile: Codable, Identifiable, Hashable, Sendable {
                         out.append("Journey \(t.title) uses unknown flight \(id)")
                     }
                 }
+                // Build 24: every waypoint delivers something.
+                for step in t.steps where step.expectedDeliverables(in: p).isEmpty {
+                    let name = step.flightId.flatMap { id in p.flights.first { $0.id == id }?.title } ?? step.title ?? "a step"
+                    out.append("Journey \(t.title): waypoint \(name) has no deliverable")
+                }
             }
         }
         return out
+    }
+}
+
+public extension JourneyStep {
+    /// What this waypoint delivers: its Flight's deliverables, or the customs step's own.
+    func expectedDeliverables(in package: HubPackage) -> [String] {
+        if let id = flightId, let flight = package.flights.first(where: { $0.id == id }) {
+            return flight.defaultDeliverables.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        }
+        return (deliverables ?? []).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 }

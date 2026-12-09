@@ -2,6 +2,19 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 24 · 2026-12-08 · Claude
+
+- **Every waypoint delivers something.** A waypoint marks a deliverable, not time passing, and every Flight Builder tile counts as one (questions and authorizations too).
+- **Flight Builder enforces it:**
+  - Drop or tap a new waypoint and the tray switches to deliverables only ("What does waypoint 2 deliver?"), with the waypoint pulsing until you add a tile. Cancel, tap another waypoint, or leave, and the empty waypoint is removed.
+  - Removing a waypoint's last tile asks: **Swap it for another tile**, **Delete the waypoint**, or Keep it. Swiping away the last tile is disabled, and moving it to another waypoint is refused until there's a second one.
+  - An empty waypoint shows red; **Send to Captain** stays off while one exists. The Captain's review shows "No deliverable" and won't approve such a flight.
+  - A Request authorization tile now becomes a Form its authorizer answers.
+- **Route: the waypoint card.** The empty lower third now holds a card for the selected waypoint: status, due date (and the original date if it slipped), who it waits on in its BTS3 ring colour, and **Delivers**: what the flight (or the Flight Builder) set for it, each marked Expected / Received / Filed, plus its Passport Forms with **Sign** (or Stamped). Tap a waypoint on the map to bring its card up; arrows and dots step through the rest; a gold edge means a Form is waiting on you. "Open this flight" goes to the full flight.
+- **Samples follow the rule:** Explore SoCal outings deliver check-ins (the kayak also a signed waiver), the community sample's events deliver attendance check-ins, and every customs step delivers its decision ("Focus area chosen", "Care plan agreed", "Signed trust"...). Journeys you already started get their deliverables filled in from the hub when the app opens.
+- Spec: new section "Waypoints deliver". Core unchanged, schema 0.6 (new fields optional).
+- **Test:** Journeys → Route on Protected Estate and Learn Anti-Hustle; tap each waypoint and use the arrows. Flight Builder → New flight → tap Waypoint (watch the tray switch and the waypoint pulse) → Cancel waypoint; add one with a tile, then drag that tile to the tray.
+
 ## Build 23 · 2026-12-08 · Claude
 
 - **The Apple Watch app.** Four pages; turn the Digital Crown to move between them:
