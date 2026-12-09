@@ -37,7 +37,6 @@ extension AppModel {
             if locked { holdForPilot(form, attempts: attempts) }
         }
         savePassport()
-        version += 1
         return result
     }
 
@@ -69,7 +68,6 @@ extension AppModel {
         releaseHold(form, message: "Quiz attempts reset by the pilot: \(form.title)")
         savePassport()
         infoMessage = "Quiz attempts reset"
-        version += 1
     }
 
     /// Pilot asks, Captain grants: the quiz counts as passed.
@@ -80,6 +78,5 @@ extension AppModel {
         releaseHold(form, message: "Quiz marked passed (granted by the Captain): \(form.title)")
         savePassport()
         infoMessage = "Quiz marked passed, granted by the Captain"
-        version += 1
     }
 }
