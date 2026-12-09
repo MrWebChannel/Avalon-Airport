@@ -9,6 +9,7 @@ One entry per build, newest first. The build number matches `AvalonVersion.build
   - **Remove an action:** tap it on the path, then **Remove from waypoint** at the bottom of its details. Or open the waypoint and swipe the action left.
   - **Delete a waypoint:** tap the waypoint (once to highlight, again to open it), then **Delete waypoint and its actions**.
   - The waypoint screen lists its actions; tap one to edit it. Dragging back to the tray still works too.
+  - **The tray explains itself:** labelled TRAY, with "Drag a tile up onto the path to add it (or just tap it)" and "To remove: hold a tile or waypoint on the path and drag it back down here". It turns red with "Let go to remove it from the flight" while something is held over it.
 - Core unchanged, schema 0.6.
 - **Test:** Flight Builder → open a flight. Check the tray names; tap a Quiz tile on the path → Remove from waypoint; tap a waypoint twice → swipe an action, then Delete waypoint.
 

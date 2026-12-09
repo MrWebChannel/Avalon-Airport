@@ -274,6 +274,7 @@ struct FlightBuilderView: View {
     private var tray: some View {
         VStack(spacing: 10) {
             Capsule().fill(.white.opacity(0.3)).frame(width: 44, height: 5)
+            Text("TRAY").font(.caption2.bold()).kerning(2).foregroundStyle(.white.opacity(0.5))
             let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: curved ? 8 : 4)
             LazyVGrid(columns: columns, spacing: 10) {
                 TrayItem(name: "Waypoint") { WaypointDiamond(number: nil) }
@@ -293,8 +294,16 @@ struct FlightBuilderView: View {
                         .accessibilityHint("Tap to add to the selected waypoint, or drag it onto a waypoint")
                 }
             }
-            Text(trayTargeted ? "Let go to remove" : "Tap a tile to add it to the highlighted waypoint · tap a placed tile or waypoint to edit or remove it")
-                .font(.caption2).foregroundStyle(trayTargeted ? AvalonPalette.red : .white.opacity(0.5))
+            if trayTargeted {
+                Label("Let go to remove it from the flight", systemImage: "trash")
+                    .font(.caption.bold()).foregroundStyle(AvalonPalette.red)
+            } else {
+                VStack(spacing: 2) {
+                    Label("Drag a tile up onto the path to add it (or just tap it)", systemImage: "arrow.up")
+                    Label("To remove: hold a tile or waypoint on the path and drag it back down here", systemImage: "arrow.down")
+                }
+                .font(.caption2).foregroundStyle(.white.opacity(0.65))
+            }
         }
         .padding(.horizontal).padding(.top, 8).padding(.bottom, 14)
         .background(trayTargeted ? AvalonPalette.red.opacity(0.25) : Color(red: 0.07, green: 0.15, blue: 0.23),
