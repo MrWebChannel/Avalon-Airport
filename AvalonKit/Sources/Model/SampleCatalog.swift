@@ -59,11 +59,11 @@ public enum SampleCatalog {
         let sprint = JourneyTemplate(
             id: "JT-BAS", title: "Business Acceleration Sprint", destinationTitle: "Accelerator plan adopted",
             successCriteria: ["Diagnostic complete", "Focus chosen", "Workshop delivered"],
-            steps: [JourneyStep(flight: "FL-POD"), JourneyStep(customs: "Choose focus area"), JourneyStep(flight: "FL-AH")])
+            steps: [JourneyStep(flight: "FL-POD"), JourneyStep(customs: "Choose focus area", deliverables: ["Focus area chosen"]), JourneyStep(flight: "FL-AH")])
         let learn = JourneyTemplate(
             id: "JT-AHL", title: "Learn Anti-Hustle", destinationTitle: "Selling without stress",
             successCriteria: ["Course completed", "Practice goal chosen", "Coaching workshop delivered"],
-            steps: [JourneyStep(flight: "FL-AH-UDEMY"), JourneyStep(customs: "Choose a practice goal"), JourneyStep(flight: "FL-AH")])
+            steps: [JourneyStep(flight: "FL-AH-UDEMY"), JourneyStep(customs: "Choose a practice goal", deliverables: ["Practice goal chosen"]), JourneyStep(flight: "FL-AH")])
         return HubPackage(
             id: "PKG-BA", hubId: "HUB-BA", publisher: "HCS Studio", title: "HCS Business Accelerators",
             summary: "External-facing mechanics: persuasion, sales, presentation and funnels",
@@ -228,7 +228,7 @@ public enum SampleCatalog {
             id: "JT-HHC", title: "Heart Health Check", destinationTitle: "Heart health plan in place",
             successCriteria: ["Visit done", "Results reviewed with the doctor", "Specialist consulted"],
             steps: [JourneyStep(flight: "FL-SB-VISIT"), JourneyStep(flight: "FL-CL-ECHO"),
-                    JourneyStep(customs: "Review results with your doctor", durationDays: 3), JourneyStep(flight: "FL-PH-CONSULT")])
+                    JourneyStep(customs: "Review results with your doctor", durationDays: 3, deliverables: ["Care plan agreed"]), JourneyStep(flight: "FL-PH-CONSULT")])
         return HubPackage(
             id: "PKG-CH", hubId: "HUB-CH", publisher: "Seabright Concierge Medicine (fictional)", title: "Concierge Care",
             summary: "Primary care, imaging and specialists coordinated around one patient",
@@ -286,11 +286,11 @@ public enum SampleCatalog {
     public static var exploring: HubPackage {
         let flights = [
             Flight(id: "FL-HIKE", airlineId: trailExplorers.id, title: "New Year's Day Sunrise Hike",
-                   description: "Easy 4-mile sunrise hike", defaultDeliverables: [], typicalDurationDays: 3),
+                   description: "Easy 4-mile sunrise hike", defaultDeliverables: ["Summit check-in"], typicalDurationDays: 3),
             Flight(id: "FL-CITY", airlineId: cityExplorers.id, title: "Downtown Architecture Walk",
-                   description: "Two-hour walking tour", defaultDeliverables: [], typicalDurationDays: 7),
+                   description: "Two-hour walking tour", defaultDeliverables: ["Tour check-in"], typicalDurationDays: 7),
             Flight(id: "FL-KAYAK", airlineId: coastExplorers.id, title: "Harbor Kayak Morning",
-                   description: "Beginner-friendly paddle", defaultDeliverables: [], typicalDurationDays: 7)
+                   description: "Beginner-friendly paddle", defaultDeliverables: ["Signed safety waiver", "Paddle check-in"], typicalDurationDays: 7)
         ]
         let template = JourneyTemplate(
             id: "JT-EXP", title: "Explore SoCal", destinationTitle: "Three new outings, new friends",
@@ -393,7 +393,7 @@ public enum SampleCatalog {
             id: "JT-PE", title: "Protected Estate", destinationTitle: "Trust updated and portfolio aligned",
             successCriteria: ["Trust signed", "Accounts retitled to the trust"],
             steps: [JourneyStep(flight: "FL-ER"), JourneyStep(flight: "FL-TR"),
-                    JourneyStep(customs: "Review & Sign", durationDays: 5), JourneyStep(flight: "FL-PU")])
+                    JourneyStep(customs: "Review & Sign", durationDays: 5, deliverables: ["Signed trust"]), JourneyStep(flight: "FL-PU")])
         return HubPackage(
             id: "PKG-PE", hubId: "HUB-FF", publisher: "HCS Studio (sample)", title: "Protected Estate",
             summary: "Estate review, trust rewrite, signing and portfolio update across two firms",

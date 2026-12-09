@@ -82,7 +82,8 @@ public final class FlightTower {
                 departedAt: nil, landedAt: nil, lastContactAt: nil,
                 dependsOn: passes.last.map { [$0.id] } ?? [],
                 crewIds: [], waypoints: [], waitingOn: nil, deliverableIds: [],
-                engineIds: flight?.engineIds ?? []))
+                engineIds: flight?.engineIds ?? [],
+                expectedDeliverables: flight?.defaultDeliverables ?? step.deliverables ?? []))
         }
         let members = [captain] + others
         let usedAirlines = Set(passes.compactMap(\.airlineId))
@@ -106,6 +107,24 @@ public final class FlightTower {
                       payload: ["code": bp.code, "title": bp.title, "kind": bp.kind.rawValue])
         }
         return tower
+    }
+
+    /// Build 24: fills in what each waypoint delivers for journeys started before the deliverables were
+    /// copied onto the boarding passes. Only fills gaps; never changes a recorded list. Not logged: it
+    /// restores template data, it is not a change to the journey.
+    public func backfillExpectedDeliverables(from packages: [HubPackage]) {
+        let templateId = journey.templateId
+        let template: (HubPackage, JourneyTemplate)? = packages.compactMap { p in
+            p.journeyTemplates.first { $0.id == templateId }.map { (p, $0) }
+        }.first
+        for i in state.journey.boardingPasses.indices where state.journey.boardingPasses[i].expectedDeliverables == nil {
+            let bp = state.journey.boardingPasses[i]
+            if let id = bp.flightId, let flight = packages.flatMap(\.flights).first(where: { $0.id == id }) {
+                state.journey.boardingPasses[i].expectedDeliverables = flight.defaultDeliverables
+            } else if let found = template, found.1.steps.indices.contains(i) {
+                state.journey.boardingPasses[i].expectedDeliverables = found.1.steps[i].expectedDeliverables(in: found.0)
+            }
+        }
     }
 
     // MARK: Crew, credentials, connectors (Captain only)

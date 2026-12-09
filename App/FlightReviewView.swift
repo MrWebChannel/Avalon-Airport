@@ -34,10 +34,15 @@ struct FlightReviewView: View {
                     Label("\(draft.openDetails) tile\(draft.openDetails == 1 ? "" : "s") still need details", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                 }
+                if !draft.emptyWaypoints.isEmpty {
+                    Label("\(draft.emptyWaypoints.count) waypoint\(draft.emptyWaypoints.count == 1 ? " has" : "s have") no deliverable. Every waypoint must deliver something, so this flight can't be approved; reject it as unclear purpose.",
+                          systemImage: "xmark.octagon")
+                        .foregroundStyle(.red)
+                }
             }
             ForEach(Array(draft.waypoints.enumerated()), id: \.element.id) { i, wp in
                 Section(wp.title.isEmpty ? "Waypoint \(i + 1)" : wp.title) {
-                    if wp.actions.isEmpty { Text("No actions").foregroundStyle(.secondary) }
+                    if wp.actions.isEmpty { Text("No deliverable").foregroundStyle(.red) }
                     ForEach(wp.actions) { a in
                         HStack(alignment: .top, spacing: 12) {
                             ActionTile(kind: a.kind, size: 32, needsDetails: a.needsDetails)
@@ -60,7 +65,7 @@ struct FlightReviewView: View {
                 } header: {
                     Text("Approve into \(file.identity.name)")
                 } footer: {
-                    Text("The flight becomes bookable in this hub, operated by \(draft.author) as a pilot airline. Request-authorization tiles are kept for the authority track and don't create Forms yet.")
+                    Text("The flight becomes bookable in this hub, operated by \(draft.author) as a pilot airline. Every tile becomes a deliverable on the flight; a Request authorization tile becomes a Form its authorizer answers.")
                 }
             }
         }
@@ -77,7 +82,7 @@ struct FlightReviewView: View {
                         model.infoMessage = model.hubs.approve(draft, fileId: file.id, hubId: hubId, airportId: airportId)
                         dismiss()
                     } label: { Label("Approve", systemImage: "checkmark.seal.fill").bold() }
-                    .disabled(hubId.isEmpty || airportId.isEmpty)
+                    .disabled(hubId.isEmpty || airportId.isEmpty || !draft.emptyWaypoints.isEmpty)
                 }
             }
         }

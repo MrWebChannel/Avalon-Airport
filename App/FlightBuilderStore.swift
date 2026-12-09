@@ -43,6 +43,9 @@ final class DraftStore {
     /// Writes the flight to a YAML file for the share sheet and marks it sent.
     func exportForCaptain(_ id: String) throws -> URL {
         guard var d = draft(id) else { throw TowerError.notFound("No draft") }
+        guard d.emptyWaypoints.isEmpty else {
+            throw TowerError.invalid("Every waypoint needs a deliverable. Add a tile to the red waypoint, or delete it.")
+        }
         let safe = d.title.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression)
         let file = URL.temporaryDirectory.appending(path: "\(safe.isEmpty ? "flight" : safe).avflight.yaml")
         try d.yaml().write(to: file, atomically: true, encoding: .utf8)

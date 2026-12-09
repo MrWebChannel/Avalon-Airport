@@ -5,6 +5,10 @@ import Visuals
 // Build 16: Flight Builder. Tiles live in a tray at the bottom; drag them up onto the flight path.
 // iPhone: a vertical line, destination at the top. iPad: a curved path, like the Route Map.
 // Waypoints take Form actions. Tap a placed tile to fill in details; drag a placed tile to the tray to remove it.
+// Build 24: a waypoint marks something delivered, not time passing. A new waypoint must get its first tile
+// right away (the tray switches to deliverables and the waypoint pulses; leave without one and it goes),
+// its last tile can't be removed without replacing it or deleting the waypoint, and a flight with an empty
+// waypoint can't be sent.
 
 extension DraftActionKind {
     var symbol: String {
@@ -81,7 +85,7 @@ struct FlightDraftsView: View {
                         NavigationLink { FlightBuilderView(draftId: d.id) } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(d.title).font(.headline)
-                                Text("\(d.waypoints.count) waypoints · \(d.actionCount) actions · \(d.status == .sent ? "sent" : "draft")")
+                                Text("\(d.waypoints.count) waypoints · \(d.actionCount) deliverables · \(d.status == .sent ? "sent" : "draft")")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -109,6 +113,11 @@ struct FlightBuilderView: View {
     /// The waypoint a tapped tray tile is added to (the last waypoint tapped, or the last one).
     @State private var selectedWaypointId: String?
     @State private var confirmDelete = false
+    /// Build 24: the new waypoint still waiting for its first deliverable.
+    @State private var pendingWaypointId: String?
+    /// Build 24: someone tried to remove a waypoint's only deliverable.
+    @State private var lastDeliverable: BuilderEdit?
+    @State private var notice: String?
     @Environment(\.dismiss) private var dismiss
 
     private var curved: Bool { sizeClass == .regular }
@@ -136,7 +145,14 @@ struct FlightBuilderView: View {
                     do { share = ShareItem(url: try model.drafts.exportForCaptain(draftId)); reload() }
                     catch { model.errorMessage = error.localizedDescription }
                 } label: { Label("Send to Captain", systemImage: "paperplane.fill") }
+                .disabled(draft.map { !$0.emptyWaypoints.isEmpty || $0.waypoints.isEmpty } ?? true)
             }
+        }
+        .confirmationDialog("This is the waypoint's only deliverable", isPresented: lastDeliverableShown,
+                            titleVisibility: .visible, presenting: lastDeliverable) { edit in
+            lastDeliverableButtons(edit)
+        } message: { _ in
+            Text("Every waypoint has to deliver something.")
         }
         .confirmationDialog("Delete this flight from this device? A copy a Captain already approved stays in their hub.",
                             isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -147,9 +163,16 @@ struct FlightBuilderView: View {
             }
         }
         .onAppear(perform: reload)
+        .onDisappear { abandonPending() }
         .onChange(of: draft) { _, new in if let new { model.drafts.update(new) } }
         .sheet(item: $editing) { edit in
             NavigationStack { editor(edit) }
+                .confirmationDialog("This is the waypoint's only deliverable", isPresented: lastDeliverableShown,
+                                    titleVisibility: .visible, presenting: lastDeliverable) { edit in
+                    lastDeliverableButtons(edit)
+                } message: { _ in
+                    Text("Every waypoint has to deliver something.")
+                }
         }
         .sheet(item: $share) { item in
             ShareSheetView(url: item.url, note: "A flight for your Captain. When they approve it, it joins a hub (the HCS hub for now).")
@@ -157,6 +180,54 @@ struct FlightBuilderView: View {
     }
 
     private func reload() { draft = model.drafts.draft(draftId) }
+
+    // MARK: Build 24: every waypoint delivers something
+
+    private var lastDeliverableShown: Binding<Bool> {
+        Binding(get: { lastDeliverable != nil }, set: { if !$0 { lastDeliverable = nil } })
+    }
+
+    @ViewBuilder private func lastDeliverableButtons(_ edit: BuilderEdit) -> some View {
+        Button("Swap it for another tile") {
+            guard var d = draft, let w = d.waypoints.firstIndex(where: { $0.id == edit.waypointId }) else { return }
+            d.waypoints[w].actions.removeAll { $0.id == edit.actionId }
+            editing = nil
+            withAnimation { draft = d }
+            startPending(edit.waypointId)
+        }
+        Button("Delete the waypoint", role: .destructive) { deleteWaypoint(edit.waypointId) }
+        Button("Keep it", role: .cancel) {}
+    }
+
+    /// A new waypoint: the tray now offers only deliverables until it gets one.
+    private func startPending(_ id: String) {
+        pendingWaypointId = id
+        selectedWaypointId = id
+        notice = nil
+    }
+
+    /// Leaving a new waypoint without a deliverable removes it.
+    private func abandonPending() {
+        guard let id = pendingWaypointId else { return }
+        pendingWaypointId = nil
+        guard var d = draft, let w = d.waypoints.firstIndex(where: { $0.id == id }), d.waypoints[w].actions.isEmpty else { return }
+        d.waypoints.remove(at: w)
+        if selectedWaypointId == id { selectedWaypointId = nil }
+        withAnimation { draft = d }
+    }
+
+    /// Stores the change and ends the pending state once that waypoint has a deliverable.
+    private func commit(_ d: FlightDraft) {
+        withAnimation { draft = d }
+        if let id = pendingWaypointId, d.waypoints.first(where: { $0.id == id })?.actions.isEmpty == false {
+            pendingWaypointId = nil
+        }
+    }
+
+    private func isOnlyAction(_ waypointId: String, _ actionId: String) -> Bool {
+        guard let wp = draft?.waypoints.first(where: { $0.id == waypointId }) else { return false }
+        return wp.actions.count == 1 && wp.actions.first?.id == actionId
+    }
 
     // MARK: Header
 
@@ -167,6 +238,15 @@ struct FlightBuilderView: View {
             TextField("Flight name", text: Binding(get: { draft?.title ?? "" }, set: { draft?.title = $0 }))
                 .font(.title2.bold())
                 .foregroundStyle(.white)
+            let empty = d.emptyWaypoints.filter { $0.id != pendingWaypointId }.count
+            if empty > 0 {
+                Label("\(empty) waypoint\(empty == 1 ? " has" : "s have") no deliverable: add a tile to the red one\(empty == 1 ? "" : "s"), or delete it",
+                      systemImage: "xmark.octagon")
+                    .font(.caption).foregroundStyle(AvalonPalette.red)
+            }
+            if let notice {
+                Label(notice, systemImage: "info.circle").font(.caption).foregroundStyle(.white.opacity(0.8))
+            }
             if d.openDetails > 0 {
                 Label("\(d.openDetails) tile\(d.openDetails == 1 ? "" : "s") need details: tap the ones with an orange dot",
                       systemImage: "exclamationmark.circle")
@@ -248,10 +328,20 @@ struct FlightBuilderView: View {
             }
         }
         let isSelected = wp.id == (selectedWaypointId ?? draft?.waypoints.last?.id)
-        let diamond = WaypointDiamond(number: number)
+        let isPending = wp.id == pendingWaypointId
+        let diamond = WaypointDiamond(number: number, empty: wp.actions.isEmpty && !isPending)
             .overlay(Circle().stroke(isSelected ? Color.white : Color.clear, lineWidth: 2).frame(width: 56, height: 56))
+            .background {
+                if isPending {
+                    Circle().stroke(AvalonPalette.gold, lineWidth: 3).frame(width: 64, height: 64)
+                        .phaseAnimator([false, true]) { ring, grown in
+                            ring.scaleEffect(grown ? 1.35 : 0.9).opacity(grown ? 0.15 : 1)
+                        } animation: { _ in .easeInOut(duration: 0.8) }
+                }
+            }
             .contentShape(Rectangle())
             .onTapGesture {
+                if pendingWaypointId != nil && pendingWaypointId != wp.id { abandonPending() }
                 if selectedWaypointId == wp.id { editing = BuilderEdit(waypointId: wp.id, actionId: nil) }
                 else { selectedWaypointId = wp.id }
             }
@@ -275,14 +365,25 @@ struct FlightBuilderView: View {
         VStack(spacing: 10) {
             Capsule().fill(.white.opacity(0.3)).frame(width: 44, height: 5)
             Text("TRAY").font(.caption2.bold()).kerning(2).foregroundStyle(.white.opacity(0.5))
+            if let pending = pendingWaypointId, let d = draft, let i = d.waypoints.firstIndex(where: { $0.id == pending }) {
+                HStack(spacing: 12) {
+                    Label("What does waypoint \(i + 1) deliver? Tap a tile, or drag it onto the waypoint.", systemImage: "arrow.up")
+                        .font(.caption.bold()).foregroundStyle(AvalonPalette.gold)
+                    Spacer(minLength: 0)
+                    Button("Cancel waypoint", role: .destructive) { abandonPending() }
+                        .font(.caption.bold())
+                }
+            }
             let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: curved ? 8 : 4)
             LazyVGrid(columns: columns, spacing: 10) {
-                TrayItem(name: "Waypoint") { WaypointDiamond(number: nil) }
-                    .contentShape(Rectangle())
-                    .onTapGesture { addFromTray(.newWaypoint) }
-                    .draggable(BuilderPayload.newWaypoint.text) { DragPreview(name: "Waypoint") { WaypointDiamond(number: nil) } }
-                    .accessibilityLabel("Waypoint")
-                    .accessibilityHint("Tap to add a waypoint, or drag it onto the path")
+                if pendingWaypointId == nil {
+                    TrayItem(name: "Waypoint") { WaypointDiamond(number: nil) }
+                        .contentShape(Rectangle())
+                        .onTapGesture { addFromTray(.newWaypoint) }
+                        .draggable(BuilderPayload.newWaypoint.text) { DragPreview(name: "Waypoint") { WaypointDiamond(number: nil) } }
+                        .accessibilityLabel("Waypoint")
+                        .accessibilityHint("Tap to add a waypoint, or drag it onto the path. It needs a deliverable right away.")
+                }
                 ForEach(DraftActionKind.allCases, id: \.self) { kind in
                     TrayItem(name: kind.name) { ActionTile(kind: kind, size: curved ? 52 : 42, needsDetails: false) }
                         .contentShape(Rectangle())
@@ -319,15 +420,17 @@ struct FlightBuilderView: View {
         case .newWaypoint:
             let wp = DraftWaypoint(title: "Waypoint \(d.waypoints.count + 1)")
             d.waypoints.append(wp)
-            selectedWaypointId = wp.id
+            withAnimation { draft = d }
+            startPending(wp.id)
+            return
         case .newAction(let kind):
             if d.waypoints.isEmpty { d.waypoints.append(DraftWaypoint(title: "Waypoint 1")) }
-            let target = d.waypoints.firstIndex { $0.id == selectedWaypointId } ?? (d.waypoints.count - 1)
+            let target = d.waypoints.firstIndex { $0.id == (pendingWaypointId ?? selectedWaypointId) } ?? (d.waypoints.count - 1)
             d.waypoints[target].actions.append(.new(kind))
         default:
             return
         }
-        withAnimation { draft = d }
+        commit(d)
     }
 
     // MARK: Drops
@@ -337,7 +440,11 @@ struct FlightBuilderView: View {
         guard var d = draft, let payload = items.first.flatMap(BuilderPayload.init) else { return false }
         switch payload {
         case .newWaypoint:
-            d.waypoints.insert(DraftWaypoint(title: "Waypoint \(d.waypoints.count + 1)"), at: min(index, d.waypoints.count))
+            let wp = DraftWaypoint(title: "Waypoint \(d.waypoints.count + 1)")
+            d.waypoints.insert(wp, at: min(index, d.waypoints.count))
+            withAnimation { draft = d }
+            startPending(wp.id)
+            return true
         case .waypoint(let id):
             guard let from = d.waypoints.firstIndex(where: { $0.id == id }) else { return false }
             let wp = d.waypoints.remove(at: from)
@@ -349,7 +456,7 @@ struct FlightBuilderView: View {
         case .action:
             return false
         }
-        withAnimation { draft = d }
+        commit(d)
         return true
     }
 
@@ -361,16 +468,25 @@ struct FlightBuilderView: View {
         case .newAction(let kind):
             d.waypoints[target].actions.append(.new(kind))
         case .action(let fromWp, let actionId):
+            guard fromWp != waypointId else { return false }
+            if isOnlyAction(fromWp, actionId) {
+                notice = "That tile is its waypoint's only deliverable. Add another tile there first, then move this one."
+                return false
+            }
             guard let w = d.waypoints.firstIndex(where: { $0.id == fromWp }),
                   let a = d.waypoints[w].actions.firstIndex(where: { $0.id == actionId }) else { return false }
             let action = d.waypoints[w].actions.remove(at: a)
             d.waypoints[target].actions.append(action)
         case .newWaypoint:
-            d.waypoints.insert(DraftWaypoint(title: "Waypoint \(d.waypoints.count + 1)"), at: target + 1)
+            let wp = DraftWaypoint(title: "Waypoint \(d.waypoints.count + 1)")
+            d.waypoints.insert(wp, at: target + 1)
+            withAnimation { draft = d }
+            startPending(wp.id)
+            return true
         case .waypoint:
             return false
         }
-        withAnimation { draft = d }
+        commit(d)
         return true
     }
 
@@ -378,8 +494,14 @@ struct FlightBuilderView: View {
     private func remove(_ items: [String]) -> Bool {
         guard var d = draft, let payload = items.first.flatMap(BuilderPayload.init) else { return false }
         switch payload {
-        case .waypoint(let id): d.waypoints.removeAll { $0.id == id }
+        case .waypoint(let id):
+            d.waypoints.removeAll { $0.id == id }
+            if pendingWaypointId == id { pendingWaypointId = nil }
         case .action(let w, let a):
+            if isOnlyAction(w, a) {
+                lastDeliverable = BuilderEdit(waypointId: w, actionId: a)
+                return false
+            }
             guard let i = d.waypoints.firstIndex(where: { $0.id == w }) else { return false }
             d.waypoints[i].actions.removeAll { $0.id == a }
         default: return false
@@ -405,13 +527,14 @@ struct FlightBuilderView: View {
                         }
                     }
                     .onDelete { offsets in binding.wrappedValue.actions.remove(atOffsets: offsets) }
+                    .deleteDisabled(binding.wrappedValue.actions.count <= 1)
                     if binding.wrappedValue.actions.isEmpty {
-                        Text("Tap a tile in the tray to add it here, or drag it onto this waypoint.").foregroundStyle(.secondary)
+                        Text("No deliverable yet. Tap a tile in the tray to add it here, or drag it onto this waypoint.").foregroundStyle(.red)
                     }
                 } header: {
-                    Text("Actions here")
+                    Text("What this waypoint delivers")
                 } footer: {
-                    Text("Swipe an action left to remove it, or tap it to edit.")
+                    Text("Swipe a tile left to remove it, or tap it to edit. A waypoint always keeps at least one deliverable.")
                 }
                 Section {
                     Button(role: .destructive) {
@@ -427,6 +550,10 @@ struct FlightBuilderView: View {
     }
 
     private func removeAction(_ waypointId: String, _ actionId: String) {
+        if isOnlyAction(waypointId, actionId) {
+            lastDeliverable = BuilderEdit(waypointId: waypointId, actionId: actionId)
+            return
+        }
         guard var d = draft, let w = d.waypoints.firstIndex(where: { $0.id == waypointId }) else { return }
         d.waypoints[w].actions.removeAll { $0.id == actionId }
         withAnimation { draft = d }
@@ -436,6 +563,7 @@ struct FlightBuilderView: View {
         guard var d = draft else { return }
         d.waypoints.removeAll { $0.id == id }
         if selectedWaypointId == id { selectedWaypointId = nil }
+        if pendingWaypointId == id { pendingWaypointId = nil }
         editing = nil
         withAnimation { draft = d }
     }
@@ -519,10 +647,12 @@ struct DragPreview<Tile: View>: View {
 
 struct WaypointDiamond: View {
     var number: Int?
+    /// Build 24: red when the waypoint has no deliverable.
+    var empty: Bool = false
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 6)
-                .fill(AvalonPalette.gold)
+                .fill(empty ? AvalonPalette.red : AvalonPalette.gold)
                 .frame(width: 34, height: 34)
                 .rotationEffect(.degrees(45))
             if let number {

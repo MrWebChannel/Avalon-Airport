@@ -58,8 +58,8 @@ struct JourneyPictureView: View {
                 }
                 switch style {
                 case .route:
-                    RouteMapView(legs: model.legs(for: journeyId), destination: journey.destination.title)
-                        .frame(minHeight: 320)
+                    // Build 24: tap a waypoint and its card (what it delivers) comes up underneath.
+                    RouteWithCardsView(journey: journey)
                 case .altitude:
                     // Build 20: the instrument panel (complexity, fog, fuel, airspeed, tachometer).
                     AltitudePanelView(journeyId: journeyId, destination: journey.destination.title)

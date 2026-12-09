@@ -92,3 +92,44 @@ final class HubFileTests: XCTestCase {
         }
     }
 }
+
+// Build 24: every waypoint delivers something.
+final class WaypointDeliverableTests: XCTestCase {
+    func testEverySampleWaypointDelivers() {
+        for file in SampleCatalog.hubFiles {
+            for pkg in file.packages {
+                for template in pkg.journeyTemplates {
+                    for step in template.steps {
+                        XCTAssertFalse(step.expectedDeliverables(in: pkg).isEmpty, "\(template.title): \(step.flightId ?? step.title ?? "?")")
+                    }
+                    let tower = FlightTower.create(from: template, in: pkg,
+                                                   captain: TowerMember(id: "M-CAP", displayName: "Demo", role: .captain),
+                                                   start: Date())
+                    for bp in tower.journey.boardingPasses {
+                        XCTAssertFalse(bp.expectedDeliverables?.isEmpty ?? true, "\(template.title): \(bp.title)")
+                    }
+                }
+            }
+        }
+    }
+
+    func testAWaypointWithoutDeliverableIsAProblem() {
+        var file = SampleCatalog.meetupOrganizer
+        file.packages[0].flights[0].defaultDeliverables = []
+        XCTAssertTrue(file.problems().contains { $0.contains("no deliverable") })
+    }
+
+    func testBuiltFlightListsADeliverablePerTile() {
+        let draft = FlightDraft(title: "Onboarding", author: "Pat", waypoints: [
+            DraftWaypoint(title: "Kickoff", actions: [.new(.media), .new(.authorize)]),
+            DraftWaypoint(title: "Check", actions: [.new(.quiz)])
+        ], createdAt: Date(), updatedAt: Date())
+        XCTAssertTrue(draft.emptyWaypoints.isEmpty)
+        XCTAssertEqual(FlightPublisher.deliverables(for: draft),
+                       ["Kickoff: Media watched", "Kickoff: Authorization given", "Check: Quiz passed"])
+        XCTAssertEqual(FlightPublisher.formRules(for: draft, flightId: "FL-X").count, 3, "authorization is a Form too")
+        let empty = FlightDraft(title: "x", author: "Pat", waypoints: [DraftWaypoint(title: "Nothing")],
+                                createdAt: Date(), updatedAt: Date())
+        XCTAssertEqual(empty.emptyWaypoints.count, 1)
+    }
+}

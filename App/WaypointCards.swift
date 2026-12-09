@@ -1,0 +1,257 @@
+import SwiftUI
+import Model
+import Visuals
+
+// Build 24: the Route screen's lower third. Every waypoint delivers something, so every waypoint has a
+// card: its status, who it waits on (BTS3 ring colour), and what it delivers, meaning the deliverables its
+// Flight (or the Flight Builder) set, plus its Passport Forms with a Sign button. Tap a waypoint on the
+// map to bring its card to the front; step through the cards with the arrows.
+
+/// Route map plus the waypoint cards, sharing one selection.
+struct RouteWithCardsView: View {
+    @Environment(AppModel.self) private var model
+    let journey: Journey
+    @State private var selectedId: String?
+
+    var body: some View {
+        let legs = model.legs(for: journey.id)
+        let current = selectedId ?? defaultSelection
+        VStack(spacing: 14) {
+            RouteMapView(legs: legs, destination: journey.destination.title, selectedId: current) { id in
+                withAnimation(.snappy) { selectedId = id }
+            }
+            .frame(minHeight: 320)
+            WaypointCardStack(journey: journey, selectedId: Binding(get: { current }, set: { selectedId = $0 }))
+        }
+        .onChange(of: journey.id) { _, _ in selectedId = nil }
+    }
+
+    /// First the waypoint with a Form waiting on you, then one waiting on you, then the current one.
+    private var defaultSelection: String? {
+        let open = journey.boardingPasses.filter { !$0.status.isTerminal }
+        let pendingForms = Set(model.passport.forms.filter { $0.status == .pending && $0.ref?.journeyId == journey.id }
+            .compactMap { $0.ref?.boardingPassId })
+        if let bp = open.first(where: { pendingForms.contains($0.id) }) { return bp.id }
+        if let w = journey.waitingActions().first(where: { $0.ring == .inner }) { return w.boardingPassId }
+        return open.first?.id ?? journey.boardingPasses.last?.id
+    }
+}
+
+struct WaypointCardStack: View {
+    @Environment(AppModel.self) private var model
+    let journey: Journey
+    @Binding var selectedId: String?
+
+    private var passes: [BoardingPass] { journey.boardingPasses.filter { $0.status != .cancelled } }
+
+    var body: some View {
+        let passes = passes
+        let index = passes.firstIndex { $0.id == selectedId } ?? 0
+        if passes.isEmpty {
+            EmptyView()
+        } else {
+            VStack(spacing: 8) {
+                WaypointCard(journey: journey, pass: passes[index], number: index + 1, of: passes.count)
+                    .id(passes[index].id)
+                    .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                    .background {
+                        // The cards behind: slivers of the next two, like a stack.
+                        ZStack {
+                            ForEach([2, 1], id: \.self) { depth in
+                                if index + depth < passes.count {
+                                    RoundedRectangle(cornerRadius: 20)
+                                        .fill(AvalonPalette.navyLine)
+                                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.08)))
+                                        .padding(.horizontal, CGFloat(depth) * 14)
+                                        .offset(y: CGFloat(depth) * 9)
+                                        .opacity(depth == 1 ? 0.9 : 0.6)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.bottom, 18)
+                HStack {
+                    Button {
+                        withAnimation(.snappy) { selectedId = passes[max(index - 1, 0)].id }
+                    } label: { Label("Previous waypoint", systemImage: "chevron.left").labelStyle(.iconOnly) }
+                    .disabled(index == 0)
+                    Spacer()
+                    HStack(spacing: 6) {
+                        ForEach(Array(passes.enumerated()), id: \.element.id) { i, bp in
+                            Circle()
+                                .fill(i == index ? AvalonPalette.gold : Color.secondary.opacity(0.35))
+                                .frame(width: 7, height: 7)
+                                .overlay {
+                                    if hasPendingForm(bp) && i != index {
+                                        Circle().stroke(AvalonPalette.gold, lineWidth: 1.5).frame(width: 11, height: 11)
+                                    }
+                                }
+                        }
+                    }
+                    Spacer()
+                    Button {
+                        withAnimation(.snappy) { selectedId = passes[min(index + 1, passes.count - 1)].id }
+                    } label: { Label("Next waypoint", systemImage: "chevron.right").labelStyle(.iconOnly) }
+                    .disabled(index == passes.count - 1)
+                }
+                .font(.title3.bold())
+                .padding(.horizontal, 8)
+            }
+        }
+    }
+
+    private func hasPendingForm(_ bp: BoardingPass) -> Bool {
+        model.passport.forms.contains { $0.status == .pending && $0.ref?.journeyId == journey.id && $0.ref?.boardingPassId == bp.id }
+    }
+}
+
+/// One waypoint: what it is, who has the next move, and what it delivers.
+struct WaypointCard: View {
+    @Environment(AppModel.self) private var model
+    let journey: Journey
+    let pass: BoardingPass
+    let number: Int
+    let of: Int
+
+    private var forms: [PassportForm] {
+        model.passport.forms.filter { $0.ref?.journeyId == journey.id && $0.ref?.boardingPassId == pass.id }
+    }
+    private var received: [Deliverable] { journey.deliverables.filter { $0.boardingPassId == pass.id } }
+    private var waiting: WaitingAction? { journey.waitingActions().first { $0.boardingPassId == pass.id } }
+
+    var body: some View {
+        let forms = forms
+        let pendingForm = forms.contains { $0.status == .pending }
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            Divider().overlay(Color.white.opacity(0.15))
+            Text("DELIVERS").font(.caption2.bold()).kerning(1.5).foregroundStyle(.white.opacity(0.55))
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(expectedRows.enumerated()), id: \.offset) { _, row in deliverableRow(row.name, status: row.status) }
+                ForEach(extraReceived) { d in deliverableRow(d.title, status: d.status) }
+                ForEach(forms) { form in formRow(form) }
+                if expectedRows.isEmpty && extraReceived.isEmpty && forms.isEmpty {
+                    Label("No deliverable recorded for this waypoint. Journeys started before build 24 don't carry their deliverables; start it again from the hub to see them.",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(AvalonPalette.gold)
+                }
+            }
+            NavigationLink(value: pass.id) {
+                Label("Open this flight", systemImage: "arrow.up.right.square").font(.caption.bold())
+            }
+            .tint(.white.opacity(0.8))
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(.white)
+        .background(Color(red: 0.11, green: 0.20, blue: 0.29), in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(pendingForm ? AvalonPalette.gold : Color.white.opacity(0.15),
+                                                           lineWidth: pendingForm ? 2 : 1))
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("\(pass.code) · WAYPOINT \(number) OF \(of)").font(.caption2.bold()).kerning(1)
+                .foregroundStyle(.white.opacity(0.6))
+            Text(pass.title).font(.headline)
+            HStack(spacing: 8) {
+                statusChip
+                if let eta = pass.eta {
+                    Text(pass.status.isTerminal ? "Landed \(eta.formatted(.dateTime.month(.abbreviated).day()))"
+                                                : "Due \(eta.formatted(.dateTime.month(.abbreviated).day()))")
+                        .font(.caption).foregroundStyle(.white.opacity(0.7))
+                }
+                if let original = pass.originalEta, let eta = pass.eta, eta > original, !pass.status.isTerminal {
+                    Text("was \(original.formatted(.dateTime.month(.abbreviated).day()))")
+                        .font(.caption).foregroundStyle(.white.opacity(0.5))
+                }
+            }
+            if let waiting {
+                HStack(spacing: 6) {
+                    Circle().fill(OrbitColors.ring(waiting.ring)).frame(width: 9, height: 9)
+                    Text("Waiting on \(waiting.who) · \(waiting.ring.title)").font(.caption)
+                        .foregroundStyle(OrbitColors.ring(waiting.ring))
+                }
+            }
+        }
+    }
+
+    private var statusChip: some View {
+        let (text, color): (String, Color) = {
+            switch pass.status {
+            case .landed, .closed: return ("LANDED", AvalonPalette.teal)
+            case .cancelled: return ("CANCELLED", .gray)
+            case .delayed: return ("DELAYED", AvalonPalette.red)
+            case .holding: return ("HOLDING", AvalonPalette.red)
+            case .boarding: return ("BOARDING", AvalonPalette.gold)
+            case .departed, .inFlight: return ("IN FLIGHT", AvalonPalette.teal)
+            case .proposed, .scheduled: return ("SCHEDULED", .white.opacity(0.75))
+            }
+        }()
+        return Text(text).font(.system(size: 10, weight: .heavy)).kerning(0.5).foregroundStyle(color)
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .overlay(Capsule().stroke(color.opacity(0.7), lineWidth: 1))
+    }
+
+    // MARK: Deliverables
+
+    /// The expected deliverables, each matched to one that arrived (by title) when it has.
+    private var expectedRows: [(name: String, status: DeliverableStatus?)] {
+        (pass.expectedDeliverables ?? []).map { name in
+            (name, received.first { $0.title.caseInsensitiveCompare(name) == .orderedSame }?.status)
+        }
+    }
+
+    private var extraReceived: [Deliverable] {
+        let expected = Set((pass.expectedDeliverables ?? []).map { $0.lowercased() })
+        return received.filter { !expected.contains($0.title.lowercased()) }
+    }
+
+    private func deliverableRow(_ name: String, status: DeliverableStatus?) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: status == nil ? "shippingbox" : (status == .filed ? "checkmark.circle.fill" : "tray.and.arrow.down"))
+                .foregroundStyle(status == .filed ? AvalonPalette.teal : .white.opacity(0.8))
+                .frame(width: 22)
+            Text(name).font(.subheadline)
+            Spacer(minLength: 6)
+            Text(statusText(status)).font(.caption.bold())
+                .foregroundStyle(status == nil ? .white.opacity(0.5) : (status == .filed ? AvalonPalette.teal : AvalonPalette.gold))
+        }
+    }
+
+    private func statusText(_ s: DeliverableStatus?) -> String {
+        switch s {
+        case nil: return pass.status.isTerminal ? "Not recorded" : "Expected"
+        case .sent: return "Sent"
+        case .received: return "Received"
+        case .reviewed: return "Reviewed"
+        case .filed: return "Filed"
+        }
+    }
+
+    private func formRow(_ form: PassportForm) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: form.media.map { _ in "play.rectangle" } ?? (form.questions?.isEmpty == false ? "checklist" : "signature"))
+                .foregroundStyle(AvalonPalette.gold).frame(width: 22)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(form.title).font(.subheadline)
+                if form.quizLocked == true {
+                    Text("Quiz locked: waiting on the pilot").font(.caption2).foregroundStyle(AvalonPalette.red)
+                }
+            }
+            Spacer(minLength: 6)
+            switch form.status {
+            case .pending:
+                Button("Sign") { model.presentedFormId = form.id }
+                    .buttonStyle(.borderedProminent).tint(AvalonPalette.gold).foregroundStyle(AvalonPalette.navy)
+                    .font(.caption.bold())
+            case .verified:
+                Label("Stamped", systemImage: "checkmark.seal.fill").font(.caption.bold()).foregroundStyle(AvalonPalette.teal)
+            case .declined:
+                Text("Declined").font(.caption.bold()).foregroundStyle(.white.opacity(0.5))
+            }
+        }
+        .padding(8)
+        .background(form.status == .pending ? AvalonPalette.gold.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+    }
+}

@@ -18,6 +18,18 @@ public enum DraftActionKind: String, Codable, CaseIterable, Sendable {
         case .verify: return "Verify (stamp)"
         }
     }
+    /// What it leaves behind once done.
+    public var deliverableName: String {
+        switch self {
+        case .ask: return "Questions answered"
+        case .media: return "Media watched"
+        case .document: return "Document reviewed"
+        case .answers: return "Answers collected"
+        case .quiz: return "Quiz passed"
+        case .authorize: return "Authorization given"
+        case .verify: return "Verified"
+        }
+    }
 }
 
 public enum QuizRetry: String, Codable, CaseIterable, Sendable {
@@ -126,5 +138,8 @@ public struct FlightDraft: Codable, Hashable, Identifiable, Sendable {
     }
 
     public var actionCount: Int { waypoints.reduce(0) { $0 + $1.actions.count } }
+    /// Build 24: a waypoint marks something delivered, not time passing, so each needs at least one
+    /// action (every action kind is a deliverable). Empty waypoints block sending to a Captain.
+    public var emptyWaypoints: [DraftWaypoint] { waypoints.filter { $0.actions.isEmpty } }
     public var openDetails: Int { waypoints.reduce(0) { $0 + $1.actions.filter(\.needsDetails).count } }
 }
