@@ -2,6 +2,14 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 18 · 2026-12-08 · Claude
+
+- **Flight Builder fix: dragging didn't start.** The tray tiles had a long-press menu (to show their name), and on iOS that long press opens the menu instead of starting a drag. The menu is gone; the drag preview now shows the tile with its name.
+- **Tap to add:** tap a tray tile to add it without dragging. A Waypoint tile adds a Waypoint at the end; an action tile goes to the highlighted Waypoint (white ring; tap a Waypoint once to highlight it, again to edit it). Dragging still works for placing between Waypoints, reordering and removing.
+- Bigger drop spots between Waypoints.
+- Core unchanged, schema 0.6.
+- **Test:** iPhone and iPad simulators: Hub → Flight Builder → New flight. Tap the diamond in the tray (a Waypoint appears), tap a Quiz tile (it lands on the highlighted Waypoint). Then press and hold a tray tile, wait for it to lift, and drag it into a gap on the path.
+
 ## Build 17 · 2026-12-08 · Claude
 
 - **Spec only, no app change:** new section "Journey instruments: Altitude v2" in `spec/domain-model.md`: Altitude as coordination complexity (FL1 green to FL5 red, labelled "Complexity", thin leader lines to each Waypoint), Fog for problems, and three dials split into thirds: Fuel (schedule buffer), Airspeed (everyone else's turnaround) and Tachometer (the Captain's turnaround). Tank (budget) is deferred. Planned, not yet in code; schema stays 0.6.

@@ -105,6 +105,8 @@ struct FlightBuilderView: View {
     @State private var editing: BuilderEdit?
     @State private var share: ShareItem?
     @State private var trayTargeted = false
+    /// The waypoint a tapped tray tile is added to (the last waypoint tapped, or the last one).
+    @State private var selectedWaypointId: String?
 
     private var curved: Bool { sizeClass == .regular }
 
@@ -231,8 +233,14 @@ struct FlightBuilderView: View {
                     }
             }
         }
+        let isSelected = wp.id == (selectedWaypointId ?? draft?.waypoints.last?.id)
         let diamond = WaypointDiamond(number: number)
-            .onTapGesture { editing = BuilderEdit(waypointId: wp.id, actionId: nil) }
+            .overlay(Circle().stroke(isSelected ? Color.white : Color.clear, lineWidth: 2).frame(width: 56, height: 56))
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if selectedWaypointId == wp.id { editing = BuilderEdit(waypointId: wp.id, actionId: nil) }
+                else { selectedWaypointId = wp.id }
+            }
             .draggable(BuilderPayload.waypoint(wp.id).text) { WaypointDiamond(number: number) }
             .dropDestination(for: String.self) { items, _ in handle(items, onto: wp.id) }
         let title = Text(wp.title.isEmpty ? "Waypoint \(number)" : wp.title)
@@ -255,23 +263,48 @@ struct FlightBuilderView: View {
             let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: curved ? 8 : 4)
             LazyVGrid(columns: columns, spacing: 10) {
                 WaypointDiamond(number: nil)
-                    .draggable(BuilderPayload.newWaypoint.text) { WaypointDiamond(number: nil) }
-                    .contextMenu { Text("Waypoint") }
+                    .contentShape(Rectangle())
+                    .onTapGesture { addFromTray(.newWaypoint) }
+                    .draggable(BuilderPayload.newWaypoint.text) { DragPreview(name: "Waypoint") { WaypointDiamond(number: nil) } }
                     .accessibilityLabel("Waypoint")
+                    .accessibilityHint("Tap to add a waypoint, or drag it onto the path")
                 ForEach(DraftActionKind.allCases, id: \.self) { kind in
                     ActionTile(kind: kind, size: curved ? 58 : 46, needsDetails: false)
-                        .draggable(BuilderPayload.newAction(kind).text) { ActionTile(kind: kind, size: 52, needsDetails: false) }
-                        .contextMenu { Text(kind.name) }
+                        .contentShape(Rectangle())
+                        .onTapGesture { addFromTray(.newAction(kind)) }
+                        .draggable(BuilderPayload.newAction(kind).text) {
+                            DragPreview(name: kind.name) { ActionTile(kind: kind, size: 52, needsDetails: false) }
+                        }
                         .accessibilityLabel(kind.name)
+                        .accessibilityHint("Tap to add to the selected waypoint, or drag it onto a waypoint")
                 }
             }
-            Text(trayTargeted ? "Let go to remove" : "Drag a tile up onto the path · long-press a tile for its name")
+            Text(trayTargeted ? "Let go to remove" : "Tap a tile to add it to the highlighted waypoint, or drag it up onto the path")
                 .font(.caption2).foregroundStyle(trayTargeted ? AvalonPalette.red : .white.opacity(0.5))
         }
         .padding(.horizontal).padding(.top, 8).padding(.bottom, 14)
         .background(trayTargeted ? AvalonPalette.red.opacity(0.25) : Color(red: 0.07, green: 0.15, blue: 0.23),
                     in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26))
         .dropDestination(for: String.self) { items, _ in remove(items) } isTargeted: { trayTargeted = $0 }
+    }
+
+    // MARK: Tap to add (works everywhere, including when dragging is awkward)
+
+    private func addFromTray(_ payload: BuilderPayload) {
+        guard var d = draft else { return }
+        switch payload {
+        case .newWaypoint:
+            let wp = DraftWaypoint(title: "Waypoint \(d.waypoints.count + 1)")
+            d.waypoints.append(wp)
+            selectedWaypointId = wp.id
+        case .newAction(let kind):
+            if d.waypoints.isEmpty { d.waypoints.append(DraftWaypoint(title: "Waypoint 1")) }
+            let target = d.waypoints.firstIndex { $0.id == selectedWaypointId } ?? (d.waypoints.count - 1)
+            d.waypoints[target].actions.append(.new(kind))
+        default:
+            return
+        }
+        withAnimation { draft = d }
     }
 
     // MARK: Drops
@@ -395,6 +428,20 @@ struct ActionTile: View {
     }
 }
 
+/// What follows the finger while dragging: the tile plus its name.
+struct DragPreview<Tile: View>: View {
+    let name: String
+    @ViewBuilder let tile: () -> Tile
+    var body: some View {
+        VStack(spacing: 4) {
+            tile()
+            Text(name).font(.caption.bold()).foregroundStyle(.white)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(AvalonPalette.navy, in: Capsule())
+        }
+    }
+}
+
 struct WaypointDiamond: View {
     var number: Int?
     var body: some View {
@@ -422,8 +469,9 @@ struct GapTarget: View {
         Circle()
             .stroke(AvalonPalette.gold.opacity(targeted ? 1 : 0.35), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
             .background(Circle().fill(AvalonPalette.gold.opacity(targeted ? 0.25 : 0)))
-            .frame(width: targeted ? 44 : 26, height: targeted ? 44 : 26)
-            .contentShape(Circle().inset(by: -14))
+            .frame(width: targeted ? 52 : 32, height: targeted ? 52 : 32)
+            .padding(14)
+            .contentShape(Rectangle())
             .dropDestination(for: String.self) { items, _ in onDrop(items) } isTargeted: { targeted = $0 }
             .animation(.easeOut(duration: 0.15), value: targeted)
     }
