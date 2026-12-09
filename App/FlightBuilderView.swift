@@ -274,16 +274,17 @@ struct FlightBuilderView: View {
     private var tray: some View {
         VStack(spacing: 10) {
             Capsule().fill(.white.opacity(0.3)).frame(width: 44, height: 5)
+            Text("TRAY").font(.caption2.bold()).kerning(2).foregroundStyle(.white.opacity(0.5))
             let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: curved ? 8 : 4)
             LazyVGrid(columns: columns, spacing: 10) {
-                WaypointDiamond(number: nil)
+                TrayItem(name: "Waypoint") { WaypointDiamond(number: nil) }
                     .contentShape(Rectangle())
                     .onTapGesture { addFromTray(.newWaypoint) }
                     .draggable(BuilderPayload.newWaypoint.text) { DragPreview(name: "Waypoint") { WaypointDiamond(number: nil) } }
                     .accessibilityLabel("Waypoint")
                     .accessibilityHint("Tap to add a waypoint, or drag it onto the path")
                 ForEach(DraftActionKind.allCases, id: \.self) { kind in
-                    ActionTile(kind: kind, size: curved ? 58 : 46, needsDetails: false)
+                    TrayItem(name: kind.name) { ActionTile(kind: kind, size: curved ? 52 : 42, needsDetails: false) }
                         .contentShape(Rectangle())
                         .onTapGesture { addFromTray(.newAction(kind)) }
                         .draggable(BuilderPayload.newAction(kind).text) {
@@ -293,8 +294,16 @@ struct FlightBuilderView: View {
                         .accessibilityHint("Tap to add to the selected waypoint, or drag it onto a waypoint")
                 }
             }
-            Text(trayTargeted ? "Let go to remove" : "Tap a tile to add it to the highlighted waypoint, or drag it up onto the path")
-                .font(.caption2).foregroundStyle(trayTargeted ? AvalonPalette.red : .white.opacity(0.5))
+            if trayTargeted {
+                Label("Let go to remove it from the flight", systemImage: "trash")
+                    .font(.caption.bold()).foregroundStyle(AvalonPalette.red)
+            } else {
+                VStack(spacing: 2) {
+                    Label("Drag a tile up onto the path to add it (or just tap it)", systemImage: "arrow.up")
+                    Label("To remove: hold a tile or waypoint on the path and drag it back down here", systemImage: "arrow.down")
+                }
+                .font(.caption2).foregroundStyle(.white.opacity(0.65))
+            }
         }
         .padding(.horizontal).padding(.top, 8).padding(.bottom, 14)
         .background(trayTargeted ? AvalonPalette.red.opacity(0.25) : Color(red: 0.07, green: 0.15, blue: 0.23),
@@ -383,18 +392,52 @@ struct FlightBuilderView: View {
 
     @ViewBuilder private func editor(_ edit: BuilderEdit) -> some View {
         if let actionId = edit.actionId, let binding = actionBinding(edit.waypointId, actionId) {
-            ActionEditor(action: binding)
+            ActionEditor(action: binding) { removeAction(edit.waypointId, actionId) }
         } else if let binding = waypointBinding(edit.waypointId) {
             Form {
                 TextField("Waypoint name", text: binding.title)
-                Section("Actions here") {
-                    ForEach(binding.wrappedValue.actions) { a in Label(a.kind.name, systemImage: a.kind.symbol) }
-                    if binding.wrappedValue.actions.isEmpty { Text("Drag tiles from the tray onto this waypoint.").foregroundStyle(.secondary) }
+                Section {
+                    ForEach(binding.wrappedValue.actions) { a in
+                        Button {
+                            editing = BuilderEdit(waypointId: edit.waypointId, actionId: a.id)
+                        } label: {
+                            Label(a.kind.name, systemImage: a.kind.symbol)
+                        }
+                    }
+                    .onDelete { offsets in binding.wrappedValue.actions.remove(atOffsets: offsets) }
+                    if binding.wrappedValue.actions.isEmpty {
+                        Text("Tap a tile in the tray to add it here, or drag it onto this waypoint.").foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Actions here")
+                } footer: {
+                    Text("Swipe an action left to remove it, or tap it to edit.")
+                }
+                Section {
+                    Button(role: .destructive) {
+                        deleteWaypoint(edit.waypointId)
+                    } label: {
+                        Label("Delete waypoint and its actions", systemImage: "trash")
+                    }
                 }
             }
             .navigationTitle("Waypoint")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editing = nil } } }
         }
+    }
+
+    private func removeAction(_ waypointId: String, _ actionId: String) {
+        guard var d = draft, let w = d.waypoints.firstIndex(where: { $0.id == waypointId }) else { return }
+        d.waypoints[w].actions.removeAll { $0.id == actionId }
+        withAnimation { draft = d }
+    }
+
+    private func deleteWaypoint(_ id: String) {
+        guard var d = draft else { return }
+        d.waypoints.removeAll { $0.id == id }
+        if selectedWaypointId == id { selectedWaypointId = nil }
+        editing = nil
+        withAnimation { draft = d }
     }
 
     private func waypointBinding(_ id: String) -> Binding<DraftWaypoint>? {
@@ -439,6 +482,24 @@ struct ActionTile: View {
                     Circle().fill(Color.orange).frame(width: 10, height: 10).offset(x: 3, y: -3)
                 }
             }
+    }
+}
+
+/// A tray tile with its name underneath (build 21).
+struct TrayItem<Tile: View>: View {
+    let name: String
+    @ViewBuilder let tile: () -> Tile
+    var body: some View {
+        VStack(spacing: 4) {
+            tile()
+            Text(name)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .frame(height: 26, alignment: .top)
+        }
     }
 }
 

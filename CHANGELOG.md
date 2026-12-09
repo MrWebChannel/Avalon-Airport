@@ -2,6 +2,17 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 21 · 2026-12-08 · Claude
+
+- **Flight Builder, easier editing:**
+  - **Names under every tray tile** (Waypoint, Ask questions, Watch media, Review document, Collect answers, Quiz, Request authorization, Verify).
+  - **Remove an action:** tap it on the path, then **Remove from waypoint** at the bottom of its details. Or open the waypoint and swipe the action left.
+  - **Delete a waypoint:** tap the waypoint (once to highlight, again to open it), then **Delete waypoint and its actions**.
+  - The waypoint screen lists its actions; tap one to edit it. Dragging back to the tray still works too.
+  - **The tray explains itself:** labelled TRAY, with "Drag a tile up onto the path to add it (or just tap it)" and "To remove: hold a tile or waypoint on the path and drag it back down here". It turns red with "Let go to remove it from the flight" while something is held over it.
+- Core unchanged, schema 0.6.
+- **Test:** Flight Builder → open a flight. Check the tray names; tap a Quiz tile on the path → Remove from waypoint; tap a waypoint twice → swipe an action, then Delete waypoint.
+
 ## Build 20 · 2026-12-08 · Claude
 
 - **Altitude v2: the instrument panel** (Journey → Altitude). The height now means coordination complexity: each leg sits at FL1 to FL5 (green to red gridlines, axis labelled "Complexity") by how many hands are on it, with its label ("FL4 · attorney, county office, you") tied to its point by a thin dotted line. **Fog** sits behind legs where things are going wrong (rescheduled, delayed or holding, an outside provider silent for days, a failed quiz); tap it for the causes. Three **dials** split into thirds: **Fuel** (schedule buffer: "4 of 16 days"), **Airspeed** (how long waits on others have been open) and **Tachometer** (your average response to Forms). Computed from the journey's own data; Tank (budget) stays deferred. The old altitude curve is retired; the chart and dials live in AvalonKit Visuals for Apple TV.
