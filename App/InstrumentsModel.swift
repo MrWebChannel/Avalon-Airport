@@ -49,7 +49,8 @@ extension AppModel {
             if bp.status == .delayed || bp.status == .holding {
                 fog.append(bp.status == .holding ? "Holding" : "Delayed")
             }
-            if let w = bp.waitingOn, w.kind == .external, let since = w.since {
+            if let w = bp.waitingOn, w.kind == .external {
+                let since = w.since
                 let days = Calendar.current.dateComponents([.day], from: since, to: now).day ?? 0
                 if days >= 2 { fog.append("\(w.ref ?? "Outside provider"): no reply in \(days) days") }
             }
