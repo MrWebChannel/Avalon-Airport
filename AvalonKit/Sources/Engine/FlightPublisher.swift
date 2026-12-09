@@ -23,6 +23,14 @@ public enum FlightPublisher {
         }
     }
 
+    /// Build 25: the built flight's waypoints, each with one deliverable per tile.
+    public static func waypoints(for draft: FlightDraft) -> [FlightWaypoint] {
+        draft.waypoints.enumerated().map { w, wp in
+            FlightWaypoint(title: wp.title.isEmpty ? "Waypoint \(w + 1)" : wp.title,
+                           deliverables: wp.actions.map(\.kind.deliverableName))
+        }
+    }
+
     /// Form rules for every action, in waypoint order. Request authorization becomes a Form the authorizer
     /// answers until the authority track is in code.
     public static func formRules(for draft: FlightDraft, flightId: String) -> [FormRule] {
@@ -83,7 +91,8 @@ public enum FlightPublisher {
         file.packages[p].flights.append(Flight(
             id: ids.flight, airlineId: airlineId, title: draft.title,
             description: "Built by \(draft.author) in the Flight Builder; approved by the Captain.",
-            defaultDeliverables: deliverables(for: draft), typicalDurationDays: max(draft.waypoints.count * 2, 2), engineIds: [ids.engine]))
+            defaultDeliverables: deliverables(for: draft), typicalDurationDays: max(draft.waypoints.count * 2, 2), engineIds: [ids.engine],
+            waypoints: waypoints(for: draft)))
         file.packages[p].engines.append(EngineDescriptor(
             id: ids.engine, name: "\(draft.title) Forms", type: .contentBehavior, tier: .package,
             signature: Hashing.sha256(""), passport: PassportRules(forms: formRules(for: draft, flightId: ids.flight)),

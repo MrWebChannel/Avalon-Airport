@@ -81,7 +81,7 @@ public final class FlightTower {
                 status: .scheduled, originalEta: cursor, eta: cursor,
                 departedAt: nil, landedAt: nil, lastContactAt: nil,
                 dependsOn: passes.last.map { [$0.id] } ?? [],
-                crewIds: [], waypoints: [], waitingOn: nil, deliverableIds: [],
+                crewIds: [], waypoints: Self.waypoints(of: flight, boardingPassId: id), waitingOn: nil, deliverableIds: [],
                 engineIds: flight?.engineIds ?? [],
                 expectedDeliverables: flight?.defaultDeliverables ?? step.deliverables ?? []))
         }
@@ -109,6 +109,14 @@ public final class FlightTower {
         return tower
     }
 
+    /// Build 25: a Flight's planned waypoints as the boarding pass's Waypoints. No due dates (the overdue
+    /// check stays quiet until someone sets them).
+    static func waypoints(of flight: Flight?, boardingPassId: String) -> [Waypoint] {
+        (flight?.waypoints ?? []).enumerated().map { n, w in
+            Waypoint(id: "\(boardingPassId)-W\(n + 1)", title: w.title, deliverables: w.deliverables)
+        }
+    }
+
     /// Build 24: fills in what each waypoint delivers for journeys started before the deliverables were
     /// copied onto the boarding passes. Only fills gaps; never changes a recorded list. Not logged: it
     /// restores template data, it is not a change to the journey.
@@ -121,6 +129,9 @@ public final class FlightTower {
             let bp = state.journey.boardingPasses[i]
             if let id = bp.flightId, let flight = packages.flatMap(\.flights).first(where: { $0.id == id }) {
                 state.journey.boardingPasses[i].expectedDeliverables = flight.defaultDeliverables
+                if bp.waypoints.isEmpty {
+                    state.journey.boardingPasses[i].waypoints = Self.waypoints(of: flight, boardingPassId: bp.id)
+                }
             } else if let found = template, found.1.steps.indices.contains(i) {
                 state.journey.boardingPasses[i].expectedDeliverables = found.1.steps[i].expectedDeliverables(in: found.0)
             }

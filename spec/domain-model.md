@@ -212,15 +212,17 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - The **answer key and pass mark live in the Engine**; travelers never see them.
 - **In code (build 19):** `FormRule.quiz` (the Engine's `QuizSpec`), `QuizSpec.draw` (new questions or reshuffle), `QuizGrader` (Engine), and quiz state on `PassportForm` (`quizAttempts`, `quizUsedIds`, `quizLocked`, `quizPassed`). Locking sets the leg's `waitingOn` to its airline, so it appears on Orbit's Middle ring; reset and "mark passed" clear it. The quiz blocks signing that Form (its Stamp); blocking the leg's status itself waits for the authority track.
 
-## Waypoints deliver (decided 2026-12-08; in code from build 24)
+## Waypoints deliver (decided 2026-12-08; in code from builds 24 and 25)
 
-A waypoint marks something delivered, not time passing. **Every waypoint has at least one deliverable**, or it is not a waypoint.
+**Naming (build 25):** a **Journey** is made of **legs**: one Flight each, one service from one airline (a BoardingPass; the dots on the Route map). A **Flight** is made of **waypoints**: its stages, laid out in the Flight Builder (`Flight.waypoints`, copied onto the leg as `BoardingPass.waypoints`). A **waypoint** is made of **tiles**, its deliverables. "A Flight is one service from one airline" holds everywhere: built flights stay one leg; their waypoints never become legs.
+
+A waypoint marks something delivered, not time passing. **Every waypoint has at least one deliverable**, or it is not a waypoint, so **every leg delivers** because its waypoints do. A Flight without listed waypoints counts as one waypoint delivering its `defaultDeliverables`; a customs leg delivers its step's `deliverables`.
 
 - **Every Flight Builder tile is a deliverable:** Ask questions (questions answered), Watch media (media watched), Review document, Collect answers, Quiz (quiz passed), Request authorization (authorization given; answered as a Form until the authority track is in code), Verify.
 - **Flight Builder:** a new waypoint must get its first tile right away: the tray offers only deliverables and the waypoint pulses; leaving without one removes it. A waypoint's last tile can't be removed without swapping it or deleting the waypoint. A flight with an empty waypoint can't be sent to a Captain, and a Captain can't approve one.
-- **Hub content:** each journey step delivers something: a flight step through its Flight's `defaultDeliverables`, a customs step through its own `deliverables`. A hub file with a waypoint that delivers nothing is rejected ("waypoint X has no deliverable"). An approved built flight lists one deliverable per tile ("Kickoff: Quiz passed").
+- **Hub content:** each Flight waypoint lists at least one deliverable, and each journey step delivers something: a flight step through its Flight's `defaultDeliverables`, a customs step through its own `deliverables`. A hub file with a waypoint that delivers nothing is rejected ("waypoint X has no deliverable"). An approved built flight lists one deliverable per tile ("Kickoff: Quiz passed").
 - **Journeys:** when a journey starts, each BoardingPass records its `expectedDeliverables`. Journeys started before build 24 get them filled in from their hub template when the app loads.
-- **Route screen:** the lower third is the waypoint's card: status, who it waits on (ring colour), and what it delivers, meaning the expected deliverables (matched to the ones that arrived) and the leg's Passport Forms with Sign. Tap a waypoint on the map to bring its card up; the arrows step through the rest. Cards with a Form waiting on the Captain have a gold edge.
+- **Route screen:** the lower third is the leg's card: status, who it waits on (ring colour), and what it delivers. When the leg's Flight has waypoints, the card groups the deliverables and Forms under each waypoint (Forms a built flight asks are titled "<waypoint>: <tile>"); otherwise it lists them flat. Deliverables are matched to the ones that arrived; Forms have Sign. Tap a leg on the map to bring its card up; the arrows step through the rest. Cards with a Form waiting on the Captain have a gold edge.
 
 ## Journey instruments: Altitude v2 (decided 2026-12-08; in code from build 20)
 

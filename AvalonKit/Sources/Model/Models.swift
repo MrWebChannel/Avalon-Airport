@@ -232,12 +232,15 @@ public struct Flight: Codable, Identifiable, Hashable, Sendable {
     /// Where the service is delivered when it lives on another platform (a Udemy or LinkedIn Learning
     /// course page). https only. Optional.
     public var url: String?
+    /// Build 25: the Flight's waypoints, in order, each with what it delivers. Optional: a Flight without
+    /// them is one waypoint delivering `defaultDeliverables`.
+    public var waypoints: [FlightWaypoint]?
     public init(id: String, airlineId: String, title: String, description: String,
                 defaultDeliverables: [String], typicalDurationDays: Int,
-                engineIds: [String] = [], version: String = "1.0", url: String? = nil) {
+                engineIds: [String] = [], version: String = "1.0", url: String? = nil, waypoints: [FlightWaypoint]? = nil) {
         self.id = id; self.airlineId = airlineId; self.title = title; self.description = description
         self.defaultDeliverables = defaultDeliverables; self.typicalDurationDays = typicalDurationDays
-        self.engineIds = engineIds; self.version = version; self.url = url
+        self.engineIds = engineIds; self.version = version; self.url = url; self.waypoints = waypoints
     }
 }
 
@@ -345,11 +348,26 @@ public struct WaitingOn: Codable, Hashable, Sendable {
     public init(kind: WaitingCause, ref: String? = nil, since: Date) { self.kind = kind; self.ref = ref; self.since = since }
 }
 
+/// A stage inside one Flight (naming decided build 25: a Journey is made of legs, one Flight each; a Flight
+/// is made of waypoints; a waypoint is made of tiles, its deliverables). Every waypoint delivers something.
 public struct Waypoint: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var title: String
     public var dueAt: Date?
     public var reachedAt: Date?
+    /// Build 25: what this waypoint delivers.
+    public var deliverables: [String]?
+
+    public init(id: String, title: String, dueAt: Date? = nil, reachedAt: Date? = nil, deliverables: [String]? = nil) {
+        self.id = id; self.title = title; self.dueAt = dueAt; self.reachedAt = reachedAt; self.deliverables = deliverables
+    }
+}
+
+/// Build 25: a waypoint as a Flight defines it (the plan), copied onto each boarding pass as a Waypoint.
+public struct FlightWaypoint: Codable, Hashable, Sendable {
+    public var title: String
+    public var deliverables: [String]
+    public init(title: String, deliverables: [String]) { self.title = title; self.deliverables = deliverables }
 }
 
 /// One instance of a Flight inside a Journey (or a Customs step).
