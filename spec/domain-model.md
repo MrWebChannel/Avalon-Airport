@@ -46,6 +46,8 @@ One Avalon, four devices. The iPhone/iPad app is the only writer.
 
 **Apple TV screens (build 22):** Departures (pages itself every 10 seconds, like an airport screen), Orbit (All or chosen journeys; moving through the waiting list lights up its dot), Journeys (Route or Altitude for each journey; the fog causes are listed beside the chart instead of tapped), About. Driven by the Siri Remote focus engine; no signing, no web views, no media.
 
+**Apple Watch (build 23):** the watch reads a `WatchSnapshot` (Model): each journey's next leg, legs left, what it waits on (with its BTS3 ring), and the Captain's pending Forms. The iPhone builds it with `WatchSnapshot.make(captainName:journeys:forms:)` and will send it over Watch Connectivity once the watch app is paired with the iPhone app (it ships watch-only until then and shows `WatchSnapshot.sample`). Signing on the watch makes a `WatchSignature` (form, answers, media played, time) for the iPhone to turn into the Stamp; the watch never writes the Passport itself. Pages: Next legs · Sign · Orbit · Your actions. Media: playable audio/video and pictures open on the watch ("played" is checked at the end of playback); lessons and other web links say "sign this one on your iPhone". Quizzes graded by an Engine are signed on the iPhone. Complications and the Smart Stack come with the Widgets target.
+
 ## Form media (build 14)
 
 A Form may carry media the person has to open or play before answering:
