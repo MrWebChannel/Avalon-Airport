@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import AVKit
 import Model
 import Visuals
