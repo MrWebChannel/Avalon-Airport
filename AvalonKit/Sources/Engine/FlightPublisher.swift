@@ -81,4 +81,24 @@ public enum FlightPublisher {
             successCriteria: ["Every Form on the flight answered"], steps: [JourneyStep(flight: ids.flight)]))
         return file
     }
+
+    /// Takes an approved flight back out of a hub file: its flight, engine and journey template, and the
+    /// builder's pilot airline if it no longer operates any flight there.
+    public static func remove(_ draft: FlightDraft, from file: HubFile) -> HubFile {
+        var file = file
+        let ids = ids(for: draft)
+        let airlineId = "AL-PILOT-\(slug(draft.author))"
+        for p in file.packages.indices {
+            file.packages[p].flights.removeAll { $0.id == ids.flight }
+            file.packages[p].engines.removeAll { $0.id == ids.engine }
+            file.packages[p].journeyTemplates.removeAll { $0.id == ids.template }
+            if !file.packages[p].flights.contains(where: { $0.airlineId == airlineId }) {
+                file.packages[p].airlines.removeAll { $0.id == airlineId }
+                for a in file.packages[p].airports.indices {
+                    file.packages[p].airports[a].airlineIds.removeAll { $0 == airlineId }
+                }
+            }
+        }
+        return file
+    }
 }

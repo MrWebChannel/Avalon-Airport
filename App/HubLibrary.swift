@@ -54,6 +54,16 @@ final class HubLibrary {
         return "\(draft.title) approved into \(hub)"
     }
 
+    /// The Captain retires an approved flight: it leaves the hub; journeys already started keep their copy.
+    func removeApproved(_ draftId: String) {
+        guard let a = approved.first(where: { $0.draft.id == draftId }) else { return }
+        approved.removeAll { $0.draft.id == draftId }
+        if let i = files.firstIndex(where: { $0.id == a.fileId }) {
+            files[i] = FlightPublisher.remove(a.draft, from: files[i])
+        }
+        save()
+    }
+
     private func applyApproved() {
         for a in approved {
             guard let i = files.firstIndex(where: { $0.id == a.fileId }) else { continue }

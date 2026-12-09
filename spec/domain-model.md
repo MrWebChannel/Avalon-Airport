@@ -208,7 +208,7 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - The **answer key and pass mark live in the Engine**; travelers never see them.
 - **In code (build 19):** `FormRule.quiz` (the Engine's `QuizSpec`), `QuizSpec.draw` (new questions or reshuffle), `QuizGrader` (Engine), and quiz state on `PassportForm` (`quizAttempts`, `quizUsedIds`, `quizLocked`, `quizPassed`). Locking sets the leg's `waitingOn` to its airline, so it appears on Orbit's Middle ring; reset and "mark passed" clear it. The quiz blocks signing that Form (its Stamp); blocking the leg's status itself waits for the authority track.
 
-## Journey instruments: Altitude v2 (decided 2026-12-08, planned)
+## Journey instruments: Altitude v2 (decided 2026-12-08; in code from build 20)
 
 The Altitude view becomes an instrument panel. Each instrument has one meaning; they are never added together, so the Captain can always see why something changed. Everything is computed from data the journey already records. Mockup: Miro board, screen 12.
 
@@ -220,6 +220,8 @@ The Altitude view becomes an instrument panel. Each instrument has one meaning; 
 | **Airspeed** (dial) | Turnaround of everyone except the Captain | Average time from hand-off to action for airlines, crew and outside providers (Middle and Outer rings) |
 | **Tachometer** (dial) | Turnaround of the Captain | Average time from hand-off to action for Captains, Co-Captains and Passengers (Inner ring): Forms, authority, decisions |
 | **Tank** | Budget | **Deferred**: Avalon does not take responsibility for financial matters for now |
+
+**MVP measures (build 20):** Altitude = distinct parties on the leg (its airline, assigned crew, an outside provider it waits on, you for decisions and your own waits) + open deliverables, capped at FL5. Fog = ETA later than planned, delayed or holding, an outside provider silent for 2+ days, a failed or locked quiz. Fuel = planned journey length minus the slip of the projected landing. Airspeed = average age of current waits on the Middle and Outer rings. Tachometer = the Captain's average response to this journey's Passport Forms (answered and still open). Dials: under 1 day fast, 1 to 3 days middle, over 3 days slow; the needle tops out at 5 days. Expiring authority joins Fog and Altitude when the authority track is in code.
 
 **Altitude**
 - Flight levels **FL1 to FL5**, not raw counts. Gridlines and labels run from **green (FL1, simple)** through yellow-green, yellow and orange to **red (FL5, most hands)**.

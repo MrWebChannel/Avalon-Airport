@@ -285,6 +285,24 @@ struct ManageHubsView: View {
                 }
                 Button("Restore sample hubs") { model.hubs.restoreSamples() }
             }
+            if !model.hubs.approved.isEmpty {
+                Section {
+                    ForEach(model.hubs.approved, id: \.draft.id) { a in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.draft.title).font(.headline)
+                            Text("By \(a.draft.author) · approved \(a.approvedAt.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        .swipeActions {
+                            Button("Remove", role: .destructive) { model.hubs.removeApproved(a.draft.id) }
+                        }
+                    }
+                } header: {
+                    Text("Approved flights")
+                } footer: {
+                    Text("Flights you approved from the Flight Builder. Swipe to remove one from the hub; journeys already started keep running.")
+                }
+            }
             Section {
                 Button("Load demo journeys") { model.loadDemoJourneys() }
                 Button("Reset demo", role: .destructive) { confirmReset = true }
