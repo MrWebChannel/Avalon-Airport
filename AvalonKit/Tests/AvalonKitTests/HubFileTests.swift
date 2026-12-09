@@ -133,3 +133,36 @@ final class WaypointDeliverableTests: XCTestCase {
         XCTAssertEqual(empty.emptyWaypoints.count, 1)
     }
 }
+
+// Build 25: a Journey is made of legs (one Flight each); a Flight is made of waypoints, each delivering something.
+final class LegWaypointTests: XCTestCase {
+    func testLegsCarryTheirFlightsWaypoints() throws {
+        let pkg = SampleCatalog.businessAccelerators
+        let template = try XCTUnwrap(pkg.journeyTemplates.first { $0.id == "JT-AHL" })
+        let tower = FlightTower.create(from: template, in: pkg,
+                                       captain: TowerMember(id: "M-CAP", displayName: "Demo", role: .captain), start: Date())
+        let udemy = tower.journey.boardingPasses[0]
+        XCTAssertEqual(udemy.waypoints.map(\.title), ["Section 1: Foundations", "Section 2: Practice", "Certificate"])
+        XCTAssertTrue(udemy.waypoints.allSatisfy { !($0.deliverables ?? []).isEmpty })
+        XCTAssertTrue(udemy.waypoints.allSatisfy { $0.dueAt == nil }, "no due dates, so no false overdue warnings")
+        XCTAssertTrue(tower.journey.boardingPasses[1].waypoints.isEmpty, "a customs leg has no inner waypoints")
+    }
+
+    func testAFlightWaypointWithoutDeliverableIsAProblem() {
+        var file = SampleCatalog.hcs
+        let p = file.packages.firstIndex { $0.flights.contains { $0.id == "FL-AH" } }!
+        let f = file.packages[p].flights.firstIndex { $0.id == "FL-AH" }!
+        file.packages[p].flights[f].waypoints?.append(FlightWaypoint(title: "Empty", deliverables: []))
+        XCTAssertTrue(file.problems().contains { $0.contains("waypoint Empty has no deliverable") })
+    }
+
+    func testBuiltFlightKeepsItsWaypoints() {
+        let draft = FlightDraft(title: "Onboarding", author: "Pat", waypoints: [
+            DraftWaypoint(title: "Kickoff", actions: [.new(.media), .new(.authorize)]),
+            DraftWaypoint(title: "", actions: [.new(.quiz)])
+        ], createdAt: Date(), updatedAt: Date())
+        let wps = FlightPublisher.waypoints(for: draft)
+        XCTAssertEqual(wps.map(\.title), ["Kickoff", "Waypoint 2"])
+        XCTAssertEqual(wps[0].deliverables, ["Media watched", "Authorization given"])
+    }
+}

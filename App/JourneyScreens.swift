@@ -58,7 +58,7 @@ struct JourneyPictureView: View {
                 }
                 switch style {
                 case .route:
-                    // Build 24: tap a waypoint and its card (what it delivers) comes up underneath.
+                    // Build 24/25: tap a leg and its card (what it delivers, by waypoint) comes up underneath.
                     RouteWithCardsView(journey: journey)
                 case .altitude:
                     // Build 20: the instrument panel (complexity, fog, fuel, airspeed, tachometer).

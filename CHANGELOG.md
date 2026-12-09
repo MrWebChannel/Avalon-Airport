@@ -2,6 +2,16 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 25 · 2026-12-08 · Claude
+
+- **Naming settled:** a Journey is made of **legs** (one Flight each, one service from one airline; the dots on the Route map); a Flight is made of **waypoints**; each waypoint delivers something, so every leg delivers.
+- **Route:** the card now reads "Leg 2 of 4", with Previous leg / Next leg arrows.
+- **Leg cards show their waypoints:** when a leg's Flight has waypoints, its card groups what it delivers under each one ("Waypoint · Section 1: Foundations" → Section 1 watched), with that waypoint's Forms and Sign buttons beside its deliverables. A waypoint's diamond turns teal once everything in it has arrived.
+- **Flights can list their waypoints** (`waypoints` in hub files, each with its deliverables). An approved built flight keeps the waypoints laid out in the Flight Builder, still as one leg. Hub files are rejected if a Flight's waypoint delivers nothing.
+- **Samples:** the Anti-Hustle Udemy course (Section 1: Foundations, Section 2: Practice, Certificate) and the Anti-Hustle Persuasion Workshop (Intake, Coaching session, Wrap-up) now have waypoints. Journeys already started pick them up when the app opens.
+- Spec: "Waypoints deliver" now opens with the naming. Core unchanged, schema 0.6 (new fields optional).
+- **Test:** Journeys → Route → Learn Anti-Hustle: the first leg's card shows its three waypoints; step to the last leg (the workshop) for Intake, Coaching session, Wrap-up.
+
 ## Build 24 · 2026-12-08 · Claude
 
 - **Every waypoint delivers something.** A waypoint marks a deliverable, not time passing, and every Flight Builder tile counts as one (questions and authorizations too).

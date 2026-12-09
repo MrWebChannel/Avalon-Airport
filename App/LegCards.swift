@@ -2,12 +2,13 @@ import SwiftUI
 import Model
 import Visuals
 
-// Build 24: the Route screen's lower third. Every waypoint delivers something, so every waypoint has a
-// card: its status, who it waits on (BTS3 ring colour), and what it delivers, meaning the deliverables its
-// Flight (or the Flight Builder) set, plus its Passport Forms with a Sign button. Tap a waypoint on the
-// map to bring its card to the front; step through the cards with the arrows.
+// Build 24: the Route screen's lower third. Build 25 naming: the dots on the Route map are legs (one Flight
+// each, one service from one airline); a Flight is made of waypoints; each waypoint delivers something, so
+// every leg delivers. Every leg has a card: its status, who it waits on (BTS3 ring colour), and what it
+// delivers, grouped by its waypoints when its Flight has them, plus its Passport Forms with a Sign button.
+// Tap a leg on the map to bring its card to the front; step through the cards with the arrows.
 
-/// Route map plus the waypoint cards, sharing one selection.
+/// Route map plus the leg cards, sharing one selection.
 struct RouteWithCardsView: View {
     @Environment(AppModel.self) private var model
     let journey: Journey
@@ -21,12 +22,12 @@ struct RouteWithCardsView: View {
                 withAnimation(.snappy) { selectedId = id }
             }
             .frame(minHeight: 320)
-            WaypointCardStack(journey: journey, selectedId: Binding(get: { current }, set: { selectedId = $0 }))
+            LegCardStack(journey: journey, selectedId: Binding(get: { current }, set: { selectedId = $0 }))
         }
         .onChange(of: journey.id) { _, _ in selectedId = nil }
     }
 
-    /// First the waypoint with a Form waiting on you, then one waiting on you, then the current one.
+    /// First the leg with a Form waiting on you, then one waiting on you, then the current one.
     private var defaultSelection: String? {
         let open = journey.boardingPasses.filter { !$0.status.isTerminal }
         let pendingForms = Set(model.passport.forms.filter { $0.status == .pending && $0.ref?.journeyId == journey.id }
@@ -37,7 +38,7 @@ struct RouteWithCardsView: View {
     }
 }
 
-struct WaypointCardStack: View {
+struct LegCardStack: View {
     @Environment(AppModel.self) private var model
     let journey: Journey
     @Binding var selectedId: String?
@@ -51,7 +52,7 @@ struct WaypointCardStack: View {
             EmptyView()
         } else {
             VStack(spacing: 8) {
-                WaypointCard(journey: journey, pass: passes[index], number: index + 1, of: passes.count)
+                LegCard(journey: journey, pass: passes[index], number: index + 1, of: passes.count)
                     .id(passes[index].id)
                     .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
                     .background {
@@ -73,7 +74,7 @@ struct WaypointCardStack: View {
                 HStack {
                     Button {
                         withAnimation(.snappy) { selectedId = passes[max(index - 1, 0)].id }
-                    } label: { Label("Previous waypoint", systemImage: "chevron.left").labelStyle(.iconOnly) }
+                    } label: { Label("Previous leg", systemImage: "chevron.left").labelStyle(.iconOnly) }
                     .disabled(index == 0)
                     Spacer()
                     HStack(spacing: 6) {
@@ -91,7 +92,7 @@ struct WaypointCardStack: View {
                     Spacer()
                     Button {
                         withAnimation(.snappy) { selectedId = passes[min(index + 1, passes.count - 1)].id }
-                    } label: { Label("Next waypoint", systemImage: "chevron.right").labelStyle(.iconOnly) }
+                    } label: { Label("Next leg", systemImage: "chevron.right").labelStyle(.iconOnly) }
                     .disabled(index == passes.count - 1)
                 }
                 .font(.title3.bold())
@@ -105,8 +106,8 @@ struct WaypointCardStack: View {
     }
 }
 
-/// One waypoint: what it is, who has the next move, and what it delivers.
-struct WaypointCard: View {
+/// One leg: what it is, who has the next move, and what it delivers (by waypoint).
+struct LegCard: View {
     @Environment(AppModel.self) private var model
     let journey: Journey
     let pass: BoardingPass
@@ -126,14 +127,32 @@ struct WaypointCard: View {
             header
             Divider().overlay(Color.white.opacity(0.15))
             Text("DELIVERS").font(.caption2.bold()).kerning(1.5).foregroundStyle(.white.opacity(0.55))
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(expectedRows.enumerated()), id: \.offset) { _, row in deliverableRow(row.name, status: row.status) }
-                ForEach(extraReceived) { d in deliverableRow(d.title, status: d.status) }
-                ForEach(forms) { form in formRow(form) }
-                if expectedRows.isEmpty && extraReceived.isEmpty && forms.isEmpty {
-                    Label("No deliverable recorded for this waypoint. Journeys started before build 24 don't carry their deliverables; start it again from the hub to see them.",
-                          systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(AvalonPalette.gold)
+            if pass.waypoints.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(expectedRows.enumerated()), id: \.offset) { _, row in deliverableRow(row.name, status: row.status) }
+                    ForEach(extraReceived) { d in deliverableRow(d.title, status: d.status) }
+                    ForEach(forms) { form in formRow(form) }
+                    if expectedRows.isEmpty && extraReceived.isEmpty && forms.isEmpty {
+                        Label("No deliverable recorded for this leg. Journeys started before build 24 don't carry their deliverables; start it again from the hub to see them.",
+                              systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(AvalonPalette.gold)
+                    }
+                }
+            } else {
+                // Build 25: grouped by the Flight's waypoints.
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(pass.waypoints.enumerated()), id: \.element.id) { n, wp in
+                        waypointSection(wp, number: n + 1, forms: forms)
+                    }
+                    let loose = forms.filter { f in !pass.waypoints.contains { formBelongs(f, to: $0) } }
+                    let extra = extraReceived
+                    if !loose.isEmpty || !extra.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("ALSO ON THIS LEG").font(.caption2.bold()).foregroundStyle(.white.opacity(0.5))
+                            ForEach(extra) { d in deliverableRow(d.title, status: d.status) }
+                            ForEach(loose) { form in formRow(form) }
+                        }
+                    }
                 }
             }
             NavigationLink(value: pass.id) {
@@ -151,7 +170,7 @@ struct WaypointCard: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("\(pass.code) · WAYPOINT \(number) OF \(of)").font(.caption2.bold()).kerning(1)
+            Text("\(pass.code) · LEG \(number) OF \(of)").font(.caption2.bold()).kerning(1)
                 .foregroundStyle(.white.opacity(0.6))
             Text(pass.title).font(.headline)
             HStack(spacing: 8) {
@@ -193,6 +212,38 @@ struct WaypointCard: View {
             .overlay(Capsule().stroke(color.opacity(0.7), lineWidth: 1))
     }
 
+    // MARK: Waypoints (build 25)
+
+    private func waypointSection(_ wp: Waypoint, number: Int, forms: [PassportForm]) -> some View {
+        let rows = (wp.deliverables ?? []).map { name in (name, receivedStatus(name, waypoint: wp.title)) }
+        let allIn = rows.allSatisfy { $0.1 == .filed || $0.1 == .reviewed }
+        let done = (!rows.isEmpty && allIn) || wp.reachedAt != nil
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("\(number)").font(.caption2.bold()).foregroundStyle(AvalonPalette.navy)
+                    .frame(width: 20, height: 20)
+                    .background(done ? AvalonPalette.teal : AvalonPalette.gold, in: RoundedRectangle(cornerRadius: 4).rotation(.degrees(45)))
+                Text("WAYPOINT · \(wp.title.uppercased())").font(.caption2.bold()).kerning(0.8)
+                    .foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in deliverableRow(row.0, status: row.1) }
+                ForEach(forms.filter { formBelongs($0, to: wp) }) { form in formRow(form) }
+            }
+            .padding(.leading, 28)
+        }
+    }
+
+    /// Forms a built flight asks are titled "<waypoint>: <tile>".
+    private func formBelongs(_ form: PassportForm, to wp: Waypoint) -> Bool {
+        form.title.lowercased().hasPrefix(wp.title.lowercased() + ":")
+    }
+
+    private func receivedStatus(_ name: String, waypoint: String) -> DeliverableStatus? {
+        let names = [name.lowercased(), "\(waypoint): \(name)".lowercased()]
+        return received.first { names.contains($0.title.lowercased()) }?.status
+    }
+
     // MARK: Deliverables
 
     /// The expected deliverables, each matched to one that arrived (by title) when it has.
@@ -203,7 +254,10 @@ struct WaypointCard: View {
     }
 
     private var extraReceived: [Deliverable] {
-        let expected = Set((pass.expectedDeliverables ?? []).map { $0.lowercased() })
+        var expected = Set((pass.expectedDeliverables ?? []).map { $0.lowercased() })
+        for wp in pass.waypoints {
+            for d in wp.deliverables ?? [] { expected.insert(d.lowercased()); expected.insert("\(wp.title): \(d)".lowercased()) }
+        }
         return received.filter { !expected.contains($0.title.lowercased()) }
     }
 

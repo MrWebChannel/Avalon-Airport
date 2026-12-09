@@ -116,6 +116,9 @@ public struct HubFile: Codable, Identifiable, Hashable, Sendable {
                 if let url = f.url, !url.lowercased().hasPrefix("https://") {
                     out.append("Flight \(f.title): links must start with https://")
                 }
+                for w in f.waypoints ?? [] where w.deliverables.allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+                    out.append("Flight \(f.title): waypoint \(w.title) has no deliverable")
+                }
             }
             for t in p.journeyTemplates {
                 for step in t.steps where step.kind == .flight {
@@ -123,10 +126,10 @@ public struct HubFile: Codable, Identifiable, Hashable, Sendable {
                         out.append("Journey \(t.title) uses unknown flight \(id)")
                     }
                 }
-                // Build 24: every waypoint delivers something.
+                // Build 24: every leg delivers something (build 25: every waypoint of its Flight too).
                 for step in t.steps where step.expectedDeliverables(in: p).isEmpty {
                     let name = step.flightId.flatMap { id in p.flights.first { $0.id == id }?.title } ?? step.title ?? "a step"
-                    out.append("Journey \(t.title): waypoint \(name) has no deliverable")
+                    out.append("Journey \(t.title): leg \(name) has no deliverable")
                 }
             }
         }
