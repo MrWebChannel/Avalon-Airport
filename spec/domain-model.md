@@ -206,6 +206,39 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - The pilot may then **reset attempts**, **edit the quiz** (the traveler starts fresh), or **mark passed**, which is an authority request the **Captain must grant**.
 - The **answer key and pass mark live in the Engine**; travelers never see them.
 
+## Journey instruments: Altitude v2 (decided 2026-12-08, planned)
+
+The Altitude view becomes an instrument panel. Each instrument has one meaning; they are never added together, so the Captain can always see why something changed. Everything is computed from data the journey already records. Mockup: Miro board, screen 12.
+
+| Instrument | Shows | Computed from |
+|---|---|---|
+| **Altitude** (vertical axis, labelled "Complexity") | Coordination complexity at each Waypoint: how many hands are on it and deliverables waited on | Distinct parties on the Waypoint (airlines, crew, outside providers), open deliverables, pending authority requests. Form work (questions, quizzes, documents) does **not** count: that is the Captain's time, on the tachometer |
+| **Fog** (turbulence) | Where things are going wrong | Rescheduled legs, failed Forms, expiring authority requests |
+| **Fuel** (dial, one per journey) | Schedule buffer left | Planned landing vs projected landing (ETA against real time) |
+| **Airspeed** (dial) | Turnaround of everyone except the Captain | Average time from hand-off to action for airlines, crew and outside providers (Middle and Outer rings) |
+| **Tachometer** (dial) | Turnaround of the Captain | Average time from hand-off to action for Captains, Co-Captains and Passengers (Inner ring): Forms, authority, decisions |
+| **Tank** | Budget | **Deferred**: Avalon does not take responsibility for financial matters for now |
+
+**Altitude**
+- Flight levels **FL1 to FL5**, not raw counts. Gridlines and labels run from **green (FL1, simple)** through yellow-green, yellow and orange to **red (FL5, most hands)**.
+- X is evenly spaced: one slot per Waypoint across the screen width.
+- Each Waypoint's label names its level and who is involved (e.g. "FL4 · attorney, county office, you") and is tied to its point by a very thin dotted leader line.
+- Flown stretch solid teal, ahead dashed grey, plane at the current Waypoint, LAND at the right.
+
+**Fog**
+- A haze **behind** the path (never hiding it) over the affected Waypoints; thicker as issues pile up, lifting when they are resolved.
+- Tap the fog to list its causes (e.g. "rescheduled twice; county recorder: no reply in 4 days; Captain authority expires Friday").
+
+**Dials** (Fuel, Airspeed, Tachometer)
+- Semicircle dials split into **three segments with a small gap** between them; the needle does the pointing.
+  - Fuel: red (empty), yellow, green (full).
+  - Airspeed: three greys, darker slow to lighter fast.
+  - Tachometer: yellow (slow), light blue, blue (fast).
+- Each dial shows its reading as text too (e.g. "4 of 16 days", "3.4 days", "0.8 days").
+- **Turnaround** = time from when something is handed to someone (a Form appears, an authority request is sent, a deliverable is due) until they act on it, averaged over the recent stretch of the journey.
+- The tachometer is shown **neutrally** ("your average response: 0.8 days"); it is for the Captain's awareness, not a warning light.
+- Reading them together: fuel dropping with airspeed low points to the airlines or outside providers; fuel dropping with the tach low points to the Captain. Airspeed also feeds pilots' Reliability in the Trust Engine.
+
 ## The pipeline
 
 Engine → Finding → Proposal → Captain approves (or an auto-approve rule) → GroundCrew runs the action → ActionRecord → Event.
