@@ -105,6 +105,10 @@ struct RootView: View {
                 .badge(model.passport.pendingForms.count)
         }
         .modifier(SidebarOnIPad())
+        // Build 19: a flight a Pilot or Brigadier sent for approval.
+        .sheet(item: Binding(get: { model.flightToReview }, set: { model.flightToReview = $0 })) { draft in
+            NavigationStack { FlightReviewView(draft: draft) }
+        }
         // ⌘K opens Find from anywhere (iPad with a keyboard).
         .background {
             Button("Find") { showFind = true }

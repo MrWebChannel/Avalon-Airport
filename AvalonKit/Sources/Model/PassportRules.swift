@@ -62,10 +62,15 @@ public struct FormRule: Codable, Hashable, Identifiable, Sendable {
     public var media: FormMedia?
     /// Quiz questions; the Engine holds the answer key (build 14).
     public var questions: [FormQuestion]?
+    /// A graded quiz (build 19): bank with answers, ask count, pass mark, retry style. Lives only in the
+    /// Engine's rules; the Form shows drawn questions without answers.
+    public var quiz: QuizSpec?
     public init(id: String, title: String, prompt: String? = nil, stamp: String, stampTitle: String? = nil,
-                when: PassportWhen? = nil, media: FormMedia? = nil, questions: [FormQuestion]? = nil) {
+                when: PassportWhen? = nil, media: FormMedia? = nil, questions: [FormQuestion]? = nil,
+                quiz: QuizSpec? = nil) {
         self.id = id; self.title = title; self.prompt = prompt; self.stamp = stamp
         self.stampTitle = stampTitle; self.when = when; self.media = media; self.questions = questions
+        self.quiz = quiz
     }
 }
 

@@ -195,7 +195,8 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - **Brigadiers and Pilots** build and edit flights without typing YAML: Waypoints and Form actions are tiles dragged from a tray at the bottom onto the flight path. Tap a placed tile to fill in details; drag it back to the tray to remove it; drag a Waypoint along the path to reorder.
 - **iPhone:** a vertical line, boarding at the bottom, LAND at the top. **iPad (landscape):** a curved path like the Route Map.
 - **Tiles:** Waypoint, Ask questions, Watch media, Review document, Collect answers, Quiz, Request authorization, Verify (stamp). Icons only; a long-press shows the name.
-- **Publishing (MVP):** a built flight (`FlightDraft`) stays on the builder's device until they send it to a Captain (a YAML file, `*.avflight.yaml`). The Captain approves it into a Hub; in the MVP that is the HCS hub. Captain approval and import are the next step (not in build 16).
+- **Publishing (MVP):** a built flight (`FlightDraft`) stays on the builder's device until they send it to a Captain (a YAML file, `*.avflight.yaml`). The Captain opens it (or Hub → Review a flight a pilot sent), reviews every Waypoint and action, picks the Hub and Airport (HCS in the MVP) and approves, or rejects with a reason (no interest, resource conflict, unclear purpose).
+- **Approval (build 19)** adds to that hub package: an Airline for the builder ("<name> (pilot)"), the Flight, a one-step journey template, and a package Engine whose Passport rules hold one Form per action (requested when the flight departs). Quiz answer keys live only in that Engine. Request-authorization tiles produce no Form until the authority track is in code. Approved flights are kept apart from the hub files and merged in, so a newer shipped HCS file never drops them.
 - Waypoints are a straight sequence in the MVP (no branches).
 
 ### Quiz rules (decided 2026-12-07)
@@ -205,6 +206,7 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - After N fails the **pilot or quiz creator is notified**, and a waiting action appears on the **Middle** ring of Orbit.
 - The pilot may then **reset attempts**, **edit the quiz** (the traveler starts fresh), or **mark passed**, which is an authority request the **Captain must grant**.
 - The **answer key and pass mark live in the Engine**; travelers never see them.
+- **In code (build 19):** `FormRule.quiz` (the Engine's `QuizSpec`), `QuizSpec.draw` (new questions or reshuffle), `QuizGrader` (Engine), and quiz state on `PassportForm` (`quizAttempts`, `quizUsedIds`, `quizLocked`, `quizPassed`). Locking sets the leg's `waitingOn` to its airline, so it appears on Orbit's Middle ring; reset and "mark passed" clear it. The quiz blocks signing that Form (its Stamp); blocking the leg's status itself waits for the authority track.
 
 ## Journey instruments: Altitude v2 (decided 2026-12-08, planned)
 

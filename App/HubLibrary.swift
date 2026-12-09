@@ -17,6 +17,17 @@ final class HubLibrary {
     private(set) var pinned: [String] = []
     /// Shipped identities the person removed; they are not reinstalled until "Restore sample hubs".
     private var removedBuiltIns: Set<String> = []
+    /// Flights a Captain approved from the Flight Builder (build 19). Kept apart from the hub files and merged
+    /// into them, so a newer shipped HCS file never drops them.
+    private(set) var approved: [ApprovedFlight] = []
+
+    struct ApprovedFlight: Codable, Hashable {
+        var draft: FlightDraft
+        var fileId: String
+        var hubId: String
+        var airportId: String
+        var approvedAt: Date
+    }
 
     private var fileURL: URL { URL.documentsDirectory.appending(path: "avalon-hubs.json") }
 
@@ -24,11 +35,30 @@ final class HubLibrary {
         var files: [HubFile]
         var pinned: [String]
         var removedBuiltIns: [String]
+        var approved: [ApprovedFlight]?
     }
 
     init() {
         load()
         installBuiltIns()
+        applyApproved()
+    }
+
+    /// The Captain approves a built flight into a hub (the HCS hub in the MVP).
+    func approve(_ draft: FlightDraft, fileId: String, hubId: String, airportId: String) -> String {
+        approved.removeAll { $0.draft.id == draft.id }
+        approved.append(ApprovedFlight(draft: draft, fileId: fileId, hubId: hubId, airportId: airportId, approvedAt: Date()))
+        applyApproved()
+        save()
+        let hub = files.first { $0.id == fileId }?.hubs.first { $0.id == hubId }?.name ?? "the hub"
+        return "\(draft.title) approved into \(hub)"
+    }
+
+    private func applyApproved() {
+        for a in approved {
+            guard let i = files.firstIndex(where: { $0.id == a.fileId }) else { continue }
+            files[i] = FlightPublisher.merge(a.draft, hubId: a.hubId, airportId: a.airportId, into: files[i])
+        }
     }
 
     // MARK: Reads
@@ -67,6 +97,7 @@ final class HubLibrary {
         files.removeAll { $0.id == file.id }
         files.append(file)
         removedBuiltIns.remove(file.id)
+        applyApproved()
         save()
         let wings = file.isVerified ? " (verified)" : ""
         if let previous { return "\(file.identity.name)\(wings) replaced: version \(previous.version) to \(file.version)" }
@@ -91,6 +122,7 @@ final class HubLibrary {
     func restoreSamples() {
         removedBuiltIns = []
         for file in SampleCatalog.hubFiles where !files.contains(where: { $0.id == file.id }) { files.append(file) }
+        applyApproved()
         save()
     }
 
@@ -120,7 +152,7 @@ final class HubLibrary {
     // MARK: Persistence
 
     private func save() {
-        let store = Store(files: files, pinned: pinned, removedBuiltIns: Array(removedBuiltIns))
+        let store = Store(files: files, pinned: pinned, removedBuiltIns: Array(removedBuiltIns), approved: approved)
         if let data = try? JSONEncoder().encode(store) { try? data.write(to: fileURL, options: .atomic) }
     }
 
@@ -129,5 +161,6 @@ final class HubLibrary {
         files = store.files
         pinned = store.pinned
         removedBuiltIns = Set(store.removedBuiltIns)
+        approved = store.approved ?? []
     }
 }

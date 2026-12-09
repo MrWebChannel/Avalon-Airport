@@ -16,7 +16,8 @@ public extension EngineRunner {
                     out.append(PassportRequest(kind: .form, engineId: engine.id, ruleId: rule.id, title: rule.title,
                                                prompt: rule.prompt, stampId: rule.stamp,
                                                stampTitle: rule.stampTitle ?? rule.title, ref: ref,
-                                               media: rule.media, questions: rule.questions))
+                                               media: rule.media,
+                                               questions: rule.quiz.map { $0.draw().map(\.formQuestion) } ?? rule.questions))
                 }
             }
             for rule in rules.stamps ?? [] {
