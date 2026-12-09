@@ -61,6 +61,10 @@ public enum FlightPublisher {
                     let what = prompt?.isEmpty == false ? prompt! : "this step"
                     rules.append(FormRule(id: id, title: "\(place): Verify", prompt: "Did you do this: \(what)?",
                                           stamp: id, stampTitle: what, when: when))
+                case .arrive:
+                    let address = action.arrival?.address ?? "the place"
+                    rules.append(FormRule(id: id, title: "\(place): Arrive", prompt: "Did you arrive at \(address)?",
+                                          stamp: id, stampTitle: "\(place): arrived", when: when, arrival: action.arrival))
                 case .authorize:
                     // Build 24: a decision is a deliverable too. Until the authority track is in code,
                     // the authorizer answers it as a Form.

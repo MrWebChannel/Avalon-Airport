@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 import Model
 
 // Build 16: tap a placed tile to fill in its details. The only typing in the Flight Builder happens here.
@@ -37,6 +38,8 @@ struct ActionEditor: View {
                 }
             case .quiz:
                 QuizEditor(quiz: Binding(get: { action.quiz ?? QuizSpec() }, set: { action.quiz = $0 }))
+            case .arrive:
+                ArrivalEditor(spec: Binding(get: { action.arrival ?? ArrivalSpec(address: "") }, set: { action.arrival = $0 }))
             }
             if let onRemove {
                 Section {
@@ -127,6 +130,79 @@ struct QuizEditor: View {
             }
             .onDelete { quiz.bank.remove(atOffsets: $0) }
             Button { quiz.bank.append(QuizQuestion()) } label: { Label("Add a question", systemImage: "plus") }
+        }
+    }
+}
+
+// MARK: - Arrive (build 26)
+
+/// The place to arrive at, found on the map, how close counts, and the time window around the appointment.
+struct ArrivalEditor: View {
+    @Binding var spec: ArrivalSpec
+    @State private var finding = false
+    @State private var problem: String?
+
+    var body: some View {
+        Section {
+            TextField("Address, e.g. 1200 Ocean Ave, Santa Monica", text: $spec.address, axis: .vertical)
+                .textContentType(.fullStreetAddress)
+                .onChange(of: spec.address) { _, _ in spec.latitude = nil; spec.longitude = nil }
+            Button {
+                Task { await find() }
+            } label: {
+                Label(finding ? "Finding..." : "Find on the map", systemImage: "mappin.and.ellipse")
+            }
+            .disabled(spec.address.trimmingCharacters(in: .whitespaces).count < 5 || finding)
+            if let problem { Text(problem).font(.footnote).foregroundStyle(.red) }
+        } header: {
+            Text("Where they arrive")
+        } footer: {
+            Text("The doctor's office, the venue. When they get within range during the time window, their phone asks them to confirm they arrived. Their yes is the Stamp.")
+        }
+        if let lat = spec.latitude, let lon = spec.longitude {
+            let center = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+            Section {
+                Map(initialPosition: .region(MKCoordinateRegion(center: center, latitudinalMeters: Double(spec.radiusMeters) * 5,
+                                                                longitudinalMeters: Double(spec.radiusMeters) * 5))) {
+                    Marker(spec.address, coordinate: center)
+                    MapCircle(center: center, radius: CLLocationDistance(spec.radiusMeters))
+                        .foregroundStyle(.orange.opacity(0.2))
+                        .stroke(.orange, lineWidth: 2)
+                }
+                .id("\(lat),\(lon),\(spec.radiusMeters)")
+                .frame(height: 200)
+                .listRowInsets(EdgeInsets())
+            }
+        }
+        Section("How close counts as arrived") {
+            Picker("Within", selection: $spec.radiusMeters) {
+                ForEach(ArrivalSpec.radiusChoices, id: \.self) { Text("\($0) m").tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text("200 m suits an office; use more for a big venue or hospital campus.").font(.footnote).foregroundStyle(.secondary)
+        }
+        Section {
+            Picker("Either side of the appointment", selection: $spec.windowMinutes) {
+                ForEach(ArrivalSpec.windowChoices, id: \.self) { Text(ArrivalSpec.windowLabel($0)).tag($0) }
+            }
+        } header: {
+            Text("Time window")
+        } footer: {
+            Text("The traveler sets the appointment time on their journey; the check is armed this long before and after it. With no time set, it's armed all day on the day the flight is due. If they never confirm, the leg shows fog: Arrival not confirmed.")
+        }
+    }
+
+    private func find() async {
+        finding = true
+        defer { finding = false }
+        problem = nil
+        do {
+            let found = try await CLGeocoder().geocodeAddressString(spec.address)
+            guard let location = found.first?.location else { problem = "No place found for that address."; return }
+            spec.latitude = location.coordinate.latitude
+            spec.longitude = location.coordinate.longitude
+        } catch {
+            problem = "Couldn't find that address. Check it and try again."
         }
     }
 }

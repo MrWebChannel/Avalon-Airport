@@ -224,6 +224,16 @@ A waypoint marks something delivered, not time passing. **Every waypoint has at 
 - **Journeys:** when a journey starts, each BoardingPass records its `expectedDeliverables`. Journeys started before build 24 get them filled in from their hub template when the app loads.
 - **Route screen:** the lower third is the leg's card: status, who it waits on (ring colour), and what it delivers. When the leg's Flight has waypoints, the card groups the deliverables and Forms under each waypoint (Forms a built flight asks are titled "<waypoint>: <tile>"); otherwise it lists them flat. Deliverables are matched to the ones that arrived; Forms have Sign. Tap a leg on the map to bring its card up; the arrows step through the rest. Cards with a Form waiting on the Captain have a gold edge.
 
+## Arrival checks (decided 2026-12-09; in code from build 26)
+
+A waypoint can carry a place to arrive at (a doctor's office, a concert venue): the **Arrive** tile in the Flight Builder (its deliverable: "Arrival verified").
+
+- **The tile holds** the address (found on the map), how close counts as arrived (200 m default; 500 m or 1 km for big venues), and a **time window** of 30-minute steps up to 4 hours, either side of the appointment time.
+- **On the phone:** the arrival Form waits quietly (it doesn't pop up when the flight departs). The traveler can set the appointment time on the leg card; the check is armed for appointment time ± window, or all day on the leg's due day if no time is set. Entering the circle inside the window notes the time, sends a notification ("You've arrived") and opens the Form. **Location only asks; the person's yes is the Stamp.**
+- **Missed:** still unconfirmed after the window closes, the leg shows fog: "Arrival not confirmed at <address>". The Form stays open to confirm late.
+- **Privacy:** the address is the provider's, set by the Pilot. The person's location never leaves the phone and no trail is kept; nothing about it goes through Jet-Stream. Without location permission the Form can still be signed by hand.
+- **Limits:** iOS watches at most 20 places per app, so only the next 20 open arrival checks (opening within a day) are watched.
+
 ## Journey instruments: Altitude v2 (decided 2026-12-08; in code from build 20)
 
 The Altitude view becomes an instrument panel. Each instrument has one meaning; they are never added together, so the Captain can always see why something changed. Everything is computed from data the journey already records. Mockup: Miro board, screen 12.

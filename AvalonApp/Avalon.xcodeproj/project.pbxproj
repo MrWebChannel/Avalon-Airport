@@ -343,6 +343,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Avalon;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Avalon posts flight ETAs and your decision dates to your calendar. Providers never see your calendar.";
 				INFOPLIST_KEY_NSContactsUsageDescription = "Avalon checks whether the firms on your journeys are already in your contacts, and lets you add their business cards. Nothing from your contacts is sent anywhere.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Avalon checks whether you've arrived at an appointment on your journey, only during its time window, even when the app is closed. Your location never leaves your phone; only your yes is recorded.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Avalon checks whether you've arrived at an appointment on your journey, only during its time window. Your location never leaves your phone; only your yes is recorded.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
@@ -376,6 +378,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Avalon;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Avalon posts flight ETAs and your decision dates to your calendar. Providers never see your calendar.";
 				INFOPLIST_KEY_NSContactsUsageDescription = "Avalon checks whether the firms on your journeys are already in your contacts, and lets you add their business cards. Nothing from your contacts is sent anywhere.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Avalon checks whether you've arrived at an appointment on your journey, only during its time window, even when the app is closed. Your location never leaves your phone; only your yes is recorded.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Avalon checks whether you've arrived at an appointment on your journey, only during its time window. Your location never leaves your phone; only your yes is recorded.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;

@@ -43,8 +43,24 @@ public struct Passport: Codable, Hashable, Sendable {
                                 prompt: prompt, stampId: r.stampId, stampTitle: r.stampTitle, ref: r.ref,
                                 requestedAt: now, status: .pending, answeredAt: nil, note: nil,
                                 media: r.media, questions: r.questions)
-        forms.append(form)
-        return (form, nil)
+        var added = form
+        added.arrival = r.arrival
+        forms.append(added)
+        return (added, nil)
+    }
+
+    // MARK: Arrival Forms (build 26)
+
+    /// The appointment time the arrival check is armed around (nil: the leg's due day).
+    public mutating func setAppointment(formId: String, at time: Date?) {
+        guard let i = forms.firstIndex(where: { $0.id == formId }) else { return }
+        forms[i].appointmentAt = time
+    }
+
+    /// The phone noticed the person arrive. Only remembers when; the Stamp still needs their yes.
+    public mutating func markArrived(formId: String, at time: Date) {
+        guard let i = forms.firstIndex(where: { $0.id == formId }), forms[i].arrivedAt == nil else { return }
+        forms[i].arrivedAt = time
     }
 
     // MARK: The person verifies an action on their own

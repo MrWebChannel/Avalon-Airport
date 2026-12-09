@@ -285,13 +285,15 @@ struct LegCard: View {
 
     private func formRow(_ form: PassportForm) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: form.media.map { _ in "play.rectangle" } ?? (form.questions?.isEmpty == false ? "checklist" : "signature"))
+            Image(systemName: form.arrival != nil ? "mappin.and.ellipse"
+                  : form.media.map { _ in "play.rectangle" } ?? (form.questions?.isEmpty == false ? "checklist" : "signature"))
                 .foregroundStyle(AvalonPalette.gold).frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text(form.title).font(.subheadline)
                 if form.quizLocked == true {
                     Text("Quiz locked: waiting on the pilot").font(.caption2).foregroundStyle(AvalonPalette.red)
                 }
+                if form.arrival != nil { ArrivalDetails(form: form, legDue: pass.eta) }
             }
             Spacer(minLength: 6)
             switch form.status {
@@ -307,5 +309,59 @@ struct LegCard: View {
         }
         .padding(8)
         .background(form.status == .pending ? AvalonPalette.gold.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// Build 26: an arrival Form's place, appointment time (sets the window) and state.
+struct ArrivalDetails: View {
+    @Environment(AppModel.self) private var model
+    let form: PassportForm
+    let legDue: Date?
+
+    var body: some View {
+        if let spec = form.arrival {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(spec.address).font(.caption).foregroundStyle(.white.opacity(0.75))
+                if form.status == .pending {
+                    HStack(spacing: 6) {
+                        if let time = form.appointmentAt {
+                            DatePicker("Appointment", selection: Binding(get: { time }, set: { model.setAppointment(formId: form.id, at: $0) }))
+                                .labelsHidden().datePickerStyle(.compact)
+                            Button("Clear") { model.setAppointment(formId: form.id, at: nil) }.font(.caption2)
+                        } else {
+                            Button {
+                                model.setAppointment(formId: form.id, at: suggestedTime)
+                            } label: { Label("Set appointment time", systemImage: "clock").font(.caption.bold()) }
+                        }
+                    }
+                    Text(stateLine(spec)).font(.caption2).foregroundStyle(stateColor)
+                } else if let arrived = form.arrivedAt {
+                    Text("Arrived \(arrived.formatted(date: .omitted, time: .shortened))").font(.caption2).foregroundStyle(AvalonPalette.teal)
+                }
+            }
+        }
+    }
+
+    /// The leg's due day at 9:00, or the next hour.
+    private var suggestedTime: Date {
+        let cal = Calendar.current
+        if let legDue, let nine = cal.date(bySettingHour: 9, minute: 0, second: 0, of: legDue), nine > Date() { return nine }
+        return cal.nextDate(after: Date(), matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? Date()
+    }
+
+    private var stateColor: Color {
+        if form.arrivalMissed(legDue: legDue) { return AvalonPalette.red }
+        return form.arrivedAt != nil ? AvalonPalette.teal : .white.opacity(0.55)
+    }
+
+    private func stateLine(_ spec: ArrivalSpec) -> String {
+        if let arrived = form.arrivedAt { return "Your phone noticed you arrive at \(arrived.formatted(date: .omitted, time: .shortened)). Confirm with Sign." }
+        if form.arrivalMissed(legDue: legDue) { return "Arrival not confirmed: the window has closed. You can still confirm with Sign." }
+        let within = "within \(spec.radiusMeters) m"
+        guard let w = form.arrivalWindow(legDue: legDue) else { return "Set the appointment time to arm the arrival check (\(within))." }
+        let range = "\(w.start.formatted(date: .abbreviated, time: .shortened)) to \(w.end.formatted(date: .omitted, time: .shortened))"
+        return form.appointmentAt == nil
+            ? "Arrival check armed all day \(w.start.formatted(date: .abbreviated, time: .omitted)), \(within). Set the time to narrow it."
+            : "Arrival check armed \(range) (\(ArrivalSpec.windowLabel(spec.windowMinutes)) either side), \(within)."
     }
 }

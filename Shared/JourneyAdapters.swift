@@ -93,6 +93,10 @@ extension JourneyInstruments {
                 let days = Calendar.current.dateComponents([.day], from: since, to: now).day ?? 0
                 if days >= 2 { fog.append("\(w.ref ?? "Outside provider"): no reply in \(days) days") }
             }
+            // Build 26: an arrival nobody confirmed before its window closed.
+            for f in forms where f.ref?.boardingPassId == bp.id && f.arrivalMissed(legDue: bp.eta, now: now) {
+                fog.append("Arrival not confirmed at \(f.arrival?.address ?? "the appointment")")
+            }
             for f in forms where f.ref?.boardingPassId == bp.id && (f.quizAttempts ?? 0) > 0 && f.quizPassed != true {
                 fog.append(f.quizLocked == true ? "Quiz failed \(f.quizAttempts ?? 0) times: waiting on the pilot"
                                                 : "Quiz failed \(f.quizAttempts ?? 0) time\(f.quizAttempts == 1 ? "" : "s")")

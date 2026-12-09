@@ -23,6 +23,8 @@ final class AppModel {
     /// The selected journey's tower.
     var tower: FlightTower? { towers.first { $0.journey.id == selectedJourneyId } ?? towers.first }
     let hubs = HubLibrary()
+    /// Build 26: watches the places of arrival Forms (geofences) during their time windows.
+    let arrivals = ArrivalMonitor()
     /// The person's long-term memory of arrivals, across all journeys.
     private(set) var atlasEntries: [AtlasEntry] = []
     private(set) var version = 0
@@ -105,6 +107,8 @@ final class AppModel {
         }
         harvestAtlas()
         syncPassport()
+        refreshArrivals()
+        presentArrivedForm()
         version += 1
     }
 
@@ -188,6 +192,8 @@ final class AppModel {
         }
         harvestAtlas()
         syncPassport()
+        refreshArrivals()
+        presentArrivedForm()
         version += 1
     }
 
