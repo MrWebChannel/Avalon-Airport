@@ -2,6 +2,18 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 23 · 2026-12-08 · Claude
+
+- **The Apple Watch app.** Four pages; turn the Digital Crown to move between them:
+  - **Next legs:** each journey's next flight with its status (Delayed, Holding, In flight...), date and who is holding it. Tap one for progress, legs to land, and everyone it is waiting on.
+  - **Sign:** Forms waiting for your yes. A Form can play its video or audio right on the watch (a "played" Form unlocks only at the end), show a picture, and ask its question; then **Yes, done**. Forms whose link is a web page say "Sign this one on your iPhone".
+  - **Orbit:** the BTS3 rings in miniature, with how many actions wait on each ring.
+  - **Your actions:** Forms to sign, and everything waiting on you (Inner ring).
+- For now the watch shows sample journeys and Forms, and keeps your yeses until it can hand them to the iPhone. Linking it to the iPhone app (Watch Connectivity) needs the watch app bundled inside the iPhone app; that comes once your Apple developer account is sorted, so you can test on real devices. Complications and the Smart Stack come with the Widgets target.
+- New in Model: `WatchSnapshot` (what the iPhone will send) and `WatchSignature` (what the watch sends back), with tests.
+- Core unchanged, schema 0.6.
+- **Test:** pick the **AvalonWatch** scheme and an Apple Watch simulator, Run. Scroll with the Crown (or trackpad). On Sign, open "Session 1 done?", play the intro to the end, pick an answer, Yes, done. When all are signed, Reset demo Forms brings them back.
+
 ## Build 22 · 2026-12-08 · Claude
 
 - **The Apple TV app**, read-only and driven by the Siri Remote (swipe to move, click to choose):
