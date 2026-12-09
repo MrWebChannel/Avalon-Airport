@@ -2,6 +2,11 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 17 · 2026-12-08 · Claude
+
+- **Spec only, no app change:** new section "Journey instruments: Altitude v2" in `spec/domain-model.md`: Altitude as coordination complexity (FL1 green to FL5 red, labelled "Complexity", thin leader lines to each Waypoint), Fog for problems, and three dials split into thirds: Fuel (schedule buffer), Airspeed (everyone else's turnaround) and Tachometer (the Captain's turnaround). Tank (budget) is deferred. Planned, not yet in code; schema stays 0.6.
+- **Test:** splash shows Build 17; nothing else changes.
+
 ## Build 16 · 2026-12-08 · Claude
 
 - **Flight Builder** (Hub → Provider mode → Flight Builder): build flights by dragging tiles, no YAML. A tray at the bottom holds a Waypoint and seven Form actions (Ask questions, Watch media, Review document, Collect answers, Quiz, Request authorization, Verify), icons only, long-press for the name. Drag a tile into a gap on the path to add a Waypoint (an action dropped in a gap gets its own Waypoint), onto a Waypoint to add the action there, along the path to reorder, and back onto the tray to remove. Tiles that still need details show an orange dot.
