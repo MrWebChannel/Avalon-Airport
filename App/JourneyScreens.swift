@@ -19,46 +19,6 @@ enum JourneyStyle: String, CaseIterable, Identifiable {
     }
 }
 
-extension FlightBoardRow {
-    func leg(currentId: String?) -> JourneyLeg {
-        let state: JourneyLeg.State
-        if status.isTerminal {
-            state = .flown
-        } else if status == .delayed || status == .holding {
-            state = .delayed
-        } else if id == currentId {
-            state = .current
-        } else {
-            state = .scheduled
-        }
-        return JourneyLeg(id: id, code: code, title: title, detail: operatedBy, state: state,
-                          holdingParty: holdingParty)
-    }
-
-    func departure(journeyTitle: String) -> DepartureRow {
-        let tone: DepartureRow.Tone
-        let label: String
-        switch status {
-        case .landed, .closed: tone = .landed; label = "LANDED"
-        case .cancelled: tone = .landed; label = "CANCELLED"
-        case .delayed, .holding: tone = .delayed; label = status == .holding ? "HOLDING" : "DELAYED"
-        case .boarding: tone = .boarding; label = "BOARDING"
-        case .departed, .inFlight: tone = .onTime; label = "IN FLIGHT"
-        case .proposed, .scheduled: tone = .scheduled; label = "SCHEDULED"
-        }
-        let time = eta.map { departureTime.string(from: $0).uppercased() } ?? "--"
-        return DepartureRow(id: id, time: time, code: code, leg: title, airline: operatedBy,
-                            journey: journeyTitle, status: label, tone: tone,
-                            bottleneck: tone == .delayed ? holdingParty : nil)
-    }
-}
-
-let departureTime: DateFormatter = {
-    let f = DateFormatter()
-    f.dateFormat = "MMM d"
-    return f
-}()
-
 extension AppModel {
     func legs(for journeyId: String) -> [JourneyLeg] {
         let rows = board(for: journeyId)

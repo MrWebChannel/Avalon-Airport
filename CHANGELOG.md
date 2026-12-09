@@ -2,6 +2,18 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 22 · 2026-12-08 · Claude
+
+- **The Apple TV app**, read-only and driven by the Siri Remote (swipe to move, click to choose):
+  - **Departures:** the full-screen board for every journey, held-up flights in red with who is holding them; it pages itself every 10 seconds like an airport screen, with the clock.
+  - **Orbit (BTS3):** the three rings with every waiting action. Show All or tick the journeys you want; the bars and callout say which ring holds most of the waiting. Moving through the "Waiting now" list lights up that dot and shows who has to act.
+  - **Journeys:** pick a journey card, then **Route** (the route map) or **Altitude** (complexity chart plus the Fuel, Airspeed and Tachometer dials). The fog causes are listed beside the chart, since there is nothing to tap on a TV.
+  - **About:** hubs, the build badge, and Reload demo journeys.
+  - Shows the five demo journeys until sync from the iPhone/iPad exists.
+- Under the hood: a new `Shared/` folder used by both the iPhone/iPad and TV apps (route legs, departure rows, Orbit dots, instruments), and the TV app now links Engine. No change to how the iPhone/iPad app looks.
+- Core unchanged, schema 0.6.
+- **Test:** pick the **AvalonTV** scheme and an Apple TV simulator, Run. Use the arrow keys (or the on-screen Siri Remote, I/O → Show Apple TV Remote) to move and Return to click. Check each tab; on Orbit, move down the Waiting now list and watch the dots.
+
 ## Build 21 · 2026-12-08 · Claude
 
 - **Flight Builder, easier editing:**

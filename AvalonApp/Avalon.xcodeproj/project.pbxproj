@@ -15,6 +15,7 @@
 		A1000000000000000000B006 /* Visuals in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D006 /* Visuals */; };
 		A1000000000000000000B011 /* Model in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D011 /* Model */; };
 		A1000000000000000000B012 /* Visuals in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D012 /* Visuals */; };
+		A1000000000000000000B013 /* Engine in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D013 /* Engine */; };
 		A1000000000000000000B021 /* Model in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D021 /* Model */; };
 		A1000000000000000000B022 /* Visuals in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000D022 /* Visuals */; };
 /* End PBXBuildFile section */
@@ -37,6 +38,12 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			name = TV;
 			path = ../TV;
+			sourceTree = "<group>";
+		};
+		A10000000000000000005004 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Shared;
+			path = ../Shared;
 			sourceTree = "<group>";
 		};
 		A10000000000000000005003 /* Watch */ = {
@@ -67,6 +74,7 @@
 			files = (
 				A1000000000000000000B011 /* Model in Frameworks */,
 				A1000000000000000000B012 /* Visuals in Frameworks */,
+				A1000000000000000000B013 /* Engine in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -87,6 +95,7 @@
 			children = (
 				A10000000000000000005001 /* App */,
 				A10000000000000000005002 /* TV */,
+				A10000000000000000005004 /* Shared */,
 				A10000000000000000005003 /* Watch */,
 				A1000000000000000000F002 /* Info.plist */,
 				A10000000000000000006002 /* Products */,
@@ -120,6 +129,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000005001 /* App */,
+				A10000000000000000005004 /* Shared */,
 			);
 			name = Avalon;
 			packageProductDependencies = (
@@ -148,11 +158,13 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000005002 /* TV */,
+				A10000000000000000005004 /* Shared */,
 			);
 			name = AvalonTV;
 			packageProductDependencies = (
 				A1000000000000000000D011 /* Model */,
 				A1000000000000000000D012 /* Visuals */,
+				A1000000000000000000D013 /* Engine */,
 			);
 			productName = AvalonTV;
 			productReference = A1000000000000000000F003 /* AvalonTV.app */;
@@ -564,6 +576,10 @@
 		A1000000000000000000D012 /* Visuals */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Visuals;
+		};
+		A1000000000000000000D013 /* Engine */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Engine;
 		};
 		A1000000000000000000D021 /* Model */ = {
 			isa = XCSwiftPackageProductDependency;
