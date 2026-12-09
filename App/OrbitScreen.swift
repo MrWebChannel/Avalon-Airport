@@ -10,13 +10,6 @@ enum OrbitScope: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-struct OrbitEntry: Identifiable {
-    var id: String { action.id }
-    var action: WaitingAction
-    var dot: OrbitDot
-    var journeyTitle: String
-}
-
 struct OrbitScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -24,9 +17,7 @@ struct OrbitScreen: View {
     @State private var chosen: Set<String> = []
     @State private var selectedId: String?
 
-    private static let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-
-    private func letter(_ index: Int) -> String { String(Self.letters[index % Self.letters.count]) }
+    private func letter(_ index: Int) -> String { OrbitEntry.letter(index) }
 
     private var visibleJourneyIds: Set<String> {
         let all = model.journeys.map(\.id)
@@ -37,18 +28,7 @@ struct OrbitScreen: View {
         }
     }
 
-    private var entries: [OrbitEntry] {
-        var out: [OrbitEntry] = []
-        for (index, journey) in model.journeys.enumerated() where visibleJourneyIds.contains(journey.id) {
-            for action in journey.waitingActions() {
-                let flightNumber = (journey.boardingPasses.firstIndex { $0.id == action.boardingPassId } ?? 0) + 1
-                let dot = OrbitDot(id: action.id, label: "\(letter(index))\(flightNumber)", ring: action.ring,
-                                   legsToLand: action.legsToLand, journeyIndex: index)
-                out.append(OrbitEntry(action: action, dot: dot, journeyTitle: journey.title))
-            }
-        }
-        return out
-    }
+    private var entries: [OrbitEntry] { OrbitEntry.make(journeys: model.journeys, visible: visibleJourneyIds) }
 
     var body: some View {
         let entries = entries
@@ -96,21 +76,11 @@ struct OrbitScreen: View {
                 .foregroundStyle(OrbitColors.ring(entry.action.ring))
             Text(entry.action.title).font(.headline)
             Text("Waiting on \(entry.action.who)").font(.subheadline)
-            Text(waitingLine(entry.action)).font(.caption).foregroundStyle(.secondary)
+            Text(entry.action.waitingLine).font(.caption).foregroundStyle(.secondary)
         }
         .padding(12)
         .frame(maxWidth: 300, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-    }
-
-    private func waitingLine(_ a: WaitingAction) -> String {
-        var parts: [String] = []
-        if let since = a.since {
-            let days = max(Calendar.current.dateComponents([.day], from: since, to: Date()).day ?? 0, 0)
-            parts.append(days == 0 ? "Waiting since today" : "Waiting \(days) day\(days == 1 ? "" : "s")")
-        }
-        parts.append("\(a.legsToLand) leg\(a.legsToLand == 1 ? "" : "s") to land")
-        return parts.joined(separator: " · ")
     }
 
     @ViewBuilder private func panel(_ entries: [OrbitEntry]) -> some View {
@@ -198,19 +168,11 @@ struct OrbitScreen: View {
                 }
             }
             if let busiest {
-                Text(callout(busiest)).font(.callout)
+                Text(busiest.callout).font(.callout)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(OrbitColors.ring(busiest).opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
             }
-        }
-    }
-
-    private func callout(_ ring: BTS3Ring) -> String {
-        switch ring {
-        case .outer: return "Most of the waiting is outside: providers you can't direct in Avalon. Nudge them or plan around them."
-        case .middle: return "Most of the waiting is with organizations: their crew and pilots have the next move."
-        case .inner: return "Most of the waiting is on you and your travelers: the next moves are yours."
         }
     }
 }
