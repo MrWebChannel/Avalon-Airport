@@ -91,6 +91,7 @@ struct FlightDraftsView: View {
             }
         }
         .navigationTitle("Flight Builder")
+        .toolbar { if !model.drafts.drafts.isEmpty { EditButton() } }
         .navigationDestination(item: $openId) { id in FlightBuilderView(draftId: id) }
     }
 }
@@ -107,6 +108,8 @@ struct FlightBuilderView: View {
     @State private var trayTargeted = false
     /// The waypoint a tapped tray tile is added to (the last waypoint tapped, or the last one).
     @State private var selectedWaypointId: String?
+    @State private var confirmDelete = false
+    @Environment(\.dismiss) private var dismiss
 
     private var curved: Bool { sizeClass == .regular }
 
@@ -125,11 +128,22 @@ struct FlightBuilderView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .destructiveAction) {
+                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete flight", systemImage: "trash") }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     do { share = ShareItem(url: try model.drafts.exportForCaptain(draftId)); reload() }
                     catch { model.errorMessage = error.localizedDescription }
                 } label: { Label("Send to Captain", systemImage: "paperplane.fill") }
+            }
+        }
+        .confirmationDialog("Delete this flight from this device? A copy a Captain already approved stays in their hub.",
+                            isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete flight", role: .destructive) {
+                model.drafts.delete(draftId)
+                draft = nil
+                dismiss()
             }
         }
         .onAppear(perform: reload)

@@ -101,10 +101,8 @@ struct JourneyPictureView: View {
                     RouteMapView(legs: model.legs(for: journeyId), destination: journey.destination.title)
                         .frame(minHeight: 320)
                 case .altitude:
-                    AltitudeProfileView(legs: model.legs(for: journeyId), destination: journey.destination.title)
-                        .frame(minHeight: 320)
-                        .padding()
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20))
+                    // Build 20: the instrument panel (complexity, fog, fuel, airspeed, tachometer).
+                    AltitudePanelView(journeyId: journeyId, destination: journey.destination.title)
                 case .orbit, .stops:
                     EmptyView()  // Orbit spans journeys, so JourneysView shows OrbitScreen instead.
                 }

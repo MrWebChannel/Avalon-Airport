@@ -2,6 +2,13 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 20 · 2026-12-08 · Claude
+
+- **Altitude v2: the instrument panel** (Journey → Altitude). The height now means coordination complexity: each leg sits at FL1 to FL5 (green to red gridlines, axis labelled "Complexity") by how many hands are on it, with its label ("FL4 · attorney, county office, you") tied to its point by a thin dotted line. **Fog** sits behind legs where things are going wrong (rescheduled, delayed or holding, an outside provider silent for days, a failed quiz); tap it for the causes. Three **dials** split into thirds: **Fuel** (schedule buffer: "4 of 16 days"), **Airspeed** (how long waits on others have been open) and **Tachometer** (your average response to Forms). Computed from the journey's own data; Tank (budget) stays deferred. The old altitude curve is retired; the chart and dials live in AvalonKit Visuals for Apple TV.
+- **Delete a built flight:** trash button in the Flight Builder (with a confirmation), and an Edit button on the Flight Builder list. **Remove an approved flight:** Hub → Manage hubs → Approved flights → swipe to remove (journeys already started keep running).
+- Core 0.13.0, schema 0.6.
+- **Test:** load the demo journeys, then Journey → Altitude on Protected Estate and Heart Health Check (fog and fuel show there); rotate the iPad for the dials in a row. Flight Builder → open a flight → trash. Manage hubs → Approved flights → swipe.
+
 ## Build 19 · 2026-12-08 · Claude
 
 - **Captain approval of built flights.** Open a `.avflight.yaml` a Pilot or Brigadier sent (from Files, Messages, Mail or AirDrop), or Hub → Provider mode → **Review a flight a pilot sent**. The review shows every Waypoint and action (media, quiz settings, who authorizes, missing details); pick the Hub and Airport in HCS and **Approve**, or **Reject** with a reason (no interest, resource conflict, unclear purpose).
