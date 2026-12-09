@@ -95,6 +95,12 @@ public struct PassportForm: Codable, Identifiable, Hashable, Sendable {
     public var media: FormMedia?
     public var questions: [FormQuestion]?
     public var answers: [String: String]?
+    /// Build 19, graded quizzes: attempts used, question ids already asked, locked after too many fails
+    /// (waiting on the pilot), and passed (by score, or "mark passed" granted by the Captain).
+    public var quizAttempts: Int?
+    public var quizUsedIds: [String]?
+    public var quizLocked: Bool?
+    public var quizPassed: Bool?
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
     public init(id: String, ruleId: String, engineId: String, title: String, prompt: String, stampId: String, stampTitle: String, ref: PassportRef? = nil, requestedAt: Date, status: PassportFormStatus, answeredAt: Date? = nil, note: String? = nil, media: FormMedia? = nil, questions: [FormQuestion]? = nil, answers: [String: String]? = nil) {

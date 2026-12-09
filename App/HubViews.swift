@@ -15,6 +15,7 @@ struct HubView: View {
     @Environment(AppModel.self) private var model
     @State private var expanded: Set<String> = []
     @State private var shareItem: ShareItem?
+    @State private var reviewingFile = false
 
     var body: some View {
         let library = model.hubs
@@ -48,6 +49,11 @@ struct HubView: View {
                 } label: {
                     Label("Flight Builder", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                 }
+                Button {
+                    reviewingFile = true
+                } label: {
+                    Label("Review a flight a pilot sent", systemImage: "tray.and.arrow.down")
+                }
             } header: {
                 Text("Provider mode")
             } footer: {
@@ -55,6 +61,10 @@ struct HubView: View {
             }
         }
         .navigationTitle("Airport Hub")
+        .fileImporter(isPresented: $reviewingFile, allowedContentTypes: [.yaml, UTType(filenameExtension: "yml") ?? .yaml, .plainText]) { result in
+            guard case .success(let url) = result else { return }
+            model.importManifest(from: url)
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink { ManageHubsView() } label: { Label("Manage hubs", systemImage: "slider.horizontal.3") }

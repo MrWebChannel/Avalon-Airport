@@ -278,11 +278,17 @@ struct PassportFormSheet: View {
     @State private var opened = false
     @State private var played = false
     @State private var answers: [String: String] = [:]
+    @State private var quizMessage: String?
+    @State private var confirmMarkPassed = false
 
     var body: some View {
         NavigationStack {
             if let form = model.passport.form(formId) {
-                let ready = form.ready(opened: opened, played: played, answers: answers)
+                let quiz = model.quizSpec(for: form)
+                let allAnswered = Dictionary(uniqueKeysWithValues: (form.questions ?? []).map { ($0.id, "-") })
+                let ready = quiz == nil
+                    ? form.ready(opened: opened, played: played, answers: answers)
+                    : form.ready(opened: opened, played: played, answers: allAnswered) && form.quizPassed == true
                 ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Label("Passport", systemImage: "person.text.rectangle")
@@ -294,7 +300,9 @@ struct PassportFormSheet: View {
                     if let media = form.media {
                         FormMediaButton(media: media, opened: $opened, played: $played)
                     }
-                    if let questions = form.questions, !questions.isEmpty {
+                    if let quiz {
+                        quizSection(form, quiz: quiz)
+                    } else if let questions = form.questions, !questions.isEmpty {
                         FormQuestionsView(questions: questions, answers: $answers)
                     }
                     TextField("Note (optional)", text: $note, axis: .vertical)
@@ -327,5 +335,59 @@ struct PassportFormSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Build 19: a graded quiz. A fail blocks signing; after the set number of fails the pilot is asked to help.
+    @ViewBuilder private func quizSection(_ form: PassportForm, quiz: QuizSpec) -> some View {
+        let attempts = form.quizAttempts ?? 0
+        if form.quizPassed == true {
+            Label("Quiz passed", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(.green)
+        } else if form.quizLocked == true {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Waiting on the pilot", systemImage: "person.badge.clock").font(.headline).foregroundStyle(.orange)
+                Text("\(attempts) attempts used. The pilot has been asked to help; until then this step can't be signed.")
+                    .font(.subheadline)
+                Button { model.resetQuiz(form.id); answers = [:]; quizMessage = nil } label: {
+                    Label("Reset attempts (pilot)", systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                Button { confirmMarkPassed = true } label: {
+                    Label("Mark passed (Captain grants)", systemImage: "checkmark.seal").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                Text("To change the questions, the pilot edits the quiz in the Flight Builder and sends the flight again.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(12)
+            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            .confirmationDialog("Grant \"mark passed\"? You are authorizing this step without a passing score.",
+                                isPresented: $confirmMarkPassed, titleVisibility: .visible) {
+                Button("Grant") { model.markQuizPassed(form.id); quizMessage = nil }
+            }
+        } else if let questions = form.questions, !questions.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Quiz · pass \(min(quiz.passCount, questions.count)) of \(questions.count)\(attempts > 0 ? " · attempt \(attempts + 1) of \(quiz.notifyAfterFails)" : "")")
+                    .font(.caption.bold()).foregroundStyle(.secondary)
+                FormQuestionsView(questions: questions, answers: $answers)
+                if let quizMessage {
+                    Text(quizMessage).font(.subheadline).foregroundStyle(.orange)
+                }
+                Button {
+                    if let result = model.checkQuiz(form.id, answers: answers) {
+                        if result.passed {
+                            quizMessage = nil
+                        } else {
+                            quizMessage = "\(result.correct) of \(result.asked) right; you need \(result.passMark). " +
+                                (quiz.retry == .newQuestions ? "Here are new questions." : "Same questions, new order.")
+                        }
+                        answers = [:]
+                    }
+                } label: {
+                    Label("Check answers", systemImage: "checklist").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(questions.contains { answers[$0.id] == nil })
+            }
+        }
     }
 }

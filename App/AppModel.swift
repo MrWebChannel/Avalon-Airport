@@ -34,6 +34,8 @@ final class AppModel {
     var passport = Passport()
     /// Flights built in the Flight Builder, kept on this device (build 16).
     let drafts = DraftStore()
+    /// A flight someone sent for this Captain to approve (build 19).
+    var flightToReview: FlightDraft?
     /// The Passport Form shown as a pop-up, if any.
     var presentedFormId: String?
 
@@ -239,6 +241,12 @@ final class AppModel {
     func importManifest(from url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        // Build 19: a flight a Pilot or Brigadier built and sent for approval.
+        if url.lastPathComponent.lowercased().hasSuffix(".avflight.yaml") || url.pathExtension.lowercased() == "yaml",
+           let text = try? String(contentsOf: url, encoding: .utf8), let draft = try? FlightDraft.fromYAML(text) {
+            flightToReview = draft
+            return
+        }
         do {
             let manifest = try Manifest.fromYAML(String(contentsOf: url, encoding: .utf8))
             switch manifest.kind {

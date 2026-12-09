@@ -2,6 +2,14 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 19 · 2026-12-08 · Claude
+
+- **Captain approval of built flights.** Open a `.avflight.yaml` a Pilot or Brigadier sent (from Files, Messages, Mail or AirDrop), or Hub → Provider mode → **Review a flight a pilot sent**. The review shows every Waypoint and action (media, quiz settings, who authorizes, missing details); pick the Hub and Airport in HCS and **Approve**, or **Reject** with a reason (no interest, resource conflict, unclear purpose).
+- **Approving** adds the builder as a pilot airline, the flight, a one-step journey template you can start from the Hub, and a package Engine with one Form per action (media, document, questions, verify, quiz), asked when the flight departs. Approved flights survive hub updates.
+- **Graded quizzes in live journeys.** The Engine holds the answer key; the Form shows drawn questions. **Check answers**: a pass unlocks signing; a fail shows the score and gives new questions (or the same ones reshuffled), and signing stays locked. After the set number of fails (default 3) the step shows **Waiting on the pilot**, the leg waits on its airline (middle ring on Orbit), and the pilot's options appear: **Reset attempts**, or **Mark passed**, which the Captain grants. Editing the quiz = the pilot sends an updated flight.
+- Core 0.12.0, schema 0.6 (new fields optional).
+- **Test (one device is enough):** Flight Builder → build a flight with a Quiz (3 questions, ask 2, pass 2) and a Watch media tile → Send to Captain → Save to Files. Hub → Review a flight a pilot sent → pick it → Approve into Business Accelerators. Start the new journey from the Hub, mark its flight departed in the Tower, open the Passport Form: fail the quiz 3 times to see Waiting on the pilot (and the Orbit middle ring), then Reset or Mark passed.
+
 ## Build 18 · 2026-12-08 · Claude
 
 - **Flight Builder fix: dragging didn't start.** The tray tiles had a long-press menu (to show their name), and on iOS that long press opens the menu instead of starting a drag. The menu is gone; the drag preview now shows the tile with its name.
