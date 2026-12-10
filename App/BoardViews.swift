@@ -336,12 +336,28 @@ struct JourneyMapView: View {
     @Environment(AppModel.self) private var model
     let journeyId: String
     var position: String?
+    /// Build 27: the leg highlighted on the provider map and in the list.
+    @State private var selectedLeg: String?
 
     var body: some View {
         if let journey = model.journeys.first(where: { $0.id == journeyId }) {
             let rows = model.board(for: journeyId)
-            let currentId = rows.first { !$0.status.isTerminal }?.id
-            ScrollView {
+            let arrivals = model.passport.forms.filter { $0.ref?.journeyId == journeyId && $0.status == .pending }.compactMap(\.arrival)
+            let map = ProviderMapView(journey: journey, rows: rows, arrivals: arrivals, selectedId: $selectedLeg)
+            // Build 27: landscape (wide): stops left, map right. Portrait: map under the stops.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 0) {
+                    stopsList(journey, rows: rows).frame(minWidth: 540, idealWidth: 540, maxWidth: .infinity)
+                    map.frame(minWidth: 540, idealWidth: 540, maxWidth: .infinity).padding()
+                }
+                stopsList(journey, rows: rows, footer: AnyView(map.frame(height: 380).padding(.top, 20)))
+            }
+        }
+    }
+
+    private func stopsList(_ journey: Journey, rows: [FlightBoardRow], footer: AnyView? = nil) -> some View {
+        let currentId = rows.first { !$0.status.isTerminal }?.id
+        return ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 6) {
                         if let position { Text(position).font(.caption.bold()).foregroundStyle(.secondary) }
@@ -353,19 +369,38 @@ struct JourneyMapView: View {
                     .padding(.bottom, 20)
 
                     ForEach(rows) { row in
-                        NavigationLink(value: row.id) {
-                            JourneyStopView(row: row, isCurrent: row.id == currentId)
+                        HStack(alignment: .top, spacing: 6) {
+                            NavigationLink(value: row.id) {
+                                JourneyStopView(row: row, isCurrent: row.id == currentId)
+                            }
+                            .buttonStyle(.plain)
+                            // Opening a stop works on its own journey.
+                            .simultaneousGesture(TapGesture().onEnded { model.selectJourney(journeyId) })
+                            if hasAddress(journey, row) {
+                                Button {
+                                    withAnimation { selectedLeg = row.id }
+                                } label: {
+                                    Image(systemName: selectedLeg == row.id ? "mappin.circle.fill" : "mappin.circle")
+                                        .font(.title3)
+                                }
+                                .accessibilityLabel("Show on the map")
+                            }
                         }
-                        .buttonStyle(.plain)
-                        // Opening a stop works on its own journey.
-                        .simultaneousGesture(TapGesture().onEnded { model.selectJourney(journeyId) })
+                        .padding(.horizontal, 6)
+                        .background(selectedLeg == row.id ? AvalonPalette.gold.opacity(0.12) : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 12))
                     }
                     DestinationStopView(destination: journey.destination)
+                    if let footer { footer }
                 }
                 .padding()
                 .padding(.bottom, 40)
             }
-        }
+    }
+
+    private func hasAddress(_ journey: Journey, _ row: FlightBoardRow) -> Bool {
+        guard let bp = journey.boardingPasses.first(where: { $0.id == row.id }) else { return false }
+        return journey.airline(bp.airlineId)?.address != nil
     }
 }
 

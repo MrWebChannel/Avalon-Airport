@@ -192,16 +192,19 @@ public enum SampleCatalog {
                                                  contact: BusinessContact(name: "Dr. Lena Ortiz", jobTitle: "Concierge physician",
                                                                           organization: "Seabright Concierge Medicine",
                                                                           phone: "+1 555 0120", email: "care@seabright.example.com",
-                                                                          website: "https://seabright.example.com"))
+                                                                          website: "https://seabright.example.com"),
+        address: BusinessAddress(street: "2001 Santa Monica Blvd, Santa Monica, CA", latitude: 34.0293, longitude: -118.4836))
     public static let coastlineImaging = Airline(id: "AL-CL-IMG", name: "Coastline Imaging and Labs", type: "imaging and labs",
                                                  contact: BusinessContact(organization: "Coastline Imaging and Labs", phone: "+1 555 0121",
                                                                           email: "scheduling@coastline.example.com",
-                                                                          website: "https://coastline.example.com"))
+                                                                          website: "https://coastline.example.com"),
+        address: BusinessAddress(street: "1301 20th St, Santa Monica, CA", latitude: 34.0284, longitude: -118.48))
     public static let pacificHeart = Airline(id: "AL-PH-CARD", name: "Pacific Heart Specialists", type: "cardiology",
                                              contact: BusinessContact(name: "Dr. Sam Patel", jobTitle: "Cardiologist",
                                                                       organization: "Pacific Heart Specialists", phone: "+1 555 0122",
                                                                       email: "referrals@pacificheart.example.com",
-                                                                      website: "https://pacificheart.example.com"))
+                                                                      website: "https://pacificheart.example.com"),
+        address: BusinessAddress(street: "1245 16th St, Santa Monica, CA", latitude: 34.0262, longitude: -118.4886))
 
     public static var carePassport: EngineDescriptor {
         EngineDescriptor(id: "sb.care-passport", name: "Care Passport", type: .contentBehavior, tier: .package,
@@ -265,11 +268,14 @@ public enum SampleCatalog {
                         email: "riley@socalexplorers.example.com", website: "https://socalexplorers.example.com")
     }
     public static let trailExplorers = Airline(id: "AL-TRAIL", name: "Trail Explorers", type: "hiking meetup",
-                                               contact: explorerCard("Trail Explorers"))
+                                               contact: explorerCard("Trail Explorers"),
+        address: BusinessAddress(street: "Griffith Observatory, 2800 E Observatory Rd, Los Angeles, CA", latitude: 34.1184, longitude: -118.3004))
     public static let cityExplorers = Airline(id: "AL-CITY", name: "City Explorers", type: "urban exploring meetup",
-                                              contact: explorerCard("City Explorers"))
+                                              contact: explorerCard("City Explorers"),
+        address: BusinessAddress(street: "Union Station, 800 N Alameda St, Los Angeles, CA", latitude: 34.0562, longitude: -118.2365))
     public static let coastExplorers = Airline(id: "AL-COAST", name: "Coast Explorers", type: "kayak meetup",
-                                               contact: explorerCard("Coast Explorers"))
+                                               contact: explorerCard("Coast Explorers"),
+        address: BusinessAddress(street: "4701 Admiralty Way, Marina del Rey, CA", latitude: 33.98, longitude: -118.4486))
 
     public static var explorerPassport: EngineDescriptor {
         func attend(_ id: String, _ title: String, _ flight: String) -> FormRule {
@@ -329,11 +335,13 @@ public enum SampleCatalog {
     public static let wealthFirm = Airline(id: "AL-WM", name: "Wealth Management Firm", type: "wealth management",
                                            contact: BusinessContact(name: "Dana Advisor", jobTitle: "Wealth advisor",
                                                                     organization: "Wealth Management Firm", phone: "+1 555 0101",
-                                                                    email: "dana@wealth.example.com", website: "https://wealth.example.com"))
+                                                                    email: "dana@wealth.example.com", website: "https://wealth.example.com"),
+        address: BusinessAddress(street: "100 Wilshire Blvd, Santa Monica, CA", latitude: 34.017, longitude: -118.5005))
     public static let lawFirm = Airline(id: "AL-LAW", name: "Estate Law Firm", type: "estate law",
                                         contact: BusinessContact(name: "Sam Counsel", jobTitle: "Estate attorney",
                                                                  organization: "Estate Law Firm", phone: "+1 555 0102",
-                                                                 email: "sam@law.example.com", website: "https://law.example.com"))
+                                                                 email: "sam@law.example.com", website: "https://law.example.com"),
+        address: BusinessAddress(street: "9465 Wilshire Blvd, Beverly Hills, CA", latitude: 34.067, longitude: -118.4))
 
     public static let decisionNudgeScript = """
     function evaluate(ctx) {

@@ -146,8 +146,21 @@ public struct Airline: Codable, Identifiable, Hashable, Sendable {
     public var type: String
     /// The firm's public business card (optional).
     public var contact: BusinessContact?
-    public init(id: String, name: String, type: String, contact: BusinessContact? = nil) {
-        self.id = id; self.name = name; self.type = type; self.contact = contact
+    /// Build 27: where the firm is, for the Stops map (optional; the provider's public business address).
+    public var address: BusinessAddress?
+    public init(id: String, name: String, type: String, contact: BusinessContact? = nil, address: BusinessAddress? = nil) {
+        self.id = id; self.name = name; self.type = type; self.contact = contact; self.address = address
+    }
+}
+
+/// Build 27: a provider's public business address. Coordinates are optional; the app looks the address up
+/// on the device when they're missing. Never the Captain's or a traveler's own address.
+public struct BusinessAddress: Codable, Hashable, Sendable {
+    public var street: String
+    public var latitude: Double?
+    public var longitude: Double?
+    public init(street: String, latitude: Double? = nil, longitude: Double? = nil) {
+        self.street = street; self.latitude = latitude; self.longitude = longitude
     }
 }
 

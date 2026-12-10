@@ -12,6 +12,14 @@ import Visuals
 //  Tachometer= the Captain's average response to Passport Forms on this journey (answered, plus any still open).
 
 extension AppModel {
+    /// Build 27: rule-based advisories for a journey (see Shared/JourneyAdvisories.swift).
+    func advisories(for journeyId: String, instruments: JourneyInstruments? = nil) -> [Advisory] {
+        guard let journey = journeys.first(where: { $0.id == journeyId }),
+              let inst = instruments ?? self.instruments(for: journeyId) else { return [] }
+        return JourneyAdvisor.advisories(journey: journey, instruments: inst,
+                                         forms: passport.forms.filter { $0.ref?.journeyId == journeyId })
+    }
+
     func instruments(for journeyId: String, now: Date = Date()) -> JourneyInstruments? {
         guard let journey = journeys.first(where: { $0.id == journeyId }) else { return nil }
         return JourneyInstruments.make(journey: journey,
@@ -39,7 +47,19 @@ struct AltitudePanelView: View {
                 } else {
                     VStack(spacing: 10) { dials(inst) }
                 }
-                Text("Altitude: how many hands are on each leg. Fog: what's going wrong (tap it). Fuel: schedule buffer left. Airspeed: everyone else's pace. Tachometer: yours.")
+                // Build 27: the briefing under the instruments: advisories, fog and hands, always visible.
+                let advisories = model.advisories(for: journeyId, instruments: inst)
+                if sizeClass == .regular {
+                    HStack(alignment: .top, spacing: 14) {
+                        AdvisoriesPanel(advisories: Array(advisories.prefix(3)))
+                        VStack(spacing: 14) { FogPanel(legs: inst.legs); HandsPanel(legs: inst.legs) }
+                    }
+                } else {
+                    AdvisoriesPanel(advisories: Array(advisories.prefix(3)))
+                    FogPanel(legs: inst.legs)
+                    HandsPanel(legs: inst.legs)
+                }
+                Text("Altitude: how many hands are on each leg. Fog: what's going wrong. Fuel: schedule buffer left. Airspeed: everyone else's pace. Tachometer: yours. Advisories come from fixed rules on complexity and dates, never from AI.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -49,5 +69,79 @@ struct AltitudePanelView: View {
         DialView(kind: .fuel, reading: inst.fuel)
         DialView(kind: .airspeed, reading: inst.airspeed)
         DialView(kind: .tachometer, reading: inst.tachometer)
+    }
+}
+
+// MARK: - Build 27: the briefing panels
+
+private struct BriefingBox<Content: View>: View {
+    let title: String
+    let symbol: String
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: symbol).font(.caption.bold()).kerning(1).foregroundStyle(.secondary)
+            content
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+struct AdvisoriesPanel: View {
+    let advisories: [Advisory]
+    var body: some View {
+        BriefingBox(title: "FLIGHT ADVISORIES", symbol: "exclamationmark.bubble") {
+            if advisories.isEmpty {
+                Text("No advisories: nothing complex is due soon and nothing has slipped.").font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(advisories) { a in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(a.rule.rawValue).font(.caption2.bold()).foregroundStyle(AvalonPalette.gold)
+                    Text(a.text).font(.callout)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AvalonPalette.navy.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(.white)
+            }
+        }
+    }
+}
+
+struct FogPanel: View {
+    let legs: [InstrumentLeg]
+    var body: some View {
+        let foggy = legs.filter { !$0.fog.isEmpty }
+        BriefingBox(title: "FOG · WHAT'S GOING WRONG", symbol: "cloud.fog") {
+            if foggy.isEmpty { Text("Clear skies on every leg.").font(.callout).foregroundStyle(.secondary) }
+            ForEach(foggy) { leg in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(leg.title).font(.callout.bold())
+                    ForEach(leg.fog, id: \.self) { Text("· \($0)").font(.caption) }
+                }
+            }
+        }
+    }
+}
+
+/// Who has to coordinate on each open leg: what its flight level is made of.
+struct HandsPanel: View {
+    let legs: [InstrumentLeg]
+    var body: some View {
+        BriefingBox(title: "HANDS ON EACH LEG", symbol: "person.3") {
+            ForEach(legs.filter { $0.state != .flown }) { leg in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("FL\(leg.level)").font(.caption.bold().monospacedDigit())
+                        .foregroundStyle(FlightLevelColors.color(leg.level))
+                        .frame(width: 34, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(leg.title).font(.callout.bold())
+                        Text(leg.hands).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
     }
 }

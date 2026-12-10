@@ -161,8 +161,9 @@ struct OrbitEntry: Identifiable {
         for (index, journey) in journeys.enumerated() where visible.contains(journey.id) {
             for action in journey.waitingActions() {
                 let flightNumber = (journey.boardingPasses.firstIndex { $0.id == action.boardingPassId } ?? 0) + 1
+                let waited = action.since.map { max(Date().timeIntervalSince($0) / 86_400, 0) } ?? 0
                 let dot = OrbitDot(id: action.id, label: "\(letter(index))\(flightNumber)", ring: action.ring,
-                                   legsToLand: action.legsToLand, journeyIndex: index)
+                                   legsToLand: action.legsToLand, journeyIndex: index, waitingDays: waited)
                 out.append(OrbitEntry(action: action, dot: dot, journeyTitle: journey.title))
             }
         }
