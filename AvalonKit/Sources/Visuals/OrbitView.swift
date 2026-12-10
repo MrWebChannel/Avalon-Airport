@@ -13,9 +13,12 @@ public struct OrbitDot: Identifiable, Hashable, Sendable {
     public var ring: BTS3Ring
     public var legsToLand: Int
     public var journeyIndex: Int
+    /// Build 27: how long this action has waited. Longer waits drift faster, with a longer trail.
+    public var waitingDays: Double
 
-    public init(id: String, label: String, ring: BTS3Ring, legsToLand: Int, journeyIndex: Int) {
+    public init(id: String, label: String, ring: BTS3Ring, legsToLand: Int, journeyIndex: Int, waitingDays: Double = 0) {
         self.id = id; self.label = label; self.ring = ring; self.legsToLand = legsToLand; self.journeyIndex = journeyIndex
+        self.waitingDays = waitingDays
     }
 }
 
@@ -41,117 +44,153 @@ public enum OrbitColors {
     public static func journey(_ index: Int) -> Color { journeys[((index % journeys.count) + journeys.count) % journeys.count] }
 }
 
+/// Build 27: broad coloured tracks shaped as ellipses, tilted slightly for depth, filling the space they're
+/// given. Each dot sits inside its ring's track at its legs-to-land angle (LAND at the top) and drifts gently
+/// along the track around that spot: faster, with a longer trail, the longer the action has waited. With
+/// Reduce Motion on, dots stay still and the trail length alone shows the wait.
 public struct OrbitView: View {
     public var dots: [OrbitDot]
     public var captain: String
     public var selectedId: String?
     public var onSelect: ((String) -> Void)?
+    /// Width ÷ height of the ellipses.
+    public var aspect: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(dots: [OrbitDot], captain: String, selectedId: String? = nil, onSelect: ((String) -> Void)? = nil) {
-        self.dots = dots; self.captain = captain; self.selectedId = selectedId; self.onSelect = onSelect
+    public init(dots: [OrbitDot], captain: String, selectedId: String? = nil, aspect: CGFloat = 1.35,
+                onSelect: ((String) -> Void)? = nil) {
+        self.dots = dots; self.captain = captain; self.selectedId = selectedId; self.aspect = aspect; self.onSelect = onSelect
     }
+
+    private static let tilt = -12.0 * Double.pi / 180
 
     private var maxLegs: Int { max(dots.map(\.legsToLand).max() ?? 4, 4) }
     private var stepDegrees: Double { min(45, 320 / Double(maxLegs)) }
 
-    private func radius(_ ring: BTS3Ring, _ side: CGFloat) -> CGFloat {
+    /// Centre line of each track, as a share of the outer half-axes.
+    private func scale(_ ring: BTS3Ring) -> CGFloat {
         switch ring {
-        case .outer: return side * 0.40
-        case .middle: return side * 0.285
-        case .inner: return side * 0.17
+        case .outer: return 0.84
+        case .middle: return 0.60
+        case .inner: return 0.36
         }
     }
 
     private func count(_ ring: BTS3Ring) -> Int { dots.filter { $0.ring == ring }.count }
 
-    /// Dots at the same ring and distance fan out a little so none hides another.
-    private func position(of dot: OrbitDot, side: CGFloat, center: CGPoint) -> CGPoint {
+    /// A point on a ring's (untilted) ellipse at an angle from the top, then tilted around the centre.
+    private func point(_ ring: BTS3Ring, degrees: Double, rx: CGFloat, ry: CGFloat, center: CGPoint) -> CGPoint {
+        let t = degrees * .pi / 180
+        let x = -rx * scale(ring) * CGFloat(sin(t))
+        let y = -ry * scale(ring) * CGFloat(cos(t))
+        let c = CGFloat(cos(Self.tilt)), s = CGFloat(sin(Self.tilt))
+        return CGPoint(x: center.x + x * c - y * s, y: center.y + x * s + y * c)
+    }
+
+    private func homeDegrees(_ dot: OrbitDot) -> Double {
         let siblings = dots.filter { $0.ring == dot.ring && $0.legsToLand == dot.legsToLand }
         let n = siblings.firstIndex(of: dot) ?? 0
         let spread = Double(n) - Double(siblings.count - 1) / 2
-        let degrees = Double(dot.legsToLand) * stepDegrees + spread * 9
-        let theta = degrees * .pi / 180
-        let r = radius(dot.ring, side)
-        return CGPoint(x: center.x - r * CGFloat(sin(theta)), y: center.y - r * CGFloat(cos(theta)))
+        return Double(dot.legsToLand) * stepDegrees + spread * 9
     }
+
+    /// Sway speed (radians per second) and trail length grow with the wait.
+    private func speed(_ dot: OrbitDot) -> Double { 0.35 + min(dot.waitingDays, 14) * 0.12 }
+    private func trail(_ dot: OrbitDot) -> Int { min(Int(dot.waitingDays / 2), 4) }
+    private func phase(_ dot: OrbitDot) -> Double { Double(abs(dot.id.hashValue % 628)) / 100 }
 
     public var body: some View {
         GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height)
+            let rx = geo.size.width / 2 * 0.96
+            let ry = min(geo.size.height / 2 * 0.92, rx / aspect * 1.05)
             let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+            let band = min(rx, ry) * 0.21
             ZStack {
-                bands(side: side, center: center)
-                landLine(side: side, center: center)
-                ringLabels(side: side, center: center)
-                dotLayer(side: side, center: center)
-                hub(side: side).position(center)
+                bands(rx: rx, ry: ry, band: band, center: center)
+                landLine(rx: rx, ry: ry, center: center)
+                ringLabels(rx: rx, ry: ry, band: band, center: center)
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+                    let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+                    dotLayer(rx: rx, ry: ry, side: min(rx, ry) * 2, center: center, time: t)
+                }
+                hub(size: min(rx, ry) * 0.42).position(center)
             }
         }
-        .aspectRatio(1, contentMode: .fit)
+        .aspectRatio(aspect, contentMode: .fit)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Orbit: \(count(.outer)) waiting on outside providers, \(count(.middle)) on organizations, \(count(.inner)) on captains and passengers")
     }
 
-    @ViewBuilder private func bands(side: CGFloat, center: CGPoint) -> some View {
+    @ViewBuilder private func bands(rx: CGFloat, ry: CGFloat, band: CGFloat, center: CGPoint) -> some View {
         ForEach(BTS3Ring.allCases, id: \.self) { ring in
-            Circle()
-                .stroke(OrbitColors.ring(ring).opacity(0.28), lineWidth: side * 0.105)
-                .frame(width: radius(ring, side) * 2, height: radius(ring, side) * 2)
+            Ellipse()
+                .stroke(OrbitColors.ring(ring).opacity(0.28), lineWidth: band)
+                .frame(width: rx * scale(ring) * 2, height: ry * scale(ring) * 2)
+                .rotationEffect(.radians(Self.tilt))
                 .position(center)
         }
     }
 
-    @ViewBuilder private func landLine(side: CGFloat, center: CGPoint) -> some View {
-        Path { p in
-            p.move(to: CGPoint(x: center.x, y: center.y - side * 0.11))
-            p.addLine(to: CGPoint(x: center.x, y: center.y - side * 0.46))
-        }
-        .stroke(AvalonPalette.gold, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+    @ViewBuilder private func landLine(rx: CGFloat, ry: CGFloat, center: CGPoint) -> some View {
+        let from = point(.inner, degrees: 0, rx: rx * 0.55, ry: ry * 0.55, center: center)
+        let to = point(.outer, degrees: 0, rx: rx * 1.12, ry: ry * 1.12, center: center)
+        Path { p in p.move(to: from); p.addLine(to: to) }
+            .stroke(AvalonPalette.gold, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
         Text("LAND")
             .font(.caption2.bold())
             .foregroundStyle(AvalonPalette.navy)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(AvalonPalette.gold, in: RoundedRectangle(cornerRadius: 5))
-            .position(x: center.x, y: center.y - side * 0.475)
+            .position(to)
     }
 
-    @ViewBuilder private func ringLabels(side: CGFloat, center: CGPoint) -> some View {
+    @ViewBuilder private func ringLabels(rx: CGFloat, ry: CGFloat, band: CGFloat, center: CGPoint) -> some View {
         ForEach(BTS3Ring.allCases, id: \.self) { ring in
             Text("\(ring.title.uppercased()) · \(count(ring))")
-                .font(.system(size: max(side * 0.018, 8), weight: .heavy))
+                .font(.system(size: max(min(rx, ry) * 0.045, 8), weight: .heavy))
                 .foregroundStyle(OrbitColors.ring(ring))
                 .fixedSize()
-                .position(x: center.x + side * 0.012, y: center.y - radius(ring, side))
-                .offset(x: side * 0.12)
+                .position(point(ring, degrees: -28, rx: rx, ry: ry, center: center))
         }
     }
 
-    @ViewBuilder private func dotLayer(side: CGFloat, center: CGPoint) -> some View {
-        let d = max(side * 0.065, 22)
+    @ViewBuilder private func dotLayer(rx: CGFloat, ry: CGFloat, side: CGFloat, center: CGPoint, time: Double) -> some View {
+        let d = max(side * 0.075, 22)
         ForEach(dots) { dot in
-            let p = position(of: dot, side: side, center: center)
-            Button {
-                onSelect?(dot.id)
-            } label: {
-                Text(dot.label)
-                    .font(.system(size: d * 0.36, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .frame(width: d, height: d)
-                    .background(OrbitColors.journey(dot.journeyIndex), in: Circle())
-                    .overlay(Circle().stroke(dot.id == selectedId ? Color.white : Color.clear, lineWidth: 3).padding(-4))
+            let home = homeDegrees(dot)
+            let sway = { (at: Double) in home + 7 * sin(at * speed(dot) + phase(dot)) }
+            ZStack {
+                // The trail: where the dot just was.
+                ForEach(0..<trail(dot), id: \.self) { k in
+                    let past = reduceMotion ? home - Double(k + 1) * 4 : sway(time - Double(k + 1) * 0.18)
+                    Circle()
+                        .fill(OrbitColors.journey(dot.journeyIndex).opacity(0.45 - Double(k) * 0.1))
+                        .frame(width: d * (0.5 - CGFloat(k) * 0.08), height: d * (0.5 - CGFloat(k) * 0.08))
+                        .position(point(dot.ring, degrees: past, rx: rx, ry: ry, center: center))
+                }
+                Button {
+                    onSelect?(dot.id)
+                } label: {
+                    Text(dot.label)
+                        .font(.system(size: d * 0.36, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: d, height: d)
+                        .background(OrbitColors.journey(dot.journeyIndex), in: Circle())
+                        .overlay(Circle().stroke(dot.id == selectedId ? Color.white : Color.clear, lineWidth: 3).padding(-4))
+                }
+                .buttonStyle(.plain)
+                .position(point(dot.ring, degrees: reduceMotion ? home : sway(time), rx: rx, ry: ry, center: center))
+                .accessibilityLabel("\(dot.label), \(dot.legsToLand) legs to land, \(dot.ring.title), waiting \(Int(dot.waitingDays)) days")
             }
-            .buttonStyle(.plain)
-            .position(p)
-            .accessibilityLabel("\(dot.label), \(dot.legsToLand) legs to land, \(dot.ring.title)")
         }
     }
 
-    private func hub(side: CGFloat) -> some View {
+    private func hub(size: CGFloat) -> some View {
         VStack(spacing: 2) {
-            Text("CAPTAIN").font(.system(size: max(side * 0.02, 8), weight: .heavy)).foregroundStyle(AvalonPalette.gold)
-            Text(captain).font(.system(size: max(side * 0.02, 8))).foregroundStyle(.white).lineLimit(1)
+            Text("CAPTAIN").font(.system(size: max(size * 0.12, 8), weight: .heavy)).foregroundStyle(AvalonPalette.gold)
+            Text(captain).font(.system(size: max(size * 0.12, 8))).foregroundStyle(.white).lineLimit(1)
         }
-        .frame(width: side * 0.17, height: side * 0.17)
+        .frame(width: size, height: size)
         .background(AvalonPalette.navy, in: Circle())
     }
 }

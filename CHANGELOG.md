@@ -2,6 +2,16 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 27 · 2026-12-09 · Claude
+
+- **Stops: a map of the providers.** Under the list in portrait, beside it in landscape. Pins are numbered by leg and coloured by status (two legs at one firm share a pin, "1·4"); Arrive places show with their circle. Tap a pin to highlight its stop; tap the pin button on a stop to find it on the map.
+- **Airlines can have a business address** (`address` in hub files: street, optional coordinates; missing coordinates are looked up on the device). The sample providers have fictional firms at Los Angeles addresses; journeys already started pick them up when the app opens.
+- **Route: every leg as a stacked card.** Collapsed cards show status, who acts next (ring colour), a Form flag and an advisory flag; tap one to open it (waypoints, deliverables, Forms, its advisory). Landscape: map left, cards right.
+- **Altitude: the briefing.** Under the chart and dials: up to three **flight advisories**, the **fog** list (always visible) and the **hands on each leg**. Advisories are fixed rules on complexity and dates, never AI: high flight level due within 10 days; slipped ETA and what moves with it; low fuel; an outside party holding more than 5 days; an arrival due today with no time set.
+- **Orbit: broad tilted elliptical tracks** that fill the screen (also on Apple TV and Apple Watch). Dots sway along their track around their legs-to-land spot, faster and with a longer trail the longer they've waited. Reduce Motion keeps them still.
+- Spec: new section "Journey views on iPad". Core unchanged, schema 0.6 (new fields optional).
+- **Test:** iPad, portrait and landscape: Journeys → Stops (map), Route (stacked cards), Altitude (scroll to the advisories), Orbit (watch the outer ring's long waits sway).
+
 ## Build 26 · 2026-12-09 · Claude
 
 - **Arrival checks (geofence).** A new **Arrive** tile (map pin) in the Flight Builder: enter the address, tap **Find on the map** (map preview with the circle), pick how close counts (200 m, 500 m or 1 km) and the **time window**: 30 minutes to 4 hours, in 30-minute steps, either side of the appointment. It delivers "Arrival verified".

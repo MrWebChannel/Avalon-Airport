@@ -166,3 +166,23 @@ final class LegWaypointTests: XCTestCase {
         XCTAssertEqual(wps[0].deliverables, ["Media watched", "Authorization given"])
     }
 }
+
+// Build 27: provider addresses for the Stops map.
+final class ProviderAddressTests: XCTestCase {
+    func testSampleProvidersHaveAddressesAndOldJourneysPickThemUp() throws {
+        let pkg = SampleCatalog.protectedEstate
+        XCTAssertTrue(pkg.airlines.allSatisfy { $0.address?.latitude != nil })
+        let template = try XCTUnwrap(pkg.journeyTemplates.first)
+        let tower = FlightTower.create(from: template, in: pkg,
+                                       captain: TowerMember(id: "M-CAP", displayName: "Demo", role: .captain), start: Date())
+        XCTAssertNotNil(tower.journey.airlines.first?.address, "new journeys copy the address")
+        // An older journey without addresses gets them from the hub.
+        var bare = pkg
+        for i in bare.airlines.indices { bare.airlines[i].address = nil }
+        let old = FlightTower.create(from: template, in: bare,
+                                     captain: TowerMember(id: "M-CAP", displayName: "Demo", role: .captain), start: Date())
+        XCTAssertNil(old.journey.airlines.first?.address)
+        old.backfillExpectedDeliverables(from: [pkg])
+        XCTAssertNotNil(old.journey.airlines.first?.address)
+    }
+}

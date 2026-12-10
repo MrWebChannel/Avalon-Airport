@@ -234,6 +234,15 @@ A waypoint can carry a place to arrive at (a doctor's office, a concert venue): 
 - **Privacy:** the address is the provider's, set by the Pilot. The person's location never leaves the phone and no trail is kept; nothing about it goes through Jet-Stream. Without location permission the Form can still be signed by hand.
 - **Limits:** iOS watches at most 20 places per app, so only the next 20 open arrival checks (opening within a day) are watched.
 
+## Journey views on iPad (decided 2026-12-09; in code from build 27)
+
+- **Airlines carry an optional business address** (`Airline.address`: street, optional coordinates; coordinates missing are looked up on the device). Provider addresses only, never the Captain's or a traveler's.
+- **Stops:** the stop list plus a map of providers (portrait: under the list; landscape: beside it). A pin per leg with an address, numbered by leg and coloured by status; legs at one address share a pin ("1·4"); Arrive places show with their circle. Legs without an address (your decisions, outside parties) get no pin.
+- **Route:** the route map plus every leg as a card stacked vertically (landscape: side by side). Collapsed cards show status, who acts next in its ring colour, a Form flag and an advisory flag; the selected one opens to its waypoints, deliverables, Forms and its advisory.
+- **Altitude:** chart and dials, then the briefing: up to three **flight advisories**, the **fog** list (always visible) and the **hands on each leg** (what its flight level is made of).
+- **Flight advisories are rule-based, never AI.** Fixed wording filled with the journey's own names and numbers, on complexity and dates only: (1) a leg at FL4+ due within 10 days; (2) a slipped ETA and the legs that move with it; (3) low fuel: the landing slipped and under 35% of the planned schedule is left; (4) an outside party holding a leg more than 5 days; (5) an arrival due today with no appointment time set. Most urgent first.
+- **Orbit:** broad coloured tracks shaped as tilted ellipses that fill the space. A dot sits in its ring's track at its legs-to-land angle (LAND at the top) and sways along the track: faster, with a longer trail, the longer the action has waited. Reduce Motion: still dots, trail only.
+
 ## Journey instruments: Altitude v2 (decided 2026-12-08; in code from build 20)
 
 The Altitude view becomes an instrument panel. Each instrument has one meaning; they are never added together, so the Captain can always see why something changed. Everything is computed from data the journey already records. Mockup: Miro board, screen 12.

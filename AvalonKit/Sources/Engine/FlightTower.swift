@@ -125,6 +125,13 @@ public final class FlightTower {
         let template: (HubPackage, JourneyTemplate)? = packages.compactMap { p in
             p.journeyTemplates.first { $0.id == templateId }.map { (p, $0) }
         }.first
+        // Build 27: provider addresses for the Stops map.
+        let allAirlines = packages.flatMap { $0.airlines }
+        for i in state.journey.airlines.indices where state.journey.airlines[i].address == nil {
+            if let found = allAirlines.first(where: { $0.id == state.journey.airlines[i].id }), let address = found.address {
+                state.journey.airlines[i].address = address
+            }
+        }
         for i in state.journey.boardingPasses.indices where state.journey.boardingPasses[i].expectedDeliverables == nil {
             let bp = state.journey.boardingPasses[i]
             if let id = bp.flightId, let flight = packages.flatMap(\.flights).first(where: { $0.id == id }) {

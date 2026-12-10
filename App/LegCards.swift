@@ -17,12 +17,21 @@ struct RouteWithCardsView: View {
     var body: some View {
         let legs = model.legs(for: journey.id)
         let current = selectedId ?? defaultSelection
-        VStack(spacing: 14) {
-            RouteMapView(legs: legs, destination: journey.destination.title, selectedId: current) { id in
-                withAnimation(.snappy) { selectedId = id }
+        let map = RouteMapView(legs: legs, destination: journey.destination.title, selectedId: current) { id in
+            withAnimation(.snappy) { selectedId = id }
+        }
+        // Build 27: every leg as a card, stacked vertically; the selected one is open.
+        let cards = LegCardColumn(journey: journey, selectedId: Binding(get: { current }, set: { selectedId = $0 }))
+        // Landscape (wide): map left, cards right. Portrait: map on top, cards below.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 16) {
+                map.frame(minWidth: 540, idealWidth: 540, maxWidth: .infinity, minHeight: 420)
+                cards.frame(minWidth: 540, idealWidth: 540, maxWidth: .infinity)
             }
-            .frame(minHeight: 320)
-            LegCardStack(journey: journey, selectedId: Binding(get: { current }, set: { selectedId = $0 }))
+            VStack(spacing: 14) {
+                map.frame(minHeight: 320)
+                cards
+            }
         }
         .onChange(of: journey.id) { _, _ in selectedId = nil }
     }
@@ -106,6 +115,99 @@ struct LegCardStack: View {
     }
 }
 
+/// Build 27: all legs in route order. Collapsed cards show one line each (status, who acts next in its
+/// ring colour, an advisory flag); tapping one opens it and folds the rest.
+struct LegCardColumn: View {
+    @Environment(AppModel.self) private var model
+    let journey: Journey
+    @Binding var selectedId: String?
+
+    var body: some View {
+        let passes = journey.boardingPasses.filter { $0.status != .cancelled }
+        let advisories = model.advisories(for: journey.id)
+        let waiting = journey.waitingActions()
+        VStack(spacing: 8) {
+            ForEach(Array(passes.enumerated()), id: \.element.id) { i, bp in
+                let advisory = advisories.first { $0.boardingPassId == bp.id }
+                if bp.id == selectedId {
+                    LegCard(journey: journey, pass: bp, number: i + 1, of: passes.count, advisory: advisory)
+                        .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                } else {
+                    CollapsedLegCard(pass: bp, waiting: waiting.first { $0.boardingPassId == bp.id },
+                                     airline: journey.airline(bp.airlineId)?.name,
+                                     hasPendingForm: model.passport.forms.contains { $0.status == .pending && $0.ref?.journeyId == journey.id && $0.ref?.boardingPassId == bp.id },
+                                     advisory: advisory)
+                        .onTapGesture { withAnimation(.snappy) { selectedId = bp.id } }
+                }
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "flag.checkered").foregroundStyle(AvalonPalette.gold)
+                Text("Destination · \(journey.destination.title)").font(.caption.bold())
+                Spacer()
+            }
+            .padding(12)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(style: StrokeStyle(lineWidth: 1, dash: [5, 4])).foregroundStyle(.secondary))
+        }
+    }
+}
+
+struct CollapsedLegCard: View {
+    let pass: BoardingPass
+    let waiting: WaitingAction?
+    let airline: String?
+    let hasPendingForm: Bool
+    let advisory: Advisory?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(pass.code).font(.caption.bold().monospaced())
+                Text(pass.title).font(.subheadline.bold()).lineLimit(1)
+                Spacer(minLength: 6)
+                if advisory != nil { Image(systemName: "exclamationmark.bubble.fill").foregroundStyle(AvalonPalette.gold) }
+                LegStatusChip(status: pass.status)
+            }
+            HStack(spacing: 6) {
+                if let waiting {
+                    Circle().fill(OrbitColors.ring(waiting.ring)).frame(width: 8, height: 8)
+                    Text("Waiting on \(waiting.who)").font(.caption).foregroundStyle(OrbitColors.ring(waiting.ring))
+                } else {
+                    Text(pass.kind == .customs ? "Your decision" : (airline ?? "")).font(.caption).foregroundStyle(.white.opacity(0.6))
+                }
+                Spacer(minLength: 4)
+                if hasPendingForm { Text("Form to sign").font(.caption2.bold()).foregroundStyle(AvalonPalette.gold) }
+            }
+        }
+        .padding(12)
+        .foregroundStyle(.white)
+        .background(Color(red: 0.08, green: 0.12, blue: 0.17), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(hasPendingForm ? AvalonPalette.gold.opacity(0.7) : Color.white.opacity(0.12)))
+        .contentShape(RoundedRectangle(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+struct LegStatusChip: View {
+    let status: FlightStatus
+    var body: some View {
+        let (text, color): (String, Color) = {
+            switch status {
+            case .landed, .closed: return ("LANDED", AvalonPalette.teal)
+            case .cancelled: return ("CANCELLED", .gray)
+            case .delayed: return ("DELAYED", AvalonPalette.red)
+            case .holding: return ("HOLDING", AvalonPalette.red)
+            case .boarding: return ("BOARDING", AvalonPalette.gold)
+            case .departed, .inFlight: return ("IN FLIGHT", AvalonPalette.teal)
+            case .proposed, .scheduled: return ("SCHEDULED", .white.opacity(0.75))
+            }
+        }()
+        Text(text).font(.system(size: 10, weight: .heavy)).kerning(0.5).foregroundStyle(color)
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .overlay(Capsule().stroke(color.opacity(0.7), lineWidth: 1))
+    }
+}
+
 /// One leg: what it is, who has the next move, and what it delivers (by waypoint).
 struct LegCard: View {
     @Environment(AppModel.self) private var model
@@ -113,6 +215,8 @@ struct LegCard: View {
     let pass: BoardingPass
     let number: Int
     let of: Int
+    /// Build 27: the first rule-based advisory for this leg, if any.
+    var advisory: Advisory? = nil
 
     private var forms: [PassportForm] {
         model.passport.forms.filter { $0.ref?.journeyId == journey.id && $0.ref?.boardingPassId == pass.id }
@@ -154,6 +258,15 @@ struct LegCard: View {
                         }
                     }
                 }
+            }
+            if let advisory {
+                Divider().overlay(Color.white.opacity(0.15))
+                Label {
+                    Text(advisory.text).font(.caption)
+                } icon: {
+                    Image(systemName: "exclamationmark.bubble.fill").foregroundStyle(AvalonPalette.gold)
+                }
+                .foregroundStyle(AvalonPalette.gold)
             }
             NavigationLink(value: pass.id) {
                 Label("Open this flight", systemImage: "arrow.up.right.square").font(.caption.bold())

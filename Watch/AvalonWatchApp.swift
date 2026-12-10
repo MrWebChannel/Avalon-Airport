@@ -398,7 +398,8 @@ struct OrbitGlancePage: View {
         let all = store.snapshot.allWaiting
         let dots = all.map {
             OrbitDot(id: "\($0.letter)-\($0.item.id)", label: "\($0.letter)\($0.item.code.split(separator: "-").last.map(String.init) ?? "")",
-                     ring: $0.item.ring, legsToLand: $0.item.legsToLand, journeyIndex: $0.journeyIndex)
+                     ring: $0.item.ring, legsToLand: $0.item.legsToLand, journeyIndex: $0.journeyIndex,
+                     waitingDays: $0.item.since.map { max(Date().timeIntervalSince($0) / 86_400, 0) } ?? 0)
         }
         ScrollView {
             VStack(spacing: 8) {
