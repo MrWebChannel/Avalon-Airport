@@ -4,6 +4,7 @@ import YAML
 import Engine
 import JetStream
 import Passport
+import Visuals
 
 // MARK: - Flight board
 
@@ -369,26 +370,7 @@ struct JourneyMapView: View {
                     .padding(.bottom, 20)
 
                     ForEach(rows) { row in
-                        HStack(alignment: .top, spacing: 6) {
-                            NavigationLink(value: row.id) {
-                                JourneyStopView(row: row, isCurrent: row.id == currentId)
-                            }
-                            .buttonStyle(.plain)
-                            // Opening a stop works on its own journey.
-                            .simultaneousGesture(TapGesture().onEnded { model.selectJourney(journeyId) })
-                            if hasAddress(journey, row) {
-                                Button {
-                                    withAnimation { selectedLeg = row.id }
-                                } label: {
-                                    Image(systemName: selectedLeg == row.id ? "mappin.circle.fill" : "mappin.circle")
-                                        .font(.title3)
-                                }
-                                .accessibilityLabel("Show on the map")
-                            }
-                        }
-                        .padding(.horizontal, 6)
-                        .background(selectedLeg == row.id ? AvalonPalette.gold.opacity(0.12) : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 12))
+                        stopRow(row, journey: journey, isCurrent: row.id == currentId)
                     }
                     DestinationStopView(destination: journey.destination)
                     if let footer { footer }
@@ -396,6 +378,30 @@ struct JourneyMapView: View {
                 .padding()
                 .padding(.bottom, 40)
             }
+    }
+
+    /// One stop, with a button that finds its provider on the map (build 27).
+    private func stopRow(_ row: FlightBoardRow, journey: Journey, isCurrent: Bool) -> some View {
+        let selected = selectedLeg == row.id
+        let highlight: Color = selected ? AvalonPalette.gold.opacity(0.12) : .clear
+        return HStack(alignment: .top, spacing: 6) {
+            NavigationLink(value: row.id) {
+                JourneyStopView(row: row, isCurrent: isCurrent)
+            }
+            .buttonStyle(.plain)
+            // Opening a stop works on its own journey.
+            .simultaneousGesture(TapGesture().onEnded { model.selectJourney(journeyId) })
+            if hasAddress(journey, row) {
+                Button {
+                    withAnimation { selectedLeg = row.id }
+                } label: {
+                    Image(systemName: selected ? "mappin.circle.fill" : "mappin.circle").font(.title3)
+                }
+                .accessibilityLabel("Show on the map")
+            }
+        }
+        .padding(.horizontal, 6)
+        .background(highlight, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func hasAddress(_ journey: Journey, _ row: FlightBoardRow) -> Bool {
