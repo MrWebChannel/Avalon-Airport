@@ -2,6 +2,14 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 28 · 2026-12-09 · Claude
+
+Fixes for what showed on the iPad in build 27:
+- **Orbit dots fell out of the picture** in a column below it. They're drawn in one layer the size of the Orbit again, inside their tracks.
+- **Duplicate rows and dots** ("Trust Rewrite" twice, several B2s): waiting actions in different journeys shared an id (every journey has a "BP-2"), so one journey's row was drawn in another's place. Ids now include the journey. This was older than build 27, but the new Orbit made it obvious.
+- **Stops map said "No provider addresses yet"** for journeys you'd already started: the app found the stored older copy of the hub first, which has no addresses, and stopped there. It now takes the address from whichever copy has one.
+- Tests for both data fixes.
+
 ## Build 27 · 2026-12-09 · Claude
 
 - **Stops: a map of the providers.** Under the list in portrait, beside it in landscape. Pins are numbered by leg and coloured by status (two legs at one firm share a pin, "1·4"); Arrive places show with their circle. Tap a pin to highlight its stop; tap the pin button on a stop to find it on the map.

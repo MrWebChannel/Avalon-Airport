@@ -128,7 +128,8 @@ public final class FlightTower {
         // Build 27: provider addresses for the Stops map.
         let allAirlines = packages.flatMap { $0.airlines }
         for i in state.journey.airlines.indices where state.journey.airlines[i].address == nil {
-            if let found = allAirlines.first(where: { $0.id == state.journey.airlines[i].id }), let address = found.address {
+            // Build 28: a stored older copy of a hub may list the airline without an address; use any that has one.
+            if let found = allAirlines.first(where: { $0.id == state.journey.airlines[i].id && $0.address != nil }), let address = found.address {
                 state.journey.airlines[i].address = address
             }
         }

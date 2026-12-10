@@ -111,8 +111,13 @@ public struct OrbitView: View {
                 ringLabels(rx: rx, ry: ry, band: band, center: center)
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
                     let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-                    dotLayer(rx: rx, ry: ry, side: min(rx, ry) * 2, center: center, time: t)
+                    // Build 28: one layer the size of the view, so every dot is placed in the same space.
+                    ZStack(alignment: .topLeading) {
+                        dotLayer(rx: rx, ry: ry, side: min(rx, ry) * 2, center: center, time: t)
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                 }
+                .frame(width: geo.size.width, height: geo.size.height)
                 hub(size: min(rx, ry) * 0.42).position(center)
             }
         }
@@ -156,33 +161,39 @@ public struct OrbitView: View {
 
     @ViewBuilder private func dotLayer(rx: CGFloat, ry: CGFloat, side: CGFloat, center: CGPoint, time: Double) -> some View {
         let d = max(side * 0.075, 22)
+        // Trails first (underneath), then the dots, all as siblings in the same layer.
         ForEach(dots) { dot in
-            let home = homeDegrees(dot)
-            let sway = { (at: Double) in home + 7 * sin(at * speed(dot) + phase(dot)) }
-            ZStack {
-                // The trail: where the dot just was.
-                ForEach(0..<trail(dot), id: \.self) { k in
-                    let past = reduceMotion ? home - Double(k + 1) * 4 : sway(time - Double(k + 1) * 0.18)
-                    Circle()
-                        .fill(OrbitColors.journey(dot.journeyIndex).opacity(0.45 - Double(k) * 0.1))
-                        .frame(width: d * (0.5 - CGFloat(k) * 0.08), height: d * (0.5 - CGFloat(k) * 0.08))
-                        .position(point(dot.ring, degrees: past, rx: rx, ry: ry, center: center))
-                }
-                Button {
-                    onSelect?(dot.id)
-                } label: {
-                    Text(dot.label)
-                        .font(.system(size: d * 0.36, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .frame(width: d, height: d)
-                        .background(OrbitColors.journey(dot.journeyIndex), in: Circle())
-                        .overlay(Circle().stroke(dot.id == selectedId ? Color.white : Color.clear, lineWidth: 3).padding(-4))
-                }
-                .buttonStyle(.plain)
-                .position(point(dot.ring, degrees: reduceMotion ? home : sway(time), rx: rx, ry: ry, center: center))
-                .accessibilityLabel("\(dot.label), \(dot.legsToLand) legs to land, \(dot.ring.title), waiting \(Int(dot.waitingDays)) days")
+            ForEach(0..<trail(dot), id: \.self) { k in
+                Circle()
+                    .fill(OrbitColors.journey(dot.journeyIndex).opacity(0.45 - Double(k) * 0.1))
+                    .frame(width: d * (0.5 - CGFloat(k) * 0.08), height: d * (0.5 - CGFloat(k) * 0.08))
+                    .position(point(dot.ring, degrees: trailDegrees(dot, k, time), rx: rx, ry: ry, center: center))
             }
         }
+        ForEach(dots) { dot in
+            Button {
+                onSelect?(dot.id)
+            } label: {
+                Text(dot.label)
+                    .font(.system(size: d * 0.36, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: d, height: d)
+                    .background(OrbitColors.journey(dot.journeyIndex), in: Circle())
+                    .overlay(Circle().stroke(dot.id == selectedId ? Color.white : Color.clear, lineWidth: 3).padding(-4))
+            }
+            .buttonStyle(.plain)
+            .position(point(dot.ring, degrees: swayDegrees(dot, time), rx: rx, ry: ry, center: center))
+            .accessibilityLabel("\(dot.label), \(dot.legsToLand) legs to land, \(dot.ring.title), waiting \(Int(dot.waitingDays)) days")
+        }
+    }
+
+    private func swayDegrees(_ dot: OrbitDot, _ time: Double) -> Double {
+        let home = homeDegrees(dot)
+        return reduceMotion ? home : home + 7 * sin(time * speed(dot) + phase(dot))
+    }
+
+    private func trailDegrees(_ dot: OrbitDot, _ k: Int, _ time: Double) -> Double {
+        reduceMotion ? homeDegrees(dot) - Double(k + 1) * 4 : swayDegrees(dot, time - Double(k + 1) * 0.18)
     }
 
     private func hub(size: CGFloat) -> some View {

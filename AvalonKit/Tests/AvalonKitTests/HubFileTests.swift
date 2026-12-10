@@ -186,3 +186,23 @@ final class ProviderAddressTests: XCTestCase {
         XCTAssertNotNil(old.journey.airlines.first?.address)
     }
 }
+
+// Build 28: regressions seen on the iPad.
+final class Build28RegressionTests: XCTestCase {
+    func testWaitingActionIdsAreUniqueAcrossJourneys() {
+        let journeys = DemoJourneys.make(captainName: "Kole").map(\.journey)
+        let ids = journeys.flatMap { $0.waitingActions() }.map(\.id)
+        XCTAssertEqual(ids.count, Set(ids).count, "duplicate ids put the same row and dot on the Orbit twice")
+    }
+
+    func testAddressComesFromAnyPackageThatHasIt() throws {
+        let pkg = SampleCatalog.protectedEstate
+        var stale = pkg
+        for i in stale.airlines.indices { stale.airlines[i].address = nil }
+        let template = try XCTUnwrap(pkg.journeyTemplates.first)
+        let tower = FlightTower.create(from: template, in: stale,
+                                       captain: TowerMember(id: "M-CAP", displayName: "Demo", role: .captain), start: Date())
+        tower.backfillExpectedDeliverables(from: [stale, pkg])
+        XCTAssertNotNil(tower.journey.airlines.first?.address, "a stored older copy listed first must not block it")
+    }
+}

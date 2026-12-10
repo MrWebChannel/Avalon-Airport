@@ -22,7 +22,9 @@ public enum BTS3Ring: String, Codable, CaseIterable, Sendable {
 
 /// Something a journey is waiting for right now.
 public struct WaitingAction: Identifiable, Hashable, Sendable {
-    public var id: String { boardingPassId }
+    /// Build 28: journey + boarding pass. Boarding pass ids ("BP-2") repeat across journeys, so the id alone
+    /// made different journeys' actions collide (duplicate rows and dots on the Orbit).
+    public var id: String { "\(journeyId)/\(boardingPassId)" }
     public var journeyId: String
     public var boardingPassId: String
     public var code: String
