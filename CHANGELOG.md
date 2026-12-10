@@ -2,6 +2,13 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 29 · 2026-12-09 · Claude
+
+Documentation and versions only; no app behaviour changes.
+- **Domain model v0.8** (`spec/domain-model.md`) brought in line with the code from builds 21 to 28: version history; quizzes graded by the Engine; course as journey shown by the demo; Orbit picture (tilted elliptical tracks, drift) and `WaitingAction` ids; Flight Builder tiles (names, Arrive), the deliverable rule, authorization and arrival Forms, `Flight.waypoints`; fog from missed arrivals and the briefing panels; Objects list now names Waypoint deliverables, FlightWaypoint, BusinessAddress, `expectedDeliverables`, JourneyStep deliverables, the Flight Builder and Watch types, and what the app derives (instruments, advisories); Passport fields for media, quizzes and arrivals.
+- Versions: `core` 0.14.0 (AvalonKit changed in builds 17 to 28 without a bump) and `schema` 0.8 to match the domain model (AGENTS.md: schema changes with the data model). Every field added since 0.6 is optional, so 0.6 files still load; nothing compares schema versions when loading.
+- Miro: domain model diagram v0.8, interaction map and Bot-Board updated.
+
 ## Build 28 · 2026-12-09 · Claude
 
 Fixes for what showed on the iPad in build 27:
