@@ -68,13 +68,15 @@ public struct PassportRequest: Hashable, Sendable {
     public var ref: PassportRef?
     public var media: FormMedia?
     public var questions: [FormQuestion]?
+    /// Build 26: a place to arrive at.
+    public var arrival: ArrivalSpec?
 
     public init(kind: Kind, engineId: String, ruleId: String, title: String, prompt: String? = nil,
                 stampId: String, stampTitle: String, ref: PassportRef?,
-                media: FormMedia? = nil, questions: [FormQuestion]? = nil) {
+                media: FormMedia? = nil, questions: [FormQuestion]? = nil, arrival: ArrivalSpec? = nil) {
         self.kind = kind; self.engineId = engineId; self.ruleId = ruleId; self.title = title; self.prompt = prompt
         self.stampId = stampId; self.stampTitle = stampTitle; self.ref = ref
-        self.media = media; self.questions = questions
+        self.media = media; self.questions = questions; self.arrival = arrival
     }
 }
 
@@ -101,6 +103,11 @@ public struct PassportForm: Codable, Identifiable, Hashable, Sendable {
     public var quizUsedIds: [String]?
     public var quizLocked: Bool?
     public var quizPassed: Bool?
+    /// Build 26, arrival Forms: the place, the appointment time the person set (the check is armed around
+    /// it), and when the phone noticed them arrive (they still confirm; that yes is the Stamp).
+    public var arrival: ArrivalSpec?
+    public var appointmentAt: Date?
+    public var arrivedAt: Date?
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
     public init(id: String, ruleId: String, engineId: String, title: String, prompt: String, stampId: String, stampTitle: String, ref: PassportRef? = nil, requestedAt: Date, status: PassportFormStatus, answeredAt: Date? = nil, note: String? = nil, media: FormMedia? = nil, questions: [FormQuestion]? = nil, answers: [String: String]? = nil) {

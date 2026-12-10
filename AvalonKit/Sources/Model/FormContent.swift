@@ -54,3 +54,63 @@ public struct FormQuestion: Codable, Hashable, Identifiable, Sendable {
         self.id = id; self.ask = ask; self.choices = choices
     }
 }
+
+// MARK: - Arrival (build 26)
+
+/// A place the person should arrive at (a doctor's office, a concert venue). The phone watches a circle
+/// around it and, on arrival inside the time window, asks the person to confirm. Location only ever asks;
+/// the person's yes is the Stamp. No location trail is kept or sent anywhere.
+public struct ArrivalSpec: Codable, Hashable, Sendable {
+    public var address: String
+    public var latitude: Double?
+    public var longitude: Double?
+    /// How close counts as arrived. 200 m by default (iOS is reliable from about 150 m).
+    public var radiusMeters: Int
+    /// The check is armed this many minutes either side of the appointment time: 30-minute steps, up to 4 hours.
+    public var windowMinutes: Int
+
+    public static let radiusChoices = [200, 500, 1000]
+    public static let windowChoices = Array(stride(from: 30, through: 240, by: 30))
+
+    public init(address: String, latitude: Double? = nil, longitude: Double? = nil, radiusMeters: Int = 200,
+                windowMinutes: Int = 60) {
+        self.address = address; self.latitude = latitude; self.longitude = longitude
+        self.radiusMeters = radiusMeters; self.windowMinutes = min(max(windowMinutes, 30), 240)
+    }
+
+    public var hasLocation: Bool { latitude != nil && longitude != nil }
+
+    /// "1 h 30 min"
+    public static func windowLabel(_ minutes: Int) -> String {
+        let h = minutes / 60, m = minutes % 60
+        switch (h, m) {
+        case (0, _): return "\(m) min"
+        case (_, 0): return "\(h) h"
+        default: return "\(h) h \(m) min"
+        }
+    }
+
+    /// When the check is armed: the appointment time ± the window, or, with no appointment time set, the
+    /// whole day the leg is due. nil when neither is known.
+    public func window(appointment: Date?, legDue: Date?, calendar: Calendar = .current) -> DateInterval? {
+        if let appointment {
+            let span = TimeInterval(windowMinutes * 60)
+            return DateInterval(start: appointment.addingTimeInterval(-span), end: appointment.addingTimeInterval(span))
+        }
+        guard let legDue else { return nil }
+        return calendar.dateInterval(of: .day, for: legDue)
+    }
+}
+
+public extension PassportForm {
+    /// The arrival check's window for this Form (see `ArrivalSpec.window`).
+    func arrivalWindow(legDue: Date?) -> DateInterval? {
+        arrival?.window(appointment: appointmentAt, legDue: legDue)
+    }
+
+    /// Still unconfirmed after its window closed: shown as fog on the leg.
+    func arrivalMissed(legDue: Date?, now: Date = Date()) -> Bool {
+        guard arrival != nil, status == .pending, let w = arrivalWindow(legDue: legDue) else { return false }
+        return now > w.end
+    }
+}

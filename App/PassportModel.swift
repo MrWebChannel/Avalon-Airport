@@ -31,10 +31,11 @@ extension AppModel {
         var changed = false
         for request in towers.flatMap({ $0.passportRequests() }) {
             let added = passport.receive(request, at: now)
-            if let form = added.form { newForm = newForm ?? form; changed = true }
+            // Arrival Forms (build 26) wait for the person to arrive; they don't pop up on their own.
+            if let form = added.form { if form.arrival == nil { newForm = newForm ?? form }; changed = true }
         }
         if awardPassport() { changed = true }
-        if changed { savePassport() }
+        if changed { savePassport(); refreshArrivals() }
         // Shown a moment later, so a sheet that is closing (such as Update status) is gone first.
         if presentedFormId == nil, let newForm {
             Task { @MainActor in
@@ -123,7 +124,7 @@ extension AppModel {
     func postponeForm() { presentedFormId = nil }
 
     private func presentNextForm(after id: String) {
-        presentedFormId = passport.pendingForms.first { $0.id != id }?.id
+        presentedFormId = passport.pendingForms.first { $0.id != id && ($0.arrival == nil || $0.arrivedAt != nil) }?.id
     }
 
     // MARK: Manifest

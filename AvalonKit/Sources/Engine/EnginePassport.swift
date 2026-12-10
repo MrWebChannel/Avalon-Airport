@@ -17,7 +17,8 @@ public extension EngineRunner {
                                                prompt: rule.prompt, stampId: rule.stamp,
                                                stampTitle: rule.stampTitle ?? rule.title, ref: ref,
                                                media: rule.media,
-                                               questions: rule.quiz.map { $0.draw().map(\.formQuestion) } ?? rule.questions))
+                                               questions: rule.quiz.map { $0.draw().map(\.formQuestion) } ?? rule.questions,
+                                               arrival: rule.arrival))
                 }
             }
             for rule in rules.stamps ?? [] {

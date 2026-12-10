@@ -53,6 +53,8 @@ struct AppShell: View {
                 // The Lounge tab checks every few seconds on its own while it is open.
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }
+                    // Build 26: opened from an arrival notification? Bring up that Form.
+                    model.presentArrivedForm()
                     while !Task.isCancelled {
                         await jet.check()
                         do { try await Task.sleep(for: .seconds(JetStreamConfig.backgroundCheckSeconds)) } catch { return }

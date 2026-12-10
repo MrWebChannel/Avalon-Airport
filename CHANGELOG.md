@@ -2,6 +2,15 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 26 · 2026-12-09 · Claude
+
+- **Arrival checks (geofence).** A new **Arrive** tile (map pin) in the Flight Builder: enter the address, tap **Find on the map** (map preview with the circle), pick how close counts (200 m, 500 m or 1 km) and the **time window**: 30 minutes to 4 hours, in 30-minute steps, either side of the appointment. It delivers "Arrival verified".
+- **On the journey:** the arrival Form doesn't pop up when the flight departs. On the leg card it shows the address and **Set appointment time**; the check is armed for that time ± the window (or all day on the due day if no time is set). Arriving within range inside the window sends a "You've arrived" notification and opens the Form; the person's yes is the Stamp. Location never stamps on its own, never leaves the phone, and no trail is kept.
+- **Missed arrivals are fog:** still unconfirmed after the window closes, the leg's Altitude fog reads "Arrival not confirmed at <address>", and the leg card says so in red. It can still be confirmed late.
+- Avalon now asks for location permission the first time an arrival check is armed (While Using, then Always so it works with the app closed).
+- Spec: new section "Arrival checks". Core unchanged, schema 0.6 (new fields optional).
+- **Test (simulator):** Flight Builder → new flight → waypoint → **Arrive** tile → address (e.g. Apple Park, 1 Apple Park Way, Cupertino) → Find on the map → Send to Captain → approve it (Hub → Review a flight a pilot sent) → start the journey from the Hub → mark its flight departed in the Tower. On the leg card tap **Set appointment time**. Then in the Simulator menu: **Features → Location → Custom Location** and enter the same coordinates; the notification and Form appear. Allow location when asked.
+
 ## Build 25 · 2026-12-08 · Claude
 
 - **Naming settled:** a Journey is made of **legs** (one Flight each, one service from one airline; the dots on the Route map); a Flight is made of **waypoints**; each waypoint delivers something, so every leg delivers.

@@ -20,6 +20,7 @@ extension DraftActionKind {
         case .quiz: return "checklist"
         case .authorize: return "key.fill"
         case .verify: return "checkmark.seal.fill"
+        case .arrive: return "mappin.and.ellipse"
         }
     }
 }

@@ -233,7 +233,8 @@ public final class EngineRunner {
         let ref = Self.ref(for: base.boardingPass, in: base.journey)
         if let formId = ask.form, let rule = engine.passport?.form(formId) {
             return PassportRequest(kind: .form, engineId: engine.id, ruleId: rule.id, title: rule.title, prompt: rule.prompt,
-                                   stampId: rule.stamp, stampTitle: rule.stampTitle ?? rule.title, ref: ref)
+                                   stampId: rule.stamp, stampTitle: rule.stampTitle ?? rule.title, ref: ref,
+                                   arrival: rule.arrival)
         }
         if let stampId = ask.stamp, !stampId.isEmpty {
             let title = ask.title ?? stampId

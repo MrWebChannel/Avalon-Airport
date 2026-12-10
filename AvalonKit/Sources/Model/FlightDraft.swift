@@ -5,7 +5,7 @@ import Foundation
 // the Captain approves it into a Hub (the HCS hub for now).
 
 public enum DraftActionKind: String, Codable, CaseIterable, Sendable {
-    case ask, media, document, answers, quiz, authorize, verify
+    case ask, media, document, answers, quiz, authorize, verify, arrive
 
     public var name: String {
         switch self {
@@ -16,6 +16,7 @@ public enum DraftActionKind: String, Codable, CaseIterable, Sendable {
         case .quiz: return "Quiz"
         case .authorize: return "Request authorization"
         case .verify: return "Verify (stamp)"
+        case .arrive: return "Arrive (location)"
         }
     }
     /// What it leaves behind once done.
@@ -28,6 +29,7 @@ public enum DraftActionKind: String, Codable, CaseIterable, Sendable {
         case .quiz: return "Quiz passed"
         case .authorize: return "Authorization given"
         case .verify: return "Verified"
+        case .arrive: return "Arrival verified"
         }
     }
 }
@@ -79,6 +81,8 @@ public struct DraftAction: Codable, Hashable, Identifiable, Sendable {
     public var quiz: QuizSpec?
     /// Request authorization: who must answer (a human role).
     public var authorizer: String?
+    /// Arrive (build 26): the place, how close counts, and the time window around the appointment.
+    public var arrival: ArrivalSpec?
 
     public init(id: String = UUID().uuidString, kind: DraftActionKind, prompt: String? = nil, media: FormMedia? = nil,
                 documentURL: String? = nil, quiz: QuizSpec? = nil, authorizer: String? = nil) {
@@ -92,6 +96,10 @@ public struct DraftAction: Codable, Hashable, Identifiable, Sendable {
         case .media: return DraftAction(kind: kind, media: FormMedia(type: .video, url: "https://", require: .played))
         case .quiz: return DraftAction(kind: kind, quiz: QuizSpec())
         case .authorize: return DraftAction(kind: kind, prompt: "Approve the next step", authorizer: "Captain")
+        case .arrive:
+            var a = DraftAction(kind: kind)
+            a.arrival = ArrivalSpec(address: "")
+            return a
         default: return DraftAction(kind: kind)
         }
     }
@@ -104,6 +112,7 @@ public struct DraftAction: Codable, Hashable, Identifiable, Sendable {
         case .document: return (documentURL ?? "").count < 10
         case .quiz: return quiz?.bank.contains { $0.ask.trimmingCharacters(in: .whitespaces).isEmpty } ?? true
         case .authorize: return false
+        case .arrive: return !(arrival?.hasLocation ?? false)
         }
     }
 }
