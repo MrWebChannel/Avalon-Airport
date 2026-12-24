@@ -13,10 +13,13 @@ struct InboxView: View {
     @State private var importing = false
     @State private var rejecting: Proposal?
     @State private var rejectNote = ""
+    @State private var newAuthority = false
 
     var body: some View {
         List {
-            Section("Waiting for you") {
+            // Build 31: authority requests first; they expire.
+            AuthorityInboxSection()
+            Section("Proposals waiting for you") {
                 if model.pending.isEmpty { Text("Nothing to review").foregroundStyle(.secondary) }
                 ForEach(model.pending) { p in
                     VStack(alignment: .leading, spacing: 6) {
@@ -38,8 +41,11 @@ struct InboxView: View {
         }
         .navigationTitle("Inbox")
         .toolbar {
+            Button { newAuthority = true } label: { Label("Request authority", systemImage: "key") }
+                .disabled(model.journey == nil)
             Button { importing = true } label: { Label("Import .avj", systemImage: "square.and.arrow.down") }
         }
+        .sheet(isPresented: $newAuthority) { NewAuthorityRequestView() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.avalonManifest, .yaml, .plainText, .data]) { result in
             if case .success(let url) = result { model.importManifest(from: url) }
         }
@@ -226,6 +232,8 @@ struct TowerSettingsView: View {
             Section("Version") {
                 Text(SplashView.versionLine).font(.footnote.monospaced())
             }
+            AppearanceSettingsSection()
+            AdvisorySettingsSection()
             if let journey = model.journey {
                 Section("Acting as") {
                     Picker("Member", selection: $model.actingMemberId) {
@@ -437,5 +445,58 @@ struct AtlasView: View {
             }
         }
         .navigationTitle("Atlas")
+    }
+}
+
+// MARK: - Build 30: appearance and advisory thresholds (this device)
+
+/// Follow the system's light or dark appearance (default), or keep Avalon dark or light.
+/// Instruments stay dark either way.
+enum AppAppearance: String, CaseIterable, Identifiable {
+    case system = "Follow system", dark = "Dark", light = "Light"
+    var id: String { rawValue }
+    static let key = "avalon.appearance"
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .dark: return .dark
+        case .light: return .light
+        }
+    }
+}
+
+struct AppearanceSettingsSection: View {
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
+    var body: some View {
+        Section {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(AppAppearance.allCases) { Text($0.rawValue).tag($0.rawValue) }
+            }
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("The Departures board, Route map, Altitude chart and dials, Orbit, leg cards and the Flight Builder stay dark, like a cockpit display.")
+        }
+    }
+}
+
+struct AdvisorySettingsSection: View {
+    @AppStorage(AdvisoryThresholds.dueSoonKey) private var dueSoon = AdvisoryThresholds().dueSoonDays
+    @AppStorage(AdvisoryThresholds.outsideHoldingKey) private var holding = AdvisoryThresholds().outsideHoldingDays
+    @AppStorage(AdvisoryThresholds.lowFuelKey) private var fuel = AdvisoryThresholds().lowFuelPercent
+    var body: some View {
+        Section {
+            Stepper("Complex leg due within \(dueSoon) days", value: $dueSoon, in: AdvisoryThresholds.dueSoonRange)
+            Stepper("Outside party holding over \(holding) days", value: $holding, in: AdvisoryThresholds.outsideHoldingRange)
+            Stepper("Low fuel under \(fuel)% of the schedule", value: $fuel, in: AdvisoryThresholds.lowFuelRange, step: 5)
+            Button("Restore defaults") {
+                let d = AdvisoryThresholds()
+                dueSoon = d.dueSoonDays; holding = d.outsideHoldingDays; fuel = d.lowFuelPercent
+            }
+        } header: {
+            Text("Flight advisories")
+        } footer: {
+            Text("When the rule-based advisories on Altitude and the leg cards speak up. They come from these fixed rules, never from AI. Saved on this device.")
+        }
     }
 }

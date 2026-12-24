@@ -101,7 +101,7 @@ A journey may have several waiting actions in different rings at once (for examp
 
 How a waiting action gets its ring (build 14, from `waitingOn`): passenger or document → Inner; airline or another flight → Middle; external → Outer. A Customs step with nothing else holding it → Inner (the Captain's decision). A flight under way with nothing holding it → Middle (the airline is acting). Scheduled legs that haven't started are ahead, not waiting. `legsToLand` counts open legs from this one to the destination.
 
-## Authority and Trust (decided 2026-12-07, planned)
+## Authority and Trust (decided 2026-12-07; authority states in code from build 31, Trust Engine planned)
 
 Avalon accepts agents but keeps humans in the loop: **the human Captain owns every authorization.**
 HITL authority queue: **Human initializes → Agent recommends → Human authorizes → Agent executes → Human verifies.** Every step may also be done by a human.
@@ -111,8 +111,9 @@ HITL authority queue: **Human initializes → Agent recommends → Human authori
 | Track | States | Says |
 |---|---|---|
 | Motion | Initialize → Recommend → Authorize → Execute → Verify → Close | where the flight is |
-| Authority | Requested, Granted, Rejected, Expired | who has let it move |
+| Authority | Initiated, Requested, Granted, Rejected, Expired | who has let it move |
 
+- **Initiated** (added 2026-12-23): started by someone, person or agent, but not yet sent to the human who answers. **Requested**: sent, waiting for that human, with a deadline.
 - Every **authority request names the move it unlocks** (from one motion state to the next), who asked, who may answer, and when it expires.
 - **Any verified entity** (human or agent) may request; **only a human** may grant or reject.
 - **Expired** is set by an Engine when the deadline passes. Engines hold rules; a human still answers.
@@ -131,6 +132,8 @@ authority:
     reason: null                      # set when rejected
     expiresAt: 2026-12-10T17:00:00Z
 ```
+
+**In code (build 31):** `AuthorityRequest` (Model) lives on the leg it unlocks (`BoardingPass.authority`): title, prompt, the move it unlocks (`MotionState` from → to), who asked and whether an agent, who answers (a human role, "Captain" by default), state, reason and note, who answered and when, initiated/requested/answered times, deadline (default 3 days after sending), and the Engine rule it came from. The FlightTower moves it: `initiateAuthority` (anyone) → `sendAuthority` (sets the deadline) → `grantAuthority` / `rejectAuthority` (only a Captain or Co-Captain; rejecting needs one of the three reasons) or `expireAuthority` (on every tick, past the deadline). An Initiated request can be discarded; every other change is an Event (`authority_initiated`, `_requested`, `_granted`, `_rejected`, `_expired`). A built flight's Request authorization tile raises a Requested request on its leg when the flight departs (once per rule), instead of a Passport Form. A Requested request is a waiting action on the **Inner** ring (the Captain answers), adds a hand to the leg's flight level, shows as fog when it expires unanswered or will within a day, and raises the advisory "Authority expiring". Shown in Tower → Inbox (Request authority, waiting, initiated, record) and on leg cards. The motion track itself (a flight's own Initialize → Close state) is still planned; for now `MotionState` only names what a request unlocks.
 
 **Rejection reasons** (the person picks one):
 
@@ -208,6 +211,7 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - **Every waypoint needs a deliverable (build 24):** see "Waypoints deliver".
 - **Publishing (MVP):** a built flight (`FlightDraft`) stays on the builder's device until they send it to a Captain (a YAML file, `*.avflight.yaml`). The Captain opens it (or Hub → Review a flight a pilot sent), reviews every Waypoint and action, picks the Hub and Airport (HCS in the MVP) and approves, or rejects with a reason (no interest, resource conflict, unclear purpose).
 - **Approval (build 19)** adds to that hub package: an Airline for the builder ("<name> (pilot)"), the Flight, a one-step journey template, and a package Engine whose Passport rules hold one Form per action (requested when the flight departs), titled "<waypoint>: <tile>". Quiz answer keys live only in that Engine. A Request authorization tile becomes a Form its authorizer answers (build 24) until the authority track is in code; an Arrive tile becomes an arrival Form (build 26). The Flight keeps the builder's waypoints (`Flight.waypoints`, build 25) and lists one deliverable per tile ("Kickoff: Quiz passed"). Approved flights are kept apart from the hub files and merged in, so a newer shipped HCS file never drops them.
+- **Replies (build 30):** the Captain's decision goes back to the builder as a small YAML file (`*.avreply.yaml`, a `FlightReply`: draft id, decision approved or rejected, reason, optional note, who and when), sent the way the flight came. A rejection carries one of the three reasons (`RejectionReason`: no interest, resource conflict, unclear purpose) and the Captain's note. Opening the file on the builder's device marks the draft approved or rejected and shows the reason and note; the builder fixes it and sends it again.
 - Waypoints are a straight sequence in the MVP (no branches).
 
 ### Quiz rules (decided 2026-12-07)
@@ -247,7 +251,8 @@ A waypoint can carry a place to arrive at (a doctor's office, a concert venue): 
 - **Stops:** the stop list plus a map of providers (portrait: under the list; landscape: beside it). A pin per leg with an address, numbered by leg and coloured by status; legs at one address share a pin ("1·4"); Arrive places show with their circle. Legs without an address (your decisions, outside parties) get no pin.
 - **Route:** the route map plus every leg as a card stacked vertically (landscape: side by side). Collapsed cards show status, who acts next in its ring colour, a Form flag and an advisory flag; the selected one opens to its waypoints, deliverables, Forms and its advisory.
 - **Altitude:** chart and dials, then the briefing: up to three **flight advisories**, the **fog** list (always visible) and the **hands on each leg** (what its flight level is made of).
-- **Flight advisories are rule-based, never AI.** Fixed wording filled with the journey's own names and numbers, on complexity and dates only: (1) a leg at FL4+ due within 10 days; (2) a slipped ETA and the legs that move with it; (3) low fuel: the landing slipped and under 35% of the planned schedule is left; (4) an outside party holding a leg more than 5 days; (5) an arrival due today with no appointment time set. Most urgent first.
+- **Appearance (build 30):** the iPhone/iPad app follows the system's light or dark appearance (Tower → Settings → Appearance: Follow system, Dark or Light). Instruments stay dark in either: Departures board, Route map, Altitude chart and dials, Orbit, leg cards and the Flight Builder. Apple TV and Apple Watch stay dark.
+- **Flight advisories are rule-based, never AI.** Fixed wording filled with the journey's own names and numbers, on complexity and dates only: (1) a leg at FL4+ due within 10 days; (2) a slipped ETA and the legs that move with it; (3) low fuel: the landing slipped and under 35% of the planned schedule is left; (4) an outside party holding a leg more than 5 days; (5) an arrival due today with no appointment time set. Most urgent first. **Thresholds (build 30)** are adjustable per device in Tower → Settings → Flight advisories: due soon 3 to 30 days (default 10), outside holding 1 to 21 days (default 5), low fuel 10 to 60% (default 35).
 - **Orbit:** broad coloured tracks shaped as tilted ellipses that fill the space. A dot sits in its ring's track at its legs-to-land angle (LAND at the top) and sways along the track: faster, with a longer trail, the longer the action has waited. Reduce Motion: still dots, trail only.
 
 ## Journey instruments: Altitude v2 (decided 2026-12-08; in code from build 20)

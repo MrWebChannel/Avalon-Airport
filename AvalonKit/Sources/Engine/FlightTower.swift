@@ -513,6 +513,8 @@ public final class FlightTower {
     public func tick(trigger: EngineTrigger = .onSchedule) -> [Finding] {
         let now = clock()
         var all: [Finding] = []
+        // Build 31: unanswered authority requests expire at their deadline.
+        expireAuthority(now: now)
         for bp in journey.boardingPasses where !bp.status.isTerminal {
             let current = journey.boardingPass(bp.id) ?? bp
             let result = runner.run(EngineContext(trigger: trigger, now: now, journey: journey, boardingPass: current))
