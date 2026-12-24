@@ -22,15 +22,42 @@ struct Advisory: Identifiable, Hashable {
     var rank: Int
 }
 
+/// Build 30: the advisory thresholds. Defaults as in build 27; the Captain can change them in
+/// Tower → Settings → Flight advisories (stored on this device).
+struct AdvisoryThresholds: Equatable {
+    /// A leg at FL4+ due within this many days.
+    var dueSoonDays = 10
+    /// An outside party holding a leg longer than this many days.
+    var outsideHoldingDays = 5
+    /// Fuel needle below this percentage of the planned schedule counts as low.
+    var lowFuelPercent = 35
+
+    static let dueSoonKey = "avalon.advisory.dueSoonDays"
+    static let outsideHoldingKey = "avalon.advisory.outsideHoldingDays"
+    static let lowFuelKey = "avalon.advisory.lowFuelPercent"
+    static let dueSoonRange = 3...30
+    static let outsideHoldingRange = 1...21
+    static let lowFuelRange = 10...60
+
+    /// What this device uses: the Captain's settings, or the defaults.
+    static var current: AdvisoryThresholds {
+        let d = UserDefaults.standard
+        var t = AdvisoryThresholds()
+        if d.object(forKey: dueSoonKey) != nil { t.dueSoonDays = d.integer(forKey: dueSoonKey) }
+        if d.object(forKey: outsideHoldingKey) != nil { t.outsideHoldingDays = d.integer(forKey: outsideHoldingKey) }
+        if d.object(forKey: lowFuelKey) != nil { t.lowFuelPercent = d.integer(forKey: lowFuelKey) }
+        return t
+    }
+}
+
 enum JourneyAdvisor {
-    /// Thresholds (days), kept in one place so they're easy to change.
-    static let dueSoonDays = 10
-    /// Fuel needle below this (of the planned schedule left) counts as low.
-    static let lowFuelFraction = 0.35
-    static let outsideHoldingDays = 5
 
     static func advisories(journey: Journey, instruments: JourneyInstruments, forms: [PassportForm],
+                           thresholds: AdvisoryThresholds = .current,
                            now: Date = Date(), calendar: Calendar = .current) -> [Advisory] {
+        let dueSoonDays = thresholds.dueSoonDays
+        let outsideHoldingDays = thresholds.outsideHoldingDays
+        let lowFuelFraction = Double(thresholds.lowFuelPercent) / 100
         func days(_ from: Date, _ to: Date) -> Int {
             calendar.dateComponents([.day], from: calendar.startOfDay(for: from), to: calendar.startOfDay(for: to)).day ?? 0
         }

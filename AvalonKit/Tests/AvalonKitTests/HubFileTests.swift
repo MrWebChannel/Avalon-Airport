@@ -206,3 +206,17 @@ final class Build28RegressionTests: XCTestCase {
         XCTAssertNotNil(tower.journey.airlines.first?.address, "a stored older copy listed first must not block it")
     }
 }
+
+// Build 30: the Captain's reply to a built flight.
+final class FlightReplyTests: XCTestCase {
+    func testReplyRoundTripsAndIsNotADraft() throws {
+        let reply = FlightReply(draftId: "D-1", flightTitle: "Onboarding", decision: .rejected,
+                                reason: .unclearPurpose, note: "Say what the kickoff delivers",
+                                answeredBy: "Kole", answeredAt: Date(timeIntervalSince1970: 1_800_000_000))
+        let text = try reply.yaml()
+        XCTAssertEqual(try FlightReply.fromYAML(text), reply)
+        XCTAssertThrowsError(try FlightDraft.fromYAML(text), "a reply file must not open as a flight to review")
+        let draft = FlightDraft(title: "Onboarding", author: "Pat", createdAt: Date(), updatedAt: Date())
+        XCTAssertThrowsError(try FlightReply.fromYAML(try draft.yaml()), "a flight file must not open as a reply")
+    }
+}

@@ -5,12 +5,6 @@ import YAML
 // Build 19: the Captain reviews a flight a Pilot or Brigadier built, then approves it into a hub (the HCS
 // hub in the MVP) or rejects it with a reason. Nothing joins a hub without the Captain's yes.
 
-enum RejectionReason: String, CaseIterable, Identifiable {
-    case noInterest = "No interest"
-    case resourceConflict = "Resource conflict"
-    case unclearPurpose = "Unclear purpose"
-    var id: String { rawValue }
-}
 
 struct FlightReviewView: View {
     @Environment(AppModel.self) private var model
@@ -19,6 +13,10 @@ struct FlightReviewView: View {
     @State private var hubId = ""
     @State private var airportId = ""
     @State private var rejecting = false
+    /// Build 30: the reason picked, then a note and the reply file to send back.
+    @State private var replyReason: RejectionReason?
+    @State private var replyNote = ""
+    @State private var replyFile: ShareItem?
 
     private var hcs: HubFile? { model.hubs.files.first { $0.id == SampleCatalog.hcsIdentity.id } ?? model.hubs.files.first }
 
@@ -80,7 +78,9 @@ struct FlightReviewView: View {
                     Button {
                         guard let file = hcs else { return }
                         model.infoMessage = model.hubs.approve(draft, fileId: file.id, hubId: hubId, airportId: airportId)
-                        dismiss()
+                        // Build 30: let the builder know.
+                        sendReply(FlightReply(draftId: draft.id, flightTitle: draft.title, decision: .approved,
+                                              answeredBy: captainName, answeredAt: Date()))
                     } label: { Label("Approve", systemImage: "checkmark.seal.fill").bold() }
                     .disabled(hubId.isEmpty || airportId.isEmpty || !draft.emptyWaypoints.isEmpty)
                 }
@@ -88,11 +88,44 @@ struct FlightReviewView: View {
         }
         .confirmationDialog("Why are you rejecting this flight?", isPresented: $rejecting, titleVisibility: .visible) {
             ForEach(RejectionReason.allCases) { reason in
-                Button(reason.rawValue) {
-                    model.infoMessage = "\(draft.title) rejected: \(reason.rawValue.lowercased())"
-                    dismiss()
+                Button(reason.rawValue) { replyReason = reason }
+            }
+        }
+        // Build 30: a rejection goes back to the builder with its reason and an optional note.
+        .sheet(item: $replyReason) { reason in
+            NavigationStack {
+                Form {
+                    Section {
+                        Text(reason.rawValue).font(.headline)
+                        Text(reason.meaning).font(.callout).foregroundStyle(.secondary)
+                    } header: { Text("Reason") }
+                    Section {
+                        TextField("What would make it work? (optional)", text: $replyNote, axis: .vertical)
+                            .lineLimit(3...6)
+                    } header: { Text("Note to \(draft.author)") } footer: {
+                        Text("Avalon makes a small reply file; send it to \(draft.author) the way the flight came (Messages, email, AirDrop). Opening it marks their draft so they can fix it and send it again.")
+                    }
+                }
+                .navigationTitle("Reject flight")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Back") { replyReason = nil } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Reject and reply") {
+                            let note = replyNote.trimmingCharacters(in: .whitespacesAndNewlines)
+                            model.infoMessage = "\(draft.title) rejected: \(reason.rawValue.lowercased())"
+                            replyReason = nil
+                            sendReply(FlightReply(draftId: draft.id, flightTitle: draft.title, decision: .rejected,
+                                                  reason: reason, note: note.isEmpty ? nil : note,
+                                                  answeredBy: captainName, answeredAt: Date()))
+                        }
+                    }
                 }
             }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(item: $replyFile, onDismiss: { dismiss() }) { item in
+            ShareSheetView(url: item.url, note: "Send this reply to \(draft.author) the way the flight came (Messages, email or AirDrop). Opening it marks their draft.")
         }
         .onAppear {
             guard hubId.isEmpty, let file = hcs, let first = file.hubs.first else { return }
@@ -103,6 +136,23 @@ struct FlightReviewView: View {
             if let file = hcs, !file.airports(in: new).contains(where: { $0.id == airportId }) {
                 airportId = file.airports(in: new).first?.id ?? ""
             }
+        }
+    }
+
+    private var captainName: String {
+        model.journey?.members.first { $0.role == .captain }?.displayName ?? "Captain"
+    }
+
+    /// Writes the reply file and opens the share sheet; closing it closes the review.
+    private func sendReply(_ reply: FlightReply) {
+        do {
+            let safe = draft.title.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression)
+            let url = URL.temporaryDirectory.appending(path: "\(safe.isEmpty ? "flight" : safe)-reply.avreply.yaml")
+            try reply.yaml().write(to: url, atomically: true, encoding: .utf8)
+            replyFile = ShareItem(url: url)
+        } catch {
+            model.errorMessage = "Couldn't make the reply file: \(error.localizedDescription)"
+            dismiss()
         }
     }
 

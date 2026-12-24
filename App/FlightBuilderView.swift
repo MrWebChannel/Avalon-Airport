@@ -86,8 +86,12 @@ struct FlightDraftsView: View {
                         NavigationLink { FlightBuilderView(draftId: d.id) } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(d.title).font(.headline)
-                                Text("\(d.waypoints.count) waypoints · \(d.actionCount) deliverables · \(d.status == .sent ? "sent" : "draft")")
+                                Text("\(d.waypoints.count) waypoints · \(d.actionCount) deliverables · \(d.status.label)")
                                     .font(.caption).foregroundStyle(.secondary)
+                                if d.status == .rejected, let r = d.reply {
+                                    Text("Rejected: \(r.reason?.rawValue ?? "no reason")\(r.note.map { " · \($0)" } ?? "")")
+                                        .font(.caption).foregroundStyle(.red).lineLimit(2)
+                                }
                             }
                         }
                     }
@@ -165,6 +169,8 @@ struct FlightBuilderView: View {
         }
         .onAppear(perform: reload)
         .onDisappear { abandonPending() }
+        // Build 30: the builder's canvas is an instrument; it stays dark in light mode.
+        .environment(\.colorScheme, .dark)
         .onChange(of: draft) { _, new in if let new { model.drafts.update(new) } }
         .sheet(item: $editing) { edit in
             NavigationStack { editor(edit) }
@@ -234,8 +240,9 @@ struct FlightBuilderView: View {
 
     private func header(_ d: FlightDraft) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("FLIGHT BUILDER · \(d.status == .sent ? "SENT" : "DRAFT, ON THIS DEVICE")")
+            Text("FLIGHT BUILDER · \(d.status == .draft ? "DRAFT, ON THIS DEVICE" : d.status.label.uppercased())")
                 .font(.caption2.bold()).foregroundStyle(.white.opacity(0.6))
+            if let reply = d.reply { ReplyBanner(reply: reply) }
             TextField("Flight name", text: Binding(get: { draft?.title ?? "" }, set: { draft?.title = $0 }))
                 .font(.title2.bold())
                 .foregroundStyle(.white)
@@ -680,5 +687,45 @@ struct GapTarget: View {
             .contentShape(Rectangle())
             .dropDestination(for: String.self) { items, _ in onDrop(items) } isTargeted: { targeted = $0 }
             .animation(.easeOut(duration: 0.15), value: targeted)
+    }
+}
+
+// MARK: - Build 30: the Captain's reply
+
+extension FlightDraftStatus {
+    var label: String {
+        switch self {
+        case .draft: return "draft"
+        case .sent: return "sent, waiting for the Captain"
+        case .approved: return "approved"
+        case .rejected: return "rejected"
+        }
+    }
+}
+
+/// What the Captain said, with the reason in plain words and their note. Fix the flight and send it again.
+struct ReplyBanner: View {
+    let reply: FlightReply
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if reply.decision == .approved {
+                Label("\(reply.answeredBy) approved this flight \(reply.answeredAt.formatted(date: .abbreviated, time: .omitted)).",
+                      systemImage: "checkmark.seal.fill")
+                    .font(.caption.bold()).foregroundStyle(AvalonPalette.teal)
+            } else {
+                Label("\(reply.answeredBy) rejected it: \(reply.reason?.rawValue ?? "no reason given")", systemImage: "xmark.seal.fill")
+                    .font(.caption.bold()).foregroundStyle(AvalonPalette.red)
+                if let reason = reply.reason {
+                    Text(reason.meaning).font(.caption).foregroundStyle(.white.opacity(0.8))
+                }
+                if let note = reply.note {
+                    Text("\u{201C}\(note)\u{201D}").font(.caption.italic()).foregroundStyle(.white.opacity(0.9))
+                }
+                Text("Change what's needed, then Send to Captain again.").font(.caption2).foregroundStyle(.white.opacity(0.6))
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
     }
 }
