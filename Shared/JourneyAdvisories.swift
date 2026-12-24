@@ -13,6 +13,7 @@ struct Advisory: Identifiable, Hashable {
         case lowFuel = "LOW FUEL"
         case outsideHolding = "OUTSIDE PARTY HOLDING"
         case arrivalToday = "ARRIVAL TODAY"
+        case authorityExpiring = "AUTHORITY EXPIRING"
     }
     var id: String { "\(rule.rawValue)-\(boardingPassId ?? "journey")" }
     var rule: Rule
@@ -98,6 +99,12 @@ enum JourneyAdvisor {
                                         text: "\(w.who) has held \(bp.code) for \(held) days: nudge them, or plan around it.",
                                         rank: 30 - min(held, 20)))
                 }
+            }
+            // 6. Build 31: authority waiting on you that expires within a day.
+            for a in (bp.authority ?? []) where a.expiresSoon(now: now) {
+                out.append(Advisory(rule: .authorityExpiring, boardingPassId: bp.id,
+                                    text: "\(bp.code): \(a.requestedBy) is waiting for your answer on \"\(a.title)\". It expires \(a.expiresAt?.formatted(date: .omitted, time: .shortened) ?? "soon"); grant or reject it in the Inbox.",
+                                    rank: 3))
             }
             // 5. Arrival today with no appointment time.
             for f in forms where f.ref?.boardingPassId == bp.id && f.status == .pending && f.arrival != nil && f.appointmentAt == nil {

@@ -101,7 +101,7 @@ A journey may have several waiting actions in different rings at once (for examp
 
 How a waiting action gets its ring (build 14, from `waitingOn`): passenger or document → Inner; airline or another flight → Middle; external → Outer. A Customs step with nothing else holding it → Inner (the Captain's decision). A flight under way with nothing holding it → Middle (the airline is acting). Scheduled legs that haven't started are ahead, not waiting. `legsToLand` counts open legs from this one to the destination.
 
-## Authority and Trust (decided 2026-12-07, planned)
+## Authority and Trust (decided 2026-12-07; authority states in code from build 31, Trust Engine planned)
 
 Avalon accepts agents but keeps humans in the loop: **the human Captain owns every authorization.**
 HITL authority queue: **Human initializes → Agent recommends → Human authorizes → Agent executes → Human verifies.** Every step may also be done by a human.
@@ -111,8 +111,9 @@ HITL authority queue: **Human initializes → Agent recommends → Human authori
 | Track | States | Says |
 |---|---|---|
 | Motion | Initialize → Recommend → Authorize → Execute → Verify → Close | where the flight is |
-| Authority | Requested, Granted, Rejected, Expired | who has let it move |
+| Authority | Initiated, Requested, Granted, Rejected, Expired | who has let it move |
 
+- **Initiated** (added 2026-12-23): started by someone, person or agent, but not yet sent to the human who answers. **Requested**: sent, waiting for that human, with a deadline.
 - Every **authority request names the move it unlocks** (from one motion state to the next), who asked, who may answer, and when it expires.
 - **Any verified entity** (human or agent) may request; **only a human** may grant or reject.
 - **Expired** is set by an Engine when the deadline passes. Engines hold rules; a human still answers.
@@ -131,6 +132,8 @@ authority:
     reason: null                      # set when rejected
     expiresAt: 2026-12-10T17:00:00Z
 ```
+
+**In code (build 31):** `AuthorityRequest` (Model) lives on the leg it unlocks (`BoardingPass.authority`): title, prompt, the move it unlocks (`MotionState` from → to), who asked and whether an agent, who answers (a human role, "Captain" by default), state, reason and note, who answered and when, initiated/requested/answered times, deadline (default 3 days after sending), and the Engine rule it came from. The FlightTower moves it: `initiateAuthority` (anyone) → `sendAuthority` (sets the deadline) → `grantAuthority` / `rejectAuthority` (only a Captain or Co-Captain; rejecting needs one of the three reasons) or `expireAuthority` (on every tick, past the deadline). An Initiated request can be discarded; every other change is an Event (`authority_initiated`, `_requested`, `_granted`, `_rejected`, `_expired`). A built flight's Request authorization tile raises a Requested request on its leg when the flight departs (once per rule), instead of a Passport Form. A Requested request is a waiting action on the **Inner** ring (the Captain answers), adds a hand to the leg's flight level, shows as fog when it expires unanswered or will within a day, and raises the advisory "Authority expiring". Shown in Tower → Inbox (Request authority, waiting, initiated, record) and on leg cards. The motion track itself (a flight's own Initialize → Close state) is still planned; for now `MotionState` only names what a request unlocks.
 
 **Rejection reasons** (the person picks one):
 

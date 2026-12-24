@@ -77,8 +77,11 @@ extension JourneyInstruments {
                 }
             }
             if bp.kind == .customs && !hands.contains("you") { hands.append("you") }
+            // Build 31: an authority request waiting on you is one more hand, and counts like a deliverable.
+            let pendingAuthority = (bp.authority ?? []).filter { $0.state == .requested }
+            if !pendingAuthority.isEmpty && !hands.contains("you") { hands.append("you") }
             let openDeliverables = journey.deliverables.filter { $0.boardingPassId == bp.id && $0.status != .filed }.count
-            let level = min(max(hands.count + openDeliverables, 1), 5)
+            let level = min(max(hands.count + openDeliverables + pendingAuthority.count, 1), 5)
 
             var fog: [String] = []
             if let eta = bp.eta, let original = bp.originalEta, eta > original {
@@ -92,6 +95,13 @@ extension JourneyInstruments {
                 let since = w.since
                 let days = Calendar.current.dateComponents([.day], from: since, to: now).day ?? 0
                 if days >= 2 { fog.append("\(w.ref ?? "Outside provider"): no reply in \(days) days") }
+            }
+            // Build 31: authority that expired unanswered, or will within a day.
+            for a in bp.authority ?? [] {
+                if a.state == .expired { fog.append("Authority expired unanswered: \(a.title)") }
+                else if a.expiresSoon(now: now), let e = a.expiresAt {
+                    fog.append("Authority expires \(e.formatted(date: .abbreviated, time: .shortened)): \(a.title)")
+                }
             }
             // Build 26: an arrival nobody confirmed before its window closed.
             for f in forms where f.ref?.boardingPassId == bp.id && f.arrivalMissed(legDue: bp.eta, now: now) {

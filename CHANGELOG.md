@@ -2,6 +2,17 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 31 · 2026-12-23 · Claude
+
+- **Authority requests, in code.** States: **Initiated** (started, not yet sent), **Requested** (sent, waiting for a human, with a deadline), **Granted**, **Rejected** (with one of the three reasons and an optional note), **Expired** (nobody answered by the deadline).
+- **Who does what:** anyone may start and send a request, a person or an agent; only a Captain or Co-Captain grants or rejects; the Tower expires unanswered requests on its regular check. Every step is recorded in the journey's event log.
+- **Tower → Inbox** now opens with "Authority waiting for you" (Grant, or Reject with a reason and note), "Initiated, not sent" (Send for an answer, Discard), and the authority record. **Request authority** (key button) starts one on a leg: what needs a yes, the move it unlocks, who answers, and how many days to answer; keep it as initiated or send it now.
+- **Built flights:** a Request authorization tile now raises an authority request on its leg when the flight departs, instead of a Passport Form.
+- **Everywhere else:** a waiting request is the Captain's move on Orbit (inner ring) and shows on its leg card with Grant / Reject; it adds a hand to the leg's flight level; expired or expiring-within-a-day authority shows as fog; a new advisory, "Authority expiring", says who is waiting for your answer.
+- **Demo:** Protected Estate has a request waiting ("Pay the county recording fee", expires within a day) and Heart Health Check a granted one. Tap Hub → Manage hubs → Load demo journeys to get them.
+- Model: `AuthorityRequest`, `AuthorityState`, `MotionState`; `BoardingPass.authority`; `FormRule.authorizer` and `PassportRequest.authorizer`; `WaitingAction.authorityId`. Tests added. Spec updated (Authority and Trust).
+- **Test:** Load demo journeys, then Tower → Inbox on Protected Estate: grant or reject the recording fee (try Reject: pick a reason). Start your own request with the key button, keep it as initiated, then send it.
+
 ## Build 30 · 2026-12-23 · Claude
 
 - **Follow System.** The iPhone/iPad app now follows the system's light or dark appearance. Tower → Settings → **Appearance** offers Follow system (default), Dark or Light. Instruments stay dark either way, like a cockpit display: the Departures board, Route map, Altitude chart and dials, Orbit, leg cards and the Flight Builder. Apple TV and Apple Watch stay dark.

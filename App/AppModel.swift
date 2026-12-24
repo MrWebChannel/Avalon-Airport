@@ -303,6 +303,9 @@ final class AppModel {
 
     // MARK: Persistence
 
+    /// Build 31: saves one journey's tower from other files (authority raised during a Passport sync).
+    func saveTower(_ t: FlightTower) { save(t) }
+
     private func save(_ t: FlightTower) {
         do {
             try FileManager.default.createDirectory(at: towersFolder, withIntermediateDirectories: true)

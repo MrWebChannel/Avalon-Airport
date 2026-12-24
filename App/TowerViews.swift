@@ -13,10 +13,13 @@ struct InboxView: View {
     @State private var importing = false
     @State private var rejecting: Proposal?
     @State private var rejectNote = ""
+    @State private var newAuthority = false
 
     var body: some View {
         List {
-            Section("Waiting for you") {
+            // Build 31: authority requests first; they expire.
+            AuthorityInboxSection()
+            Section("Proposals waiting for you") {
                 if model.pending.isEmpty { Text("Nothing to review").foregroundStyle(.secondary) }
                 ForEach(model.pending) { p in
                     VStack(alignment: .leading, spacing: 6) {
@@ -38,8 +41,11 @@ struct InboxView: View {
         }
         .navigationTitle("Inbox")
         .toolbar {
+            Button { newAuthority = true } label: { Label("Request authority", systemImage: "key") }
+                .disabled(model.journey == nil)
             Button { importing = true } label: { Label("Import .avj", systemImage: "square.and.arrow.down") }
         }
+        .sheet(isPresented: $newAuthority) { NewAuthorityRequestView() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.avalonManifest, .yaml, .plainText, .data]) { result in
             if case .success(let url) = result { model.importManifest(from: url) }
         }
