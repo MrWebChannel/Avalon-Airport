@@ -247,6 +247,11 @@ final class AppModel {
     func importManifest(from url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        // Build 30: a Captain's reply to a flight built on this device.
+        if let text = try? String(contentsOf: url, encoding: .utf8), let reply = try? FlightReply.fromYAML(text) {
+            infoMessage = drafts.apply(reply)
+            return
+        }
         // Build 19: a flight a Pilot or Brigadier built and sent for approval.
         if url.lastPathComponent.lowercased().hasSuffix(".avflight.yaml") || url.pathExtension.lowercased() == "yaml",
            let text = try? String(contentsOf: url, encoding: .utf8), let draft = try? FlightDraft.fromYAML(text) {

@@ -10,6 +10,8 @@ struct AvalonApp: App {
     @State private var model = AppModel()
     @State private var jet = JetStream()
     @State private var addressBook = AddressBook()
+    /// Build 30: follows the system's light or dark appearance unless the Captain picks one.
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
 
     var body: some Scene {
         WindowGroup {
@@ -17,7 +19,7 @@ struct AvalonApp: App {
                 .environment(model)
                 .environment(jet)
                 .environment(addressBook)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme((AppAppearance(rawValue: appearance) ?? .system).scheme)
         }
     }
 }

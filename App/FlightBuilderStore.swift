@@ -54,6 +54,20 @@ final class DraftStore {
         return file
     }
 
+    /// Build 30: the Captain's reply file was opened here. Marks the draft and says what happened.
+    func apply(_ reply: FlightReply) -> String {
+        guard var d = draft(reply.draftId) else {
+            return "A reply about \(reply.flightTitle), but that flight isn't on this device."
+        }
+        d.reply = reply
+        d.status = reply.decision == .approved ? .approved : .rejected
+        update(d)
+        switch reply.decision {
+        case .approved: return "\(reply.answeredBy) approved \(reply.flightTitle)."
+        case .rejected: return "\(reply.answeredBy) rejected \(reply.flightTitle): \(reply.reason?.rawValue.lowercased() ?? "no reason given"). Open it to see the note, fix it and send it again."
+        }
+    }
+
     private func save() {
         if let data = try? JSONEncoder().encode(drafts) { try? data.write(to: url, options: .atomic) }
     }

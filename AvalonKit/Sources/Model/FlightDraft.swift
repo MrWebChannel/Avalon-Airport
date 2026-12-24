@@ -127,7 +127,46 @@ public struct DraftWaypoint: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-public enum FlightDraftStatus: String, Codable, Sendable { case draft, sent }
+public enum FlightDraftStatus: String, Codable, Sendable { case draft, sent, approved, rejected }
+
+/// Why a Captain turned something down. Used for built flights (build 30 replies) and, from build 31,
+/// authority requests. Each reason counts differently toward the Trust Engine (see the spec).
+public enum RejectionReason: String, Codable, CaseIterable, Identifiable, Sendable {
+    case noInterest = "No interest"
+    case resourceConflict = "Resource conflict"
+    case unclearPurpose = "Unclear purpose"
+    public var id: String { rawValue }
+
+    /// What the reason tells the builder, in plain words.
+    public var meaning: String {
+        switch self {
+        case .noInterest: return "This flight doesn't serve what the Captain needs right now."
+        case .resourceConflict: return "The Captain doesn't have the time, money or capacity for it now. Nothing against the flight itself."
+        case .unclearPurpose: return "The Captain couldn't tell what this flight is for or what it delivers."
+        }
+    }
+}
+
+/// Build 30: the Captain's answer to a flight a Pilot or Brigadier sent, sent back as a small YAML file
+/// (`*.avreply.yaml`) the same way the flight came. Opening it on the builder's device marks the draft.
+public struct FlightReply: Codable, Hashable, Sendable {
+    public enum Decision: String, Codable, Sendable { case approved, rejected }
+    public var schemaVersion: String = AvalonVersion.schema
+    public var kind: String = "flightReply"
+    public var draftId: String
+    public var flightTitle: String
+    public var decision: Decision
+    public var reason: RejectionReason?
+    public var note: String?
+    public var answeredBy: String
+    public var answeredAt: Date
+
+    public init(draftId: String, flightTitle: String, decision: Decision, reason: RejectionReason? = nil,
+                note: String? = nil, answeredBy: String, answeredAt: Date) {
+        self.draftId = draftId; self.flightTitle = flightTitle; self.decision = decision; self.reason = reason
+        self.note = note; self.answeredBy = answeredBy; self.answeredAt = answeredAt
+    }
+}
 
 public struct FlightDraft: Codable, Hashable, Identifiable, Sendable {
     public var schemaVersion: String = AvalonVersion.schema
@@ -137,6 +176,8 @@ public struct FlightDraft: Codable, Hashable, Identifiable, Sendable {
     public var airline: String?
     public var waypoints: [DraftWaypoint]
     public var status: FlightDraftStatus
+    /// Build 30: the Captain's latest answer, once the reply file is opened here.
+    public var reply: FlightReply?
     public var createdAt: Date
     public var updatedAt: Date
 

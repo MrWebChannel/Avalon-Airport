@@ -2,6 +2,15 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 30 · 2026-12-23 · Claude
+
+- **Follow System.** The iPhone/iPad app now follows the system's light or dark appearance. Tower → Settings → **Appearance** offers Follow system (default), Dark or Light. Instruments stay dark either way, like a cockpit display: the Departures board, Route map, Altitude chart and dials, Orbit, leg cards and the Flight Builder. Apple TV and Apple Watch stay dark.
+- **Adjustable advisory thresholds.** Tower → Settings → **Flight advisories**: "complex leg due within" (3 to 30 days, default 10), "outside party holding over" (1 to 21 days, default 5), "low fuel under" (10 to 60%, default 35), and Restore defaults. Saved on this device.
+- **Rejection replies.** When a Captain rejects a built flight, they pick the reason, see what it means, add an optional note, and Avalon makes a reply file to send back the way the flight came. Approving makes a reply too. When the builder opens it, their draft shows **Rejected: <reason>** (or Approved) with the note, in the list and at the top of the builder; they fix it and send it again.
+- `RejectionReason` moved into Model (authority requests will use it in build 31). New `FlightReply`; `FlightDraft` gains `reply` and the statuses approved and rejected. Tests added.
+- Spec updated (Flight Builder replies, appearance, thresholds).
+- **Test:** switch the simulator to light mode (Settings → Developer → Dark Appearance off, or Shift-Cmd-A in the Simulator) and look around; instruments should stay dark. Change a threshold and watch Altitude's advisories change. Build a flight, send it, open it as the Captain, reject it with a note, share the reply to Files, then open the reply file: the draft shows the rejection.
+
 ## Build 29 · 2026-12-09 · Claude
 
 Documentation and versions only; no app behaviour changes.

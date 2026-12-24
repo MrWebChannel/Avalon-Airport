@@ -185,6 +185,7 @@ struct CollapsedLegCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -279,6 +280,7 @@ struct LegCard: View {
         .background(Color(red: 0.11, green: 0.20, blue: 0.29), in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(pendingForm ? AvalonPalette.gold : Color.white.opacity(0.15),
                                                            lineWidth: pendingForm ? 2 : 1))
+        .environment(\.colorScheme, .dark)
     }
 
     private var header: some View {
