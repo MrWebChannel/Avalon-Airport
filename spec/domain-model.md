@@ -101,7 +101,7 @@ A journey may have several waiting actions in different rings at once (for examp
 
 How a waiting action gets its ring (build 14, from `waitingOn`): passenger or document → Inner; airline or another flight → Middle; external → Outer. A Customs step with nothing else holding it → Inner (the Captain's decision). A flight under way with nothing holding it → Middle (the airline is acting). Scheduled legs that haven't started are ahead, not waiting. `legsToLand` counts open legs from this one to the destination.
 
-## Authority and Trust (decided 2026-12-07; authority states in code from build 31, Trust Engine planned)
+## Authority and Trust (decided 2026-12-07; authority states in code from build 31, Trust Engine from build 32)
 
 Avalon accepts agents but keeps humans in the loop: **the human Captain owns every authorization.**
 HITL authority queue: **Human initializes → Agent recommends → Human authorizes → Agent executes → Human verifies.** Every step may also be done by a human.
@@ -178,6 +178,7 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - Tier labels share colours with Passport Credential levels (Bronze, Silver) on purpose; keep the labels distinct.
 - **Later:** the numeric score and its formulas are published to members (as on Yelp or Meetup).
 - Each component is normalized to the same range before combining; Self-Orientation uses a neutral starting value so a new member's score cannot explode. Formulas are tuned once real data exists.
+- **In code (build 32):** `TrustEngine` (Engine) computes a `TrustProfile` (Model) per airline per hub from the journeys and event logs on this device and the Passport's Stamps: completed flights; Credibility (completion, legs verified by a Stamp, experience, minus "unclear purpose" rejections), Reliability (landed within a day of plan, completion, authority granted vs rejected), Intimacy (distinct journeys and Captains), Self-Orientation (neutral start 0.2, plus "no interest" rejections and counted abandonments; shown inverted so Great means it serves the outcome), Overall = average of the first three, reduced by Self-Orientation above neutral. Tiers: New under 3 completed flights; then Training < 0.45 ≤ Fine < 0.60 ≤ Good < 0.75 ≤ Great. Abandonment = a leg cancelled by its crew (from the event log), with the grace rules (first 90 days: 5 a month free, no pool; rolling 12 months). Shown in Hub → Provider trust and as a badge on leg cards. Until co-signed flight summaries travel through Jet-Stream, it only knows this device's journeys.
 
 ### Jet-Stream: minimal traffic
 

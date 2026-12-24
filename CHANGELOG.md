@@ -2,6 +2,16 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 32 · 2026-12-23 · Claude
+
+- **Trust Engine.** Each provider (airline) gets a standing per hub, as a tier, never a number, always with the flight count: **New** (blue, fewer than 3 completed flights: neutral, not a judgment), **Training** (brown), **Fine** (bronze), **Good** (silver), **Great** (gold).
+- Four components, each a tier too: **Credibility** (completed and Stamp-verified legs, experience; "unclear purpose" rejections count against), **Reliability** (on-time landings, completion, authority granted vs rejected), **Intimacy** (journeys and Captains served), **Self-Orientation** ("no interest" rejections and abandonment; Great means their actions serve the outcome).
+- **Abandonment** (a leg cancelled by its crew) follows your grace rules: in a provider's first 90 days, 5 a month don't count (no pool); counted over a rolling 12 months.
+- **Where:** Hub → **Provider trust** (by hub, with the four components), and a badge next to the airline on leg cards ("Fine · 4 flights").
+- It only knows this device's journeys for now, so the demo's providers mostly show New; the record grows as journeys complete, and later with co-signed flight summaries through Jet-Stream.
+- Model: `TrustTier`, `TrustProfile`; Engine: `TrustEngine`. Tests added. Spec updated.
+- **Test:** Hub → Provider trust; then Journeys → Route and open a leg card to see the badge.
+
 ## Build 31 · 2026-12-23 · Claude
 
 - **Authority requests, in code.** States: **Initiated** (started, not yet sent), **Requested** (sent, waiting for a human, with a deadline), **Granted**, **Rejected** (with one of the three reasons and an optional note), **Expired** (nobody answered by the deadline).

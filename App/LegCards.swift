@@ -136,6 +136,7 @@ struct LegCardColumn: View {
                     CollapsedLegCard(pass: bp, waiting: waiting.first { $0.boardingPassId == bp.id && $0.authorityId == nil }
                                      ?? waiting.first { $0.boardingPassId == bp.id },
                                      airline: journey.airline(bp.airlineId)?.name,
+                                     trust: model.trust(airlineId: bp.airlineId, hubId: journey.hubId),
                                      hasPendingForm: model.passport.forms.contains { $0.status == .pending && $0.ref?.journeyId == journey.id && $0.ref?.boardingPassId == bp.id },
                                      advisory: advisory)
                         .onTapGesture { withAnimation(.snappy) { selectedId = bp.id } }
@@ -156,6 +157,8 @@ struct CollapsedLegCard: View {
     let pass: BoardingPass
     let waiting: WaitingAction?
     let airline: String?
+    /// Build 32: the operating airline's trust tier in this hub.
+    var trust: TrustProfile? = nil
     let hasPendingForm: Bool
     let advisory: Advisory?
 
@@ -176,6 +179,7 @@ struct CollapsedLegCard: View {
                     Text(pass.kind == .customs ? "Your decision" : (airline ?? "")).font(.caption).foregroundStyle(.white.opacity(0.6))
                 }
                 Spacer(minLength: 4)
+                if let trust { TrustBadge(profile: trust, compact: true) }
                 if hasPendingForm { Text("Form to sign").font(.caption2.bold()).foregroundStyle(AvalonPalette.gold) }
             }
         }
@@ -298,6 +302,12 @@ struct LegCard: View {
             Text("\(pass.code) · LEG \(number) OF \(of)").font(.caption2.bold()).kerning(1)
                 .foregroundStyle(.white.opacity(0.6))
             Text(pass.title).font(.headline)
+            if let airline = journey.airline(pass.airlineId) {
+                HStack(spacing: 8) {
+                    Text(airline.name).font(.caption).foregroundStyle(.white.opacity(0.7))
+                    if let trust = model.trust(airlineId: pass.airlineId, hubId: journey.hubId) { TrustBadge(profile: trust) }
+                }
+            }
             HStack(spacing: 8) {
                 statusChip
                 if let eta = pass.eta {
