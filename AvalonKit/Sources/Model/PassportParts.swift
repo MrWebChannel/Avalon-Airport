@@ -70,6 +70,8 @@ public struct PassportRequest: Hashable, Sendable {
     public var questions: [FormQuestion]?
     /// Build 26: a place to arrive at.
     public var arrival: ArrivalSpec?
+    /// Build 31: an authority request for this human role, not a Form (see FormRule.authorizer).
+    public var authorizer: String?
 
     public init(kind: Kind, engineId: String, ruleId: String, title: String, prompt: String? = nil,
                 stampId: String, stampTitle: String, ref: PassportRef?,

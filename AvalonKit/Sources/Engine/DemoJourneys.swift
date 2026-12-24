@@ -12,6 +12,8 @@ public enum DemoJourneys {
         var status: FlightStatus
         var waiting: (WaitingCause, String?)? = nil
         var etaSlipDays: Int = 0
+        /// Build 31: an authority request on this leg: what's asked, who asked, its state, and days to answer.
+        var authority: (title: String, by: String, state: AuthorityState, days: Int)? = nil
     }
 
     struct Plan {
@@ -25,7 +27,8 @@ public enum DemoJourneys {
         // Outside provider holds it up (outer ring), then the Captain's decision is next.
         Plan(templateId: "JT-PE", title: "Protected Estate", startedDaysAgo: 24, legs: [
             Leg(index: 0, status: .landed),
-            Leg(index: 1, status: .delayed, waiting: (.external, "County recorder's office"), etaSlipDays: 6)
+            Leg(index: 1, status: .delayed, waiting: (.external, "County recorder's office"), etaSlipDays: 6,
+                authority: ("Pay the county recording fee", "Estate Law Firm", .requested, 1))
         ]),
         // A flight under way (middle ring) and the next one waiting on an outside rental (outer ring).
         Plan(templateId: "JT-EXP", title: "Explore SoCal", startedDaysAgo: 10, legs: [
@@ -35,7 +38,7 @@ public enum DemoJourneys {
         ]),
         // Waiting on the insurer (outer) and on the passenger to book (inner).
         Plan(templateId: "JT-HHC", title: "Heart Health Check", startedDaysAgo: 18, legs: [
-            Leg(index: 0, status: .landed),
+            Leg(index: 0, status: .landed, authority: ("Share last year's lab results", "Seabright Primary Care", .granted, 3)),
             Leg(index: 1, status: .holding, waiting: (.external, "Insurance pre-approval"), etaSlipDays: 4),
             Leg(index: 3, status: .scheduled, waiting: (.passenger, nil))
         ]),
@@ -95,6 +98,19 @@ public enum DemoJourneys {
                 if who == nil && cause == .passenger { who = "M-CAP" }
                 if who == nil && cause == .airline { who = bp.airlineId }
                 bp.waitingOn = WaitingOn(kind: cause, ref: who, since: since)
+            }
+            if let a = leg.authority {
+                let asked = Calendar.current.date(byAdding: .hour, value: -4, to: now) ?? now
+                var request = AuthorityRequest(id: "AR-DEMO-\(plan.templateId)-\(leg.index)", title: a.title,
+                                               unlocksFrom: .authorize, unlocksTo: .execute, requestedBy: a.by,
+                                               state: a.state, initiatedAt: asked,
+                                               expiresAt: Calendar.current.date(byAdding: .day, value: a.days, to: asked))
+                request.requestedAt = asked
+                if a.state == .granted {
+                    request.answeredBy = tower.captain?.displayName
+                    request.answeredAt = Calendar.current.date(byAdding: .hour, value: 5, to: asked)
+                }
+                bp.authority = [request]
             }
             journey.boardingPasses[leg.index] = bp
         }

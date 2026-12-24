@@ -29,10 +29,23 @@ extension AppModel {
         let now = Date()
         var newForm: PassportForm?
         var changed = false
-        for request in towers.flatMap({ $0.passportRequests() }) {
-            let added = passport.receive(request, at: now)
-            // Arrival Forms (build 26) wait for the person to arrive; they don't pop up on their own.
-            if let form = added.form { if form.arrival == nil { newForm = newForm ?? form }; changed = true }
+        var raisedOn: [FlightTower] = []
+        for tower in towers {
+            for request in tower.passportRequests() {
+                // Build 31: a built flight's Request authorization tile is an authority request on the leg,
+                // not a Passport Form.
+                if request.authorizer != nil {
+                    if tower.raiseAuthority(from: request) != nil { raisedOn.append(tower) }
+                    continue
+                }
+                let added = passport.receive(request, at: now)
+                // Arrival Forms (build 26) wait for the person to arrive; they don't pop up on their own.
+                if let form = added.form { if form.arrival == nil { newForm = newForm ?? form }; changed = true }
+            }
+        }
+        if !raisedOn.isEmpty {
+            for tower in raisedOn { saveTower(tower) }
+            infoMessage = "\(raisedOn.count) authority request\(raisedOn.count == 1 ? "" : "s") waiting for you in the Inbox"
         }
         if awardPassport() { changed = true }
         if changed { savePassport(); refreshArrivals() }

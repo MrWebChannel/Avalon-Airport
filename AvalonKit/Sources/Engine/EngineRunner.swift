@@ -232,9 +232,11 @@ public final class EngineRunner {
     private func passportRequest(_ ask: PassportAsk, from engine: EngineDescriptor, base: EngineContext) -> PassportRequest? {
         let ref = Self.ref(for: base.boardingPass, in: base.journey)
         if let formId = ask.form, let rule = engine.passport?.form(formId) {
-            return PassportRequest(kind: .form, engineId: engine.id, ruleId: rule.id, title: rule.title, prompt: rule.prompt,
-                                   stampId: rule.stamp, stampTitle: rule.stampTitle ?? rule.title, ref: ref,
-                                   arrival: rule.arrival)
+            var request = PassportRequest(kind: .form, engineId: engine.id, ruleId: rule.id, title: rule.title, prompt: rule.prompt,
+                                          stampId: rule.stamp, stampTitle: rule.stampTitle ?? rule.title, ref: ref,
+                                          arrival: rule.arrival)
+            request.authorizer = rule.authorizer
+            return request
         }
         if let stampId = ask.stamp, !stampId.isEmpty {
             let title = ask.title ?? stampId

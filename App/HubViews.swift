@@ -39,6 +39,8 @@ struct HubView: View {
                 }
             }
             Section {
+                // Build 32: the Trust Engine's tiers for the providers on this device's journeys.
+                NavigationLink { TrustView() } label: { Label("Provider trust", systemImage: "shield.lefthalf.filled") }
                 NavigationLink {
                     ProviderView()
                 } label: {

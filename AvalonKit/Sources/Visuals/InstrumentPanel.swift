@@ -72,6 +72,8 @@ public struct ComplexityChartView: View {
                 fogCard(size)
             }
         }
+        // Build 30: instruments stay dark in light mode.
+        .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder private func grid(_ size: CGSize) -> some View {
@@ -258,7 +260,9 @@ public struct DialView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
+        .background(AvalonPalette.navy, in: RoundedRectangle(cornerRadius: 22))
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)
     }
 

@@ -133,8 +133,10 @@ struct LegCardColumn: View {
                     LegCard(journey: journey, pass: bp, number: i + 1, of: passes.count, advisory: advisory)
                         .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                 } else {
-                    CollapsedLegCard(pass: bp, waiting: waiting.first { $0.boardingPassId == bp.id },
+                    CollapsedLegCard(pass: bp, waiting: waiting.first { $0.boardingPassId == bp.id && $0.authorityId == nil }
+                                     ?? waiting.first { $0.boardingPassId == bp.id },
                                      airline: journey.airline(bp.airlineId)?.name,
+                                     trust: model.trust(airlineId: bp.airlineId, hubId: journey.hubId),
                                      hasPendingForm: model.passport.forms.contains { $0.status == .pending && $0.ref?.journeyId == journey.id && $0.ref?.boardingPassId == bp.id },
                                      advisory: advisory)
                         .onTapGesture { withAnimation(.snappy) { selectedId = bp.id } }
@@ -155,6 +157,8 @@ struct CollapsedLegCard: View {
     let pass: BoardingPass
     let waiting: WaitingAction?
     let airline: String?
+    /// Build 32: the operating airline's trust tier in this hub.
+    var trust: TrustProfile? = nil
     let hasPendingForm: Bool
     let advisory: Advisory?
 
@@ -175,6 +179,7 @@ struct CollapsedLegCard: View {
                     Text(pass.kind == .customs ? "Your decision" : (airline ?? "")).font(.caption).foregroundStyle(.white.opacity(0.6))
                 }
                 Spacer(minLength: 4)
+                if let trust { TrustBadge(profile: trust, compact: true) }
                 if hasPendingForm { Text("Form to sign").font(.caption2.bold()).foregroundStyle(AvalonPalette.gold) }
             }
         }
@@ -185,6 +190,7 @@ struct CollapsedLegCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -222,7 +228,10 @@ struct LegCard: View {
         model.passport.forms.filter { $0.ref?.journeyId == journey.id && $0.ref?.boardingPassId == pass.id }
     }
     private var received: [Deliverable] { journey.deliverables.filter { $0.boardingPassId == pass.id } }
-    private var waiting: WaitingAction? { journey.waitingActions().first { $0.boardingPassId == pass.id } }
+    private var waiting: WaitingAction? {
+        let all = journey.waitingActions().filter { $0.boardingPassId == pass.id }
+        return all.first { $0.authorityId == nil } ?? all.first
+    }
 
     var body: some View {
         let forms = forms
@@ -259,6 +268,12 @@ struct LegCard: View {
                     }
                 }
             }
+            // Build 31: authority requests on this leg.
+            if let requests = pass.authority, !requests.isEmpty {
+                Divider().overlay(Color.white.opacity(0.15))
+                Text("AUTHORITY").font(.caption2.bold()).kerning(1.5).foregroundStyle(.white.opacity(0.55))
+                ForEach(requests) { r in AuthorityRow(journeyId: journey.id, pass: pass, request: r) }
+            }
             if let advisory {
                 Divider().overlay(Color.white.opacity(0.15))
                 Label {
@@ -279,6 +294,7 @@ struct LegCard: View {
         .background(Color(red: 0.11, green: 0.20, blue: 0.29), in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(pendingForm ? AvalonPalette.gold : Color.white.opacity(0.15),
                                                            lineWidth: pendingForm ? 2 : 1))
+        .environment(\.colorScheme, .dark)
     }
 
     private var header: some View {
@@ -286,6 +302,12 @@ struct LegCard: View {
             Text("\(pass.code) · LEG \(number) OF \(of)").font(.caption2.bold()).kerning(1)
                 .foregroundStyle(.white.opacity(0.6))
             Text(pass.title).font(.headline)
+            if let airline = journey.airline(pass.airlineId) {
+                HStack(spacing: 8) {
+                    Text(airline.name).font(.caption).foregroundStyle(.white.opacity(0.7))
+                    if let trust = model.trust(airlineId: pass.airlineId, hubId: journey.hubId) { TrustBadge(profile: trust) }
+                }
+            }
             HStack(spacing: 8) {
                 statusChip
                 if let eta = pass.eta {
