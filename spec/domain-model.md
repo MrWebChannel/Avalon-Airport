@@ -1,10 +1,12 @@
-# Avalon Airport — Domain Model v0.6
+# Avalon Airport — Domain Model v0.8
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
 v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, stamps only from a human, Verify an action.
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
+v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.8 (builds 21-28, 2026-12-09): Apple TV and Apple Watch apps; every waypoint delivers; legs and waypoints named; leg cards; arrival checks; provider addresses; rule-based flight advisories; tilted elliptical Orbit. Schema 0.8 (`AvalonVersion.schema`, written into `.avj`, hub, draft and Jet-Stream files). Every field added since 0.6 is optional, so older files load unchanged.
 This file is the single source of truth. Code, prompts and other AI tools read from it. Code lives in `AvalonKit/` (shared Swift package) and the app folders `App/`, `TV/`, `Watch/`, `Widgets/`.
 
 ## Principles
@@ -64,13 +66,13 @@ media:
 - Build 14: `FormRule` and `PassportForm` carry optional `media` and `questions`; the verified Form records `answers` (question id → choice). Older saved forms load unchanged.
 - Media is linked, never sent through Jet-Stream. Private media uses signed, expiring URLs from wherever it is hosted.
 
-## Quizzes (build 14: questions and answers; scoring in the Engine still planned)
+## Quizzes (build 14: questions and answers; build 19: graded by the Engine)
 
 - A Form may carry questions.
 - The answer key and the scoring live in the Engine. The Passport holds no logic: it records the answers and the result.
 - The Engine places the Stamp or Badge request from the score; a human still signs (the Stamp exists only after the person's yes, as in v0.6).
 
-## Course as journey (build 10, planned)
+## Course as journey (build 10; shown by the demo journey "Learn Anti-Hustle" since build 15)
 
 A course is modelled with the existing objects, no new layer:
 
@@ -90,6 +92,10 @@ BTS3 (Backward Triple Spiral). The Orbit view places each waiting action on a ri
 | Inner | Captains, Co-Captains and Passengers |
 | Middle | Organizations and their people (crew, pilots) |
 | Outer | Third-party providers that are not on the manifest or the boarding pass |
+
+**Picture (build 27):** broad coloured tracks shaped as tilted ellipses that fill the space. A dot sits in its ring's track at its legs-to-land angle (LAND at the top) and sways along the track around that spot, faster and with a longer trail the longer the action has waited (`OrbitDot.waitingDays`). Reduce Motion: still dots, trail only. Shared by iPhone/iPad, Apple TV and Apple Watch.
+
+**Identity (build 28):** a `WaitingAction`'s id is `<journey id>/<boarding pass id>`; boarding pass ids repeat across journeys ("BP-2"), so the boarding pass id alone is not unique.
 
 A journey may have several waiting actions in different rings at once (for example the Captain owes a decision while an outside lab owes a result).
 
@@ -136,7 +142,7 @@ authority:
 
 ### Waypoints
 
-A Flight has Waypoints; each Waypoint holds **Forms, Authority requests, Stamps and Messages**.
+A Flight has Waypoints (its stages; see "Waypoints deliver" for the naming); each Waypoint holds **Forms, Authority requests, Stamps and Messages**. In code today a Waypoint holds its deliverables, and its Forms are matched by title ("<waypoint>: <tile>"); Authority requests and Messages on a Waypoint wait for the authority track.
 A **Form is a guided decision-support artifact**: questions to ask, media to watch, a document to review, answers to collect, an authorization to request (see Form media and Quizzes).
 
 ### Who is my person?
@@ -198,9 +204,10 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 
 - **Brigadiers and Pilots** build and edit flights without typing YAML: Waypoints and Form actions are tiles dragged from a tray at the bottom onto the flight path. Tap a placed tile to fill in details; drag it back to the tray to remove it; drag a Waypoint along the path to reorder.
 - **iPhone:** a vertical line, boarding at the bottom, LAND at the top. **iPad (landscape):** a curved path like the Route Map.
-- **Tiles:** Waypoint, Ask questions, Watch media, Review document, Collect answers, Quiz, Request authorization, Verify (stamp). Icons only; a long-press shows the name.
+- **Tiles:** Waypoint, Ask questions, Watch media, Review document, Collect answers, Quiz, Request authorization, Verify (stamp), Arrive (location, build 26). Each tile shows its name underneath (build 21); the tray explains "drag up to add, hold and drag back down to remove". Tapping a tile adds it to the selected waypoint.
+- **Every waypoint needs a deliverable (build 24):** see "Waypoints deliver".
 - **Publishing (MVP):** a built flight (`FlightDraft`) stays on the builder's device until they send it to a Captain (a YAML file, `*.avflight.yaml`). The Captain opens it (or Hub → Review a flight a pilot sent), reviews every Waypoint and action, picks the Hub and Airport (HCS in the MVP) and approves, or rejects with a reason (no interest, resource conflict, unclear purpose).
-- **Approval (build 19)** adds to that hub package: an Airline for the builder ("<name> (pilot)"), the Flight, a one-step journey template, and a package Engine whose Passport rules hold one Form per action (requested when the flight departs). Quiz answer keys live only in that Engine. Request-authorization tiles produce no Form until the authority track is in code. Approved flights are kept apart from the hub files and merged in, so a newer shipped HCS file never drops them.
+- **Approval (build 19)** adds to that hub package: an Airline for the builder ("<name> (pilot)"), the Flight, a one-step journey template, and a package Engine whose Passport rules hold one Form per action (requested when the flight departs), titled "<waypoint>: <tile>". Quiz answer keys live only in that Engine. A Request authorization tile becomes a Form its authorizer answers (build 24) until the authority track is in code; an Arrive tile becomes an arrival Form (build 26). The Flight keeps the builder's waypoints (`Flight.waypoints`, build 25) and lists one deliverable per tile ("Kickoff: Quiz passed"). Approved flights are kept apart from the hub files and merged in, so a newer shipped HCS file never drops them.
 - Waypoints are a straight sequence in the MVP (no branches).
 
 ### Quiz rules (decided 2026-12-07)
@@ -266,6 +273,7 @@ The Altitude view becomes an instrument panel. Each instrument has one meaning; 
 
 **Fog**
 - A haze **behind** the path (never hiding it) over the affected Waypoints; thicker as issues pile up, lifting when they are resolved.
+- Also fog (build 26): an arrival not confirmed before its window closed. Since build 27 the causes are also listed permanently under the dials, with the hands on each leg and the flight advisories (see "Journey views on iPad").
 - Tap the fog to list its causes (e.g. "rescheduled twice; county recorder: no reply in 4 days; Captain authority expires Friday").
 
 **Dials** (Fuel, Airspeed, Tachometer)
@@ -298,17 +306,23 @@ Crew `kind`: human or agent.
 
 ## Objects (see `AvalonKit/Sources/Model/Models.swift` for every field)
 
-**Business cards (v0.4):** Hub, Airport and Airline may carry a `contact` BusinessContact (name, jobTitle, organization, phone, email, website, photoURL). This is the firm's public card and may travel in YAML. Personal contact details of Passengers and tower members never do. Photos travel only as https links the app downloads.
+**Business cards (v0.4):** Hub, Airport and Airline may carry a `contact` BusinessContact (name, jobTitle, organization, phone, email, website, photoURL). This is the firm's public card and may travel in YAML. Personal contact details of Passengers and tower members never do. Photos travel only as https links the app downloads. An Airline may also carry `address` (BusinessAddress: street, optional latitude and longitude; build 27), the firm's public business address for the Stops map.
 
-**Product (sellable):** HubPackage (content refs, JourneyTemplates, Flights, engines, Airports, Airlines, customizedFor), JourneyTemplate (ordered steps: an Airline's Flight or a Customs step), Flight (template, engineIds), Engine (EngineDescriptor).
+**Product (sellable):** HubPackage (content refs, JourneyTemplates, Flights, engines, Airports, Airlines, customizedFor), JourneyTemplate (ordered steps: an Airline's Flight, or a Customs step with its own `deliverables`), Flight (template, engineIds, `defaultDeliverables`, optional `url`, optional `waypoints`: FlightWaypoint = title + deliverables), Engine (EngineDescriptor).
 
-**Journey:** Journey, Destination, BoardingPass (kind flight or customs; status, ETAs, waitingOn, dependsOn, crew, waypoints, deliverables, engineIds), Waypoint, Deliverable (sent → received → reviewed → filed), Repository (a folder in the Captain's storage, via a Connector), Lounge (members only), AtlasEntry (reserved).
+**Journey:** Journey (made of legs), Destination, BoardingPass (= a leg: one Flight or a Customs step; status, ETAs, waitingOn, dependsOn, crew, `waypoints`, deliverables, engineIds, `expectedDeliverables` copied from its Flight or step when the journey starts), Waypoint (a stage inside the leg's Flight: title, dueAt, reachedAt, `deliverables`), Deliverable (sent → received → reviewed → filed), WaitingAction (derived, for Orbit: who acts next and its BTS3 ring), Repository (a folder in the Captain's storage, via a Connector), Lounge (members only), AtlasEntry (reserved).
+
+**Flight Builder (device only):** FlightDraft (title, author, status draft/sent), DraftWaypoint, DraftAction (kind ask, media, document, answers, quiz, authorize, verify, arrive; details per kind), QuizSpec (bank, ask count, pass mark, retry, notify after), ArrivalSpec (address, coordinates, radius, window).
+
+**Watch (build 23):** WatchSnapshot (journeys with next leg, legs left and what each waits on; pending Forms), WatchSignature (form, answers, media played, time).
+
+**Derived in the app (not stored):** JourneyInstruments (flight-level legs, fuel, airspeed, tachometer), Advisory (rule-based flight advisory: rule, leg, text, rank), route legs, departure rows and Orbit dots (`Shared/`).
 
 **Governance (device only):** FlightTower (controllers, autoApproveRules, hosts the EngineRunner and GroundCrew), Credential (journey access: permissions read/propose/invite/observe, scope, keyCode, expiry), StorageGrant (read-only folder access tied to a Credential, expires at landing), Connector (storage or calendar; MVP uses the iOS Files app and the device calendar), Proposal (replaces Update), ActionRequest.
 
 **Log:** Event (immutable, hash-chained), StatusChange, ActionRecord, Finding (engineId, engineType), Manifest (`.avj`, renamed from JourneyPackage; not the Passport Manifest).
 
-**Passport (device only, v0.5):** Passport, PassportForm, PassportStamp, PassportBadge, PassportCredential, ManifestLink; engine rules PassportRules, FormRule, StampRule, BadgeRule, CredentialRule, PassportWhen. See `Passport.swift` and `PassportRules.swift`.
+**Passport (device only, v0.5):** Passport, PassportForm, PassportStamp, PassportBadge, PassportCredential, ManifestLink; engine rules PassportRules, FormRule, StampRule, BadgeRule, CredentialRule, PassportWhen. See `Passport.swift` and `PassportRules.swift`. FormRule may carry `media`, `questions`, `quiz` and `arrival`; PassportForm adds `answers`, quiz state (`quizAttempts`, `quizUsedIds`, `quizLocked`, `quizPassed`), and for arrival Forms `arrival`, `appointmentAt` and `arrivedAt`.
 
 **Transport:** JetStreamPackage (one small YAML package carried by Jet-Stream; kind `lounge` in build 5).
 
@@ -344,7 +358,7 @@ An **Engine** is a set of rules that reads Avalon's YAML. Engines decide; nothin
 
 - **The Passport contains no game rules or logic.** It records what Engines ask for and ignores repeats (the same Form or Stamp at the same journey and boarding pass).
 - **Engines hold the rules** (`passport:` in an engine's YAML):
-  - `forms`: id, title, prompt, stamp, stampTitle, when. A Form without `when` is asked for only by the engine's script.
+  - `forms`: id, title, prompt, stamp, stampTitle, when, and optionally media, questions, quiz, arrival. A Form without `when` is asked for only by the engine's script.
   - `stamps`: id, title, when. Since v0.6 not placed automatically: the person gets a pre-filled Form ("The journey shows: ... Did you do this?") and the Stamp exists only after their yes.
   - `badges`: id, title, summary, requires (Stamp ids).
   - `credentials`: id, title, badges (Badge ids; default: the engine's own badges), levels (level, title, badges needed).
