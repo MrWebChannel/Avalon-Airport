@@ -33,6 +33,7 @@ struct AltitudePanelView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     let journeyId: String
     let destination: String
+    @State private var editingTank = false
 
     var body: some View {
         if let inst = model.instruments(for: journeyId) {
@@ -47,6 +48,7 @@ struct AltitudePanelView: View {
                 } else {
                     VStack(spacing: 10) { dials(inst) }
                 }
+                tankRow
                 // Build 27: the briefing under the instruments: advisories, fog and hands, always visible.
                 let advisories = model.advisories(for: journeyId, instruments: inst)
                 if sizeClass == .regular {
@@ -59,9 +61,31 @@ struct AltitudePanelView: View {
                     FogPanel(legs: inst.legs)
                     HandsPanel(legs: inst.legs)
                 }
-                Text("Altitude: how many hands are on each leg. Fog: what's going wrong. Fuel: schedule buffer left. Airspeed: everyone else's pace. Tachometer: yours. Advisories come from fixed rules on complexity and dates, never from AI.")
+                Text("Altitude: how many hands are on each leg. Fog: what's going wrong. Fuel: schedule buffer left. Airspeed: everyone else's pace. Tachometer: yours. Tank: your own budget, if you set one (display only, on this device). Advisories come from fixed rules on complexity and dates, never from AI.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            .sheet(isPresented: $editingTank) {
+                if let journey = model.journeys.first(where: { $0.id == journeyId }) { TankEditor(journey: journey) }
+            }
+        }
+    }
+
+    /// Build 33: the Tank dial when the Captain has set a budget; otherwise an offer to set one.
+    @ViewBuilder private var tankRow: some View {
+        if let budget = model.tank.budget(for: journeyId) {
+            Button { editingTank = true } label: {
+                DialView(kind: .tank, reading: TankStore.reading(budget))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Edit your budget")
+        } else {
+            Button { editingTank = true } label: {
+                Label("Add Tank: track your own budget for this journey (display only, stays on this device)",
+                      systemImage: "fuelpump")
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.bordered)
         }
     }
 

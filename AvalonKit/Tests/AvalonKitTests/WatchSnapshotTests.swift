@@ -19,4 +19,15 @@ final class WatchSnapshotTests: XCTestCase {
         XCTAssertTrue(sample.forms.contains { $0.media?.isPlayable == true })
         XCTAssertTrue(sample.forms.allSatisfy { $0.status == .pending })
     }
+
+    /// Build 33: widgets read the snapshot from the App Group as ISO-8601 JSON; it must round-trip.
+    func testSnapshotRoundTripsForWidgets() throws {
+        let sample = WatchSnapshot.sample()
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let back = try decoder.decode(WatchSnapshot.self, from: try encoder.encode(sample))
+        XCTAssertEqual(back.journeys.map(\.id), sample.journeys.map(\.id))
+        XCTAssertEqual(back.journeys.map(\.nextLeg?.title), sample.journeys.map(\.nextLeg?.title))
+        XCTAssertEqual(back.forms.count, sample.forms.count)
+    }
 }

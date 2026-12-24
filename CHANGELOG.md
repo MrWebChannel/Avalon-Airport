@@ -2,6 +2,15 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 33 · 2026-12-23 · Claude
+
+- **Tank: your own budget, display only.** Journeys → Altitude now has a Tank dial under Fuel, Airspeed and Tachometer: set a budget for the journey and what you've spent on each leg, and the dial shows what's left (E to F, red when low). Tap it to edit; "Remove Tank" deletes it. Avalon doesn't pay anyone, give financial advice or share it: the numbers stay in a file on this device (protected), never in YAML, Jet-Stream, the Watch or widgets.
+- **Widgets (iPhone and iPad).** A new widget extension, AvalonWidgets, embedded in the app: **Next leg** (the most urgent next leg and who's holding it; Home Screen small and medium, Lock Screen rectangular and inline) and **Your moves** (what's waiting on you and Forms to sign; small, medium, Lock Screen circular and rectangular). Instrument colors, always dark.
+- **Data:** the app writes the same snapshot the Watch uses to the App Group `group.studio.hcs.avalon` and refreshes the widgets after every change. **The App Group needs your Apple developer account**, so it isn't turned on yet: until then the widgets show the sample journeys, marked "Sample". Turning it on later is two checkboxes (App Groups on the Avalon and AvalonWidgets targets) and nothing else in code.
+- Project: new target AvalonWidgets (bundle `studio.hcs.avalon.widgets`, iOS 17), its Info.plist and shared scheme; the app embeds it. This build edits `project.pbxproj` for the new target.
+- Visuals: `DialKind.tank`. Test added for the snapshot round trip. Spec updated (Tank no longer deferred; Widgets).
+- **Test:** Journeys → Altitude → Add Tank, enter a budget and some spent amounts, Save. Then long-press the Home Screen → + → Avalon to add the widgets.
+
 ## Build 32 · 2026-12-23 · Claude
 
 - **Trust Engine.** Each provider (airline) gets a standing per hub, as a tier, never a number, always with the flight count: **New** (blue, fewer than 3 completed flights: neutral, not a judgment), **Training** (brown), **Fine** (bronze), **Good** (silver), **Great** (gold).

@@ -25,6 +25,8 @@ final class AppModel {
     let hubs = HubLibrary()
     /// Build 26: watches the places of arrival Forms (geofences) during their time windows.
     let arrivals = ArrivalMonitor()
+    /// Build 33: the Captain's own budgets (Tank), kept on this device only, outside the journeys.
+    let tank = TankStore()
     /// The person's long-term memory of arrivals, across all journeys.
     private(set) var atlasEntries: [AtlasEntry] = []
     private(set) var version = 0
@@ -109,6 +111,7 @@ final class AppModel {
         syncPassport()
         refreshArrivals()
         presentArrivedForm()
+        publishWidgets()
         version += 1
     }
 
@@ -194,6 +197,7 @@ final class AppModel {
         syncPassport()
         refreshArrivals()
         presentArrivedForm()
+        publishWidgets()
         version += 1
     }
 

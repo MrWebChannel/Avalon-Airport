@@ -50,6 +50,8 @@ One Avalon, four devices. The iPhone/iPad app is the only writer.
 
 **Apple Watch (build 23):** the watch reads a `WatchSnapshot` (Model): each journey's next leg, legs left, what it waits on (with its BTS3 ring), and the Captain's pending Forms. The iPhone builds it with `WatchSnapshot.make(captainName:journeys:forms:)` and will send it over Watch Connectivity once the watch app is paired with the iPhone app (it ships watch-only until then and shows `WatchSnapshot.sample`). Signing on the watch makes a `WatchSignature` (form, answers, media played, time) for the iPhone to turn into the Stamp; the watch never writes the Passport itself. Pages: Next legs · Sign · Orbit · Your actions. Media: playable audio/video and pictures open on the watch ("played" is checked at the end of playback); lessons and other web links say "sign this one on your iPhone". Quizzes graded by an Engine are signed on the iPhone. Complications and the Smart Stack come with the Widgets target.
 
+**Widgets (build 33):** a WidgetKit extension (`AvalonWidgets`, iPhone and iPad) with two widgets: **Next leg** (the most urgent next leg across journeys, held-up first, and who holds it; small, medium, Lock Screen rectangular and inline) and **Your moves** (inner-ring waits and Forms to sign; small, medium, Lock Screen circular and rectangular). They read the same `WatchSnapshot`, which the app writes to the App Group `group.studio.hcs.avalon` after each change (Forms without answers or media links) and then reloads the timelines. Read-only: tapping opens the app. Until the App Group is enabled on the developer account, nothing is shared and the widgets show `WatchSnapshot.sample` marked "Sample". The Tank is never included.
+
 ## Form media (build 14)
 
 A Form may carry media the person has to open or play before answering:
@@ -267,7 +269,7 @@ The Altitude view becomes an instrument panel. Each instrument has one meaning; 
 | **Fuel** (dial, one per journey) | Schedule buffer left | Planned landing vs projected landing (ETA against real time) |
 | **Airspeed** (dial) | Turnaround of everyone except the Captain | Average time from hand-off to action for airlines, crew and outside providers (Middle and Outer rings) |
 | **Tachometer** (dial) | Turnaround of the Captain | Average time from hand-off to action for Captains, Co-Captains and Passengers (Inner ring): Forms, authority, decisions |
-| **Tank** | Budget | **Deferred**: Avalon does not take responsibility for financial matters for now |
+| **Tank** | The Captain's own budget for a journey | **Display only (build 33).** The Captain enters a total and what's been spent per leg; the dial shows what's left (E to F). Avalon pays no one, gives no financial advice, and never shares it: kept in a file on the device, not in YAML, Jet-Stream, the Watch or widgets |
 
 **MVP measures (build 20):** Altitude = distinct parties on the leg (its airline, assigned crew, an outside provider it waits on, you for decisions and your own waits) + open deliverables, capped at FL5. Fog = ETA later than planned, delayed or holding, an outside provider silent for 2+ days, a failed or locked quiz. Fuel = planned journey length minus the slip of the projected landing. Airspeed = average age of current waits on the Middle and Outer rings. Tachometer = the Captain's average response to this journey's Passport Forms (answered and still open). Dials: under 1 day fast, 1 to 3 days middle, over 3 days slow; the needle tops out at 5 days. Expiring authority joins Fog and Altitude when the authority track is in code.
 
