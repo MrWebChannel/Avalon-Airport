@@ -3,6 +3,8 @@
 <!-- Merged with the keys Xcode generates. Declares the .avj file type so Messages, Mail and AirDrop open it in Avalon. -->
 <plist version="1.0">
 <dict>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Avalon asks for Face ID when a decision needs you in person, such as letting someone in or installing an engine.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

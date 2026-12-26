@@ -27,6 +27,8 @@ public final class FlightTower {
     public internal(set) var state: TowerState
     public let runner: EngineRunner
     public let groundCrew: GroundCrew
+    /// Build 35: checks that a person confirmed the decisions that need one. Locked until the app sets it.
+    public var human = HumanGate()
     public var clock: () -> Date
     /// Forms and Stamps engine scripts asked for since the last `passportRequests()` call. Not saved:
     /// the app moves them into the Passport right after each change.
@@ -157,7 +159,7 @@ public final class FlightTower {
     /// Adds a Pilot, Co-Pilot or Crew member to a boarding pass and issues their scoped credential.
     @discardableResult
     public func addCrew(_ crew: CrewMember, to boardingPassId: String, by memberId: String,
-                        permissions: [Permission] = [.read, .propose]) throws -> Credential {
+                        permissions: [Permission] = [.read, .propose], proof: HumanProof? = nil) throws -> Credential {
         _ = try requireCommitter(memberId)
         guard let i = state.journey.boardingPasses.firstIndex(where: { $0.id == boardingPassId }) else {
             throw TowerError.notFound("No boarding pass \(boardingPassId)")
@@ -168,6 +170,7 @@ public final class FlightTower {
         guard state.journey.airlines.contains(where: { $0.id == crew.airlineId }) else {
             throw TowerError.invalid("Airline \(crew.airlineId) is not on this journey")
         }
+        try requireHuman(.addCrew(crew, to: boardingPassId, permissions: permissions, journey: journey, by: memberId), proof: proof)
         if journey.crewMember(crew.id) == nil { state.journey.crew.append(crew) }
         if !state.journey.boardingPasses[i].crewIds.contains(crew.id) {
             state.journey.boardingPasses[i].crewIds.append(crew.id)
@@ -242,8 +245,9 @@ public final class FlightTower {
         return repo
     }
 
-    public func setAutoApprove(_ rules: [AutoApproveRule], by memberId: String) throws {
+    public func setAutoApprove(_ rules: [AutoApproveRule], by memberId: String, proof: HumanProof? = nil) throws {
         _ = try requireCommitter(memberId)
+        try requireHuman(autoApproveRequest(rules, by: memberId), proof: proof)
         state.autoApproveRules = rules
     }
 
@@ -251,9 +255,14 @@ public final class FlightTower {
 
     /// Every change enters here. Engines evaluate it; a block stops it. A Captain's own proposal
     /// commits at once; auto-approve rules may commit routine status changes; everything else waits
-    /// for a Captain or Co-Captain, who is notified.
+    /// for a Captain or Co-Captain, who is notified. Build 35: a Captain's own proposal that opens access
+    /// waits in the Inbox too, unless it came through `requestAction` with a person's confirmation.
     @discardableResult
     public func submit(_ proposal: Proposal, credentialId: String? = nil) -> Proposal {
+        submit(proposal, credentialId: credentialId, humanVerified: human.policy == .notRequired)
+    }
+
+    private func submit(_ proposal: Proposal, credentialId: String?, humanVerified: Bool) -> Proposal {
         var p = proposal
         p.status = .pending
         let now = clock()
@@ -284,7 +293,7 @@ public final class FlightTower {
             return p
         }
 
-        if p.authorType == .member, let m = journey.member(p.authorId), m.role.canCommit {
+        if p.authorType == .member, let m = journey.member(p.authorId), m.role.canCommit, humanVerified || !needsHuman(p) {
             p = commit(p, status: .approved, decidedBy: m.id)
         } else if isAutoApprovable(p) {
             p = commit(p, status: .autoApproved, decidedBy: "tower")
@@ -301,12 +310,16 @@ public final class FlightTower {
     }
 
     @discardableResult
-    public func approve(_ proposalId: String, by memberId: String, note: String? = nil) throws -> Proposal {
+    public func approve(_ proposalId: String, by memberId: String, note: String? = nil, proof: HumanProof? = nil) throws -> Proposal {
         let member = try requireCommitter(memberId)
         guard let i = state.proposals.firstIndex(where: { $0.id == proposalId }) else {
             throw TowerError.notFound("No proposal \(proposalId)")
         }
         guard state.proposals[i].status == .pending else { throw TowerError.invalid("Proposal is not pending") }
+        if needsHuman(state.proposals[i]) {
+            try requireHuman(accessRequest(state.proposals[i].actionRequests, boardingPassId: state.proposals[i].boardingPassId, by: memberId),
+                             proof: proof)
+        }
         var p = state.proposals.remove(at: i)
         p.decisionNote = note
         return commit(p, status: .approved, decidedBy: member.id)
@@ -333,11 +346,14 @@ public final class FlightTower {
     /// It still goes through a Proposal so it is checked and logged like everything else.
     @discardableResult
     public func requestAction(_ request: ActionRequest, boardingPassId: String? = nil, by memberId: String,
-                              message: String) throws -> Proposal {
+                              message: String, proof: HumanProof? = nil) throws -> Proposal {
         _ = try requireCommitter(memberId)
+        if Self.grantingActions.contains(request.type) {
+            try requireHuman(accessRequest([request], boardingPassId: boardingPassId, by: memberId), proof: proof)
+        }
         let p = Proposal(boardingPassId: boardingPassId, authorId: memberId, authorType: .member,
                          reportedAt: clock(), message: message, actionRequests: [request])
-        return submit(p)
+        return submit(p, credentialId: nil, humanVerified: true)
     }
 
     func isAutoApprovable(_ p: Proposal) -> Bool {
@@ -543,10 +559,13 @@ public final class FlightTower {
 
     /// Installs or updates a package engine from an engine file (YAML + JavaScript). Captain or Co-Captain
     /// only. The signature must match. If the file names flights, the engine rides on those flights.
-    public func installEngine(_ descriptor: EngineDescriptor, by memberId: String) throws {
+    /// Build 35: and a person has to confirm it, so no agent can install an engine.
+    public func installEngine(_ descriptor: EngineDescriptor, by memberId: String, proof: HumanProof? = nil) throws {
         let member = try requireCommitter(memberId)
         var engine = descriptor
         engine.tier = .package
+        if let refusal = runner.trust.refusal(for: engine) { throw TowerError.invalid(refusal) }
+        try requireHuman(.installEngine(engine, journey: journey, by: memberId), proof: proof)
         guard runner.register(engine) else {
             throw TowerError.invalid(runner.rejection(engine.id) ?? "Engine was rejected")
         }

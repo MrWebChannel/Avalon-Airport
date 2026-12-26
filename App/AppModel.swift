@@ -17,7 +17,11 @@ extension UTType {
 @Observable
 final class AppModel {
     /// One tower per journey, in the order they were started.
-    private(set) var towers: [FlightTower] = []
+    private(set) var towers: [FlightTower] = [] {
+        didSet { for t in towers where t.human !== human { t.human = human } }
+    }
+    /// Build 35: one gate for every journey and the hubs. Locked until this device has a confirmation key.
+    let human = HumanGate(HumanKey.publicKey().map(HumanGate.Policy.key) ?? .locked)
     /// The journey shown in the Journey and Tower tabs.
     private(set) var selectedJourneyId: String?
     /// The selected journey's tower.
