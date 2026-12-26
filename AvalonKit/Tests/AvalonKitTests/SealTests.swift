@@ -35,7 +35,8 @@ final class SealTests: XCTestCase {
         XCTAssertTrue(JetStreamSeal.isSealed(text))
         // The same shape the database insists on (spec/supabase/build-36-device-keys.sql).
         XCTAssertNotNil(text.range(of: #"^sealed: 1\nbox: [A-Za-z0-9+/=]+\n$"#, options: .regularExpression))
-        let inside = Data(base64Encoded: text.dropFirst(16).trimmingCharacters(in: .whitespacesAndNewlines)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let inside = Data(base64Encoded: text.dropFirst("sealed: 1\nbox: ".count).trimmingCharacters(in: .whitespacesAndNewlines)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        XCTAssertTrue(inside.contains("slots"), "The box itself was opened for this check")
         for word in ["trailhead", "Kole", "Sunday", "J-HIKE", "lounge"] {
             XCTAssertFalse(text.contains(word)); XCTAssertFalse(inside.contains(word), word)
         }
@@ -53,7 +54,7 @@ final class SealTests: XCTestCase {
 
     func testAChangedMessageIsRefused() throws {
         let text = try sealed()
-        var data = Data(base64Encoded: text.dropFirst(16).trimmingCharacters(in: .whitespacesAndNewlines))!
+        var data = try XCTUnwrap(Data(base64Encoded: text.dropFirst("sealed: 1\nbox: ".count).trimmingCharacters(in: .whitespacesAndNewlines)))
         var json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         var body = Data(base64Encoded: json["body"] as! String)!
         body[body.count / 2] ^= 1
