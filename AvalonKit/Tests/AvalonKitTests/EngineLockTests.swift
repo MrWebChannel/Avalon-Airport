@@ -50,7 +50,7 @@ extension AvalonCoreTests {
     }
 
     func testBuiltFlightsStillWork() {
-        var draft = FlightDraft(title: "Lock test", author: "Pilot")
+        var draft = FlightDraft(title: "Lock test", author: "Pilot", createdAt: clock.now, updatedAt: clock.now)
         draft.waypoints = [DraftWaypoint(title: "Start", actions: [DraftAction(kind: .verify, prompt: "Read it")])]
         let hcs = SampleCatalog.hubFiles[0]
         let hubId = hcs.packages[0].hubId
