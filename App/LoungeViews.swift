@@ -176,15 +176,23 @@ struct LoungePeopleView: View {
                     }
                     .disabled(adding || email.trimmingCharacters(in: .whitespaces).count < 3)
                 }
-                Section("In your Lounge") {
+                Section {
                     if jet.contacts.isEmpty { Text("Nobody yet").foregroundStyle(.secondary) }
                     ForEach(jet.contacts) { c in
                         VStack(alignment: .leading) {
                             Text(c.name)
                             if let e = c.email { Text(e).font(.caption).foregroundStyle(.secondary) }
+                            if let keys = c.keys, !keys.isEmpty {
+                                Text("Security code \(JetStreamSeal.securityCode(for: keys))")
+                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            }
                         }
                         .swipeActions { Button("Remove", role: .destructive) { jet.removeContact(c) } }
                     }
+                } header: {
+                    Text("In your Lounge")
+                } footer: {
+                    Text("Messages are sealed on your device and only theirs can open them. To be sure, read each other your security codes in person or on a call; they should match.")
                 }
                 Section("You") {
                     HStack(spacing: 12) {
@@ -195,6 +203,9 @@ struct LoungePeopleView: View {
                         }
                     }
                     LabeledContent("Email", value: jet.session?.email ?? "")
+                    if !jet.myKeys.isEmpty {
+                        LabeledContent("Your security code", value: JetStreamSeal.securityCode(for: jet.myKeys))
+                    }
                     Button("Sign out of Jet-Stream", role: .destructive) { jet.signOut(); dismiss() }
                 }
                 if let notice = jet.noticeMessage {

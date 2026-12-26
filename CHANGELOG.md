@@ -2,6 +2,18 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 36 · 2026-12-26 · Claude
+
+Safety 3 of 3: Jet-Stream encryption.
+- **Lounge messages are sealed on the sender's device and only the recipient's devices can open them.** Supabase stores scrambled text: no message, thread name or sender name. There is no key on the server to hand over or leak.
+- Each device has its own key, kept in its Keychain. Only the public half is published.
+- The database refuses anything that isn't sealed, and signed-in accounts can no longer read other people's profiles.
+- People shows a security code for each person and for you. If two people read each other matching codes, nobody swapped a key. A person's new device is pointed out.
+- **Needs a database change first:** run `spec/supabase/build-36-device-keys.sql` on the Jet-Stream project when this is merged. Until then the Lounge can't send, and after it older builds can't.
+- Still visible to the server: account email, name and @username, who messages whom, when, and a rough size.
+- Core 0.17.0. New `JetStreamSeal`; tests in `SealTests`.
+- **Test (after the database change):** sign in on two simulators with two accounts, add each other, send both ways. In Supabase, open the `messages` table: `yaml_body` starts with `sealed: 1` and nothing in it is readable. Compare the security codes in People.
+
 ## Build 35 · 2026-12-26 · Claude
 
 Safety 2 of 3: the verified human. Drag for attention, Face ID for security.

@@ -34,6 +34,8 @@ struct JetStreamContact: Codable, Identifiable, Hashable {
     var id: String          // Jet-Stream account id
     var name: String
     var email: String?
+    /// Build 36: the device keys seen for this person. A change is pointed out, since it could be a swapped key.
+    var keys: [String]?
 }
 
 struct LoungeChatMessage: Codable, Identifiable, Hashable {
@@ -81,6 +83,12 @@ final class JetStream {
     var myUsername: String? { session?.username }
 
     private var checking = false
+    /// Build 36: this device's sealing key for the signed-in account, and all of that account's device keys.
+    private var deviceKey: DeviceKey?
+    private(set) var myKeys: [String] = []
+    private var keyPublished = false
+    /// Waiting packages this device can't open, so they aren't tried again on every check.
+    private var unopenable: Set<String> = []
     private let sessionAccount = "session"
     private var storeURL: URL { URL.documentsDirectory.appending(path: "avalon-lounge.json") }
     private var photoURL: URL { URL.documentsDirectory.appending(path: "avalon-profile-photo.jpg") }
@@ -177,6 +185,7 @@ final class JetStream {
 
     func signOut() {
         session = nil
+        deviceKey = nil; keyPublished = false; myKeys = []; unopenable = []   // the key itself stays in the Keychain
         Keychain.delete(account: sessionAccount)
         setProfilePhoto(nil)
     }
@@ -201,6 +210,47 @@ final class JetStream {
             session?.username = row.username
             saveSession()
         }
+    }
+
+    // MARK: Sealing keys (build 36)
+
+    /// This device's key: made once per account, kept in the Keychain, its public half published to Jet-Stream.
+    private func readyKey() async throws -> DeviceKey {
+        guard let me = myId else { throw JetStreamError.notSignedIn }
+        let account = "device-key-\(me)"
+        let key = deviceKey ?? Keychain.load(account: account).flatMap { try? DeviceKey(data: $0) } ?? DeviceKey()
+        if deviceKey == nil {
+            Keychain.save(key.data, account: account)
+            deviceKey = key
+        }
+        if !keyPublished {
+            let mine = try await publishedKeys(of: [me])[me] ?? []
+            if !mine.contains(key.publicKey) {
+                let body = try JSONSerialization.data(withJSONObject: [["user_id": me, "public_key": key.publicKey]])
+                _ = try await send("rest/v1/device_keys", method: "POST", body: body, prefer: "return=minimal")
+            }
+            myKeys = mine.contains(key.publicKey) ? mine : mine + [key.publicKey]
+            keyPublished = true
+        }
+        return key
+    }
+
+    private func publishedKeys(of ids: [String]) async throws -> [String: [String]] {
+        guard !ids.isEmpty else { return [:] }
+        let body = try JSONSerialization.data(withJSONObject: ["p_users": ids])
+        let data = try await send("rest/v1/rpc/jetstream_device_keys", method: "POST", body: body)
+        return Dictionary(grouping: try JSONDecoder().decode([DeviceKeyRow].self, from: data), by: \.user_id)
+            .mapValues { $0.map(\.public_key) }
+    }
+
+    /// Remembers a person's keys and says so when they changed.
+    private func noteKeys(_ keys: [String], for id: String) {
+        guard !keys.isEmpty, let i = contacts.firstIndex(where: { $0.id == id }), Set(contacts[i].keys ?? []) != Set(keys) else { return }
+        if let known = contacts[i].keys, !Set(keys).subtracting(known).isEmpty {
+            noticeMessage = "\(contacts[i].name) is using a new device. If you didn't expect that, compare security codes in People."
+        }
+        contacts[i].keys = keys
+        saveStore()
     }
 
     // MARK: Contacts
@@ -239,13 +289,26 @@ final class JetStream {
     // MARK: Sending
 
     /// One copy per Lounge contact, all in a single request. The sender decides who receives it.
+    /// Build 36: each copy is sealed for that person's devices before it leaves this one.
     func sendLounge(_ text: String, thread: String, threadTitle: String?) async {
         guard let me = myId else { errorMessage = JetStreamError.notSignedIn.localizedDescription; return }
         guard !contacts.isEmpty else { errorMessage = "Add someone to the Lounge first (People button)"; return }
         do {
             let package = try JetStreamPackage.lounge(text: text, from: myName, thread: thread, threadTitle: threadTitle, at: Date())
-            let yaml = try package.yaml()
-            let rows = contacts.map { ["recipient_id": $0.id, "yaml_body": yaml] }
+            let key = try await readyKey()
+            let keys = try await publishedKeys(of: contacts.map(\.id))
+            var rows: [[String: String]] = []
+            var missed: [String] = []
+            for contact in contacts {
+                guard let theirs = keys[contact.id], !theirs.isEmpty else { missed.append(contact.name); continue }
+                rows.append(["recipient_id": contact.id,
+                             "yaml_body": try JetStreamSeal.seal(package, from: key, sender: me, recipient: contact.id, recipientKeys: theirs)])
+                noteKeys(theirs, for: contact.id)
+            }
+            if !missed.isEmpty {
+                errorMessage = "Not sent to \(missed.joined(separator: ", ")). They need to open the latest Avalon once first."
+            }
+            guard !rows.isEmpty else { return }
             let data = try await send("rest/v1/messages", method: "POST", body: try JSONSerialization.data(withJSONObject: rows),
                                       prefer: "return=representation")
             let created = try JSONDecoder().decode([IdRow].self, from: data)
@@ -273,10 +336,26 @@ final class JetStream {
                 URLQueryItem(name: "status", value: "eq.sent"),
                 URLQueryItem(name: "order", value: "created_at.asc")
             ])
-            let rows = try JSONDecoder().decode([MessageRow].self, from: data)
+            // Build 36: also publishes this device's key, so others can write to it.
+            let key = try await readyKey()
+            let rows = try JSONDecoder().decode([MessageRow].self, from: data).filter { !unopenable.contains($0.id) }
+            let senderKeys = try await publishedKeys(of: Array(Set(rows.map(\.sender_id))))
             var handled: [String] = []
             for row in rows {
-                guard let package = try? JetStreamPackage.fromYAML(row.yaml_body), package.kind == .lounge else { continue }
+                let package: JetStreamPackage
+                do {
+                    package = try JetStreamSeal.open(row.yaml_body, with: key, sender: row.sender_id, recipient: me,
+                                                     senderKeys: senderKeys[row.sender_id] ?? [])
+                } catch {
+                    // Left on the server for the device it was sealed for (or a newer build).
+                    unopenable.insert(row.id)
+                    if error as? SealError == .cannotOpen || error as? SealError == .unknownSender {
+                        let name = contacts.first { $0.id == row.sender_id }?.name ?? "someone"
+                        errorMessage = "A message from \(name) couldn't be opened. \(error.localizedDescription)"
+                    }
+                    continue
+                }
+                guard package.kind == .lounge else { continue }
                 if !messages.contains(where: { $0.id == row.id }) {
                     messages.append(LoungeChatMessage(id: row.id, thread: package.thread, threadTitle: package.threadTitle,
                                                       fromId: row.sender_id, fromName: package.fromName, text: package.text,
@@ -284,6 +363,7 @@ final class JetStream {
                     unread += 1
                 }
                 upsertContact(JetStreamContact(id: row.sender_id, name: package.fromName, email: nil))
+                noteKeys(senderKeys[row.sender_id] ?? [], for: row.sender_id)
                 handled.append(row.id)
             }
             if !handled.isEmpty {
@@ -421,6 +501,11 @@ private struct MessageRow: Decodable {
     var id: String
     var sender_id: String
     var yaml_body: String
+}
+
+private struct DeviceKeyRow: Decodable {
+    var user_id: String
+    var public_key: String
 }
 
 private struct IdRow: Decodable { var id: String }

@@ -440,7 +440,11 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - Packages of a kind an app does not know are left `sent` for a newer build.
 - Accounts are set up on first launch: name, unique @username, email, password and an optional photo. The session is kept in the device Keychain. The photo stays on the device and is never sent through Jet-Stream.
 - People are added to the Lounge by exact email or @username (no browsable directory).
-- Lounge messages are stored on each device; airlines never receive them. They are not end-to-end encrypted yet; add that before health, legal or financial journeys use the Lounge.
+- Lounge messages are stored on each device; airlines never receive them. End-to-end encrypted since build 36 (below).
+- **Sealed packages (build 36).** Each device makes its own key pair and publishes only the public half (`device_keys`). A package is sealed on the sender's device, once per recipient device (HPKE, Curve25519, authenticated by the sender's device key), and tied to both accounts. The database refuses anything that isn't sealed.
+- **What the server still sees:** account email, display name and @username (needed to sign in and be found), who sends to whom, when, and a rough size. Never the text, the thread or its title.
+- **Security codes.** People shows a 12-digit code per person. Two people who read each other the same code know nobody swapped a key on the server. A new device is pointed out.
+- A new device can't open messages sealed before it signed in. The database change is `spec/supabase/build-36-device-keys.sql`.
 - Enterprise may later move roles, fan-out (one package to many) and persistence to the server.
 
 ## MVP limits
