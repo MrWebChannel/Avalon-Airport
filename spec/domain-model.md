@@ -1,4 +1,4 @@
-# Avalon Airport — Domain Model v0.8
+# Avalon Airport — Domain Model v0.9
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
@@ -6,6 +6,8 @@ v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, 
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.9 (build 35, 2026-12-26): verified human; new event `human_verified`. Older files load unchanged; a journey with that event does not open in builds before 35.
+
 v0.8 (builds 21-28, 2026-12-09): Apple TV and Apple Watch apps; every waypoint delivers; legs and waypoints named; leg cards; arrival checks; provider addresses; rule-based flight advisories; tilted elliptical Orbit. Schema 0.8 (`AvalonVersion.schema`, written into `.avj`, hub, draft and Jet-Stream files). Every field added since 0.6 is optional, so older files load unchanged.
 This file is the single source of truth. Code, prompts and other AI tools read from it. Code lives in `AvalonKit/` (shared Swift package) and the app folders `App/`, `TV/`, `Watch/`, `Widgets/`.
 
@@ -352,6 +354,17 @@ An **Engine** is a set of rules that reads Avalon's YAML. Engines decide; nothin
 - **Time limit (build 34).** A script gets 2 seconds. One that runs longer is stopped, reported as a Finding and not run again until the app restarts.
 - **Agents (rule for MCP).** No agent can install, change or approve an engine; a future MCP server must not offer such a command.
 - Files written before v0.5 (`plugins`, `pluginIds`, `packagePlugins`, `pluginId`, `pluginType`, author `plugin`) still load and are read with the new names. Event hashes keep the old author name so older logs still verify.
+
+## Verified human (build 35)
+
+Some decisions need a person who is present, not only the Captain's role: **installing an engine, adding a hub file, approving a built flight, letting someone in, sharing a folder or issuing a key, and changing what approves itself**. Customs crossings join the list when the Lounge and Crew Bay exist.
+
+- **Attention, then security.** The person drags the item onto the seal, then Face ID, Touch ID or the device passcode unlocks this device's key (Secure Enclave), which signs that exact item. A "Confirm without dragging" button leads to the same check.
+- **The tower checks it, not the screen.** `HumanGate` refuses the change without a signature that matches the item, is under two minutes old and hasn't been used. Code or an AI agent calling the tower directly gets a refusal. A tower with no key is locked.
+- A Captain's proposal that opens access waits in the Inbox unless it came with a confirmation. Closing access never waits.
+- Each confirmation is an event, `human_verified`, with the item in plain words, its fingerprint and the signature.
+- Everyday steps (status, ETA, filing) are not affected.
+- On Android the equivalents are BiometricPrompt (strong biometric or device credential) and a StrongBox or TEE key.
 
 ## Passport (v0.5)
 

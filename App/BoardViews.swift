@@ -213,8 +213,13 @@ struct AddCrewView: View {
                     Button("Add") {
                         let crew = CrewMember(id: "CW-\(UUID().uuidString.prefix(6))", displayName: name, role: role,
                                               kind: kind, airlineId: boardingPass.airlineId ?? "")
-                        model.perform("\(name) added") { t in
-                            _ = try t.addCrew(crew, to: boardingPass.id, by: model.actingMemberId)
+                        let member = model.actingMemberId
+                        if let tower = model.tower {
+                            model.confirm(.addCrew(crew, to: boardingPass.id, journey: tower.journey, by: member)) { proof in
+                                model.perform("\(crew.displayName) added", on: tower) { t in
+                                    _ = try t.addCrew(crew, to: boardingPass.id, by: member, proof: proof)
+                                }
+                            }
                         }
                         dismiss()
                     }

@@ -15,6 +15,19 @@ struct InboxView: View {
     @State private var rejectNote = ""
     @State private var newAuthority = false
 
+    /// Build 35: a proposal that opens access needs the person, not only a tap.
+    private func approve(_ p: Proposal) {
+        guard let tower = model.tower else { return }
+        let member = model.actingMemberId
+        guard tower.needsHuman(p) else {
+            model.perform("Approved", on: tower) { t in _ = try t.approve(p.id, by: member) }
+            return
+        }
+        model.confirm(tower.accessRequest(p.actionRequests, boardingPassId: p.boardingPassId, by: member)) { proof in
+            model.perform("Approved", on: tower) { t in _ = try t.approve(p.id, by: member, proof: proof) }
+        }
+    }
+
     var body: some View {
         List {
             // Build 31: authority requests first; they expire.
@@ -26,7 +39,7 @@ struct InboxView: View {
                         ProposalSummary(proposal: p)
                         HStack {
                             Button("Approve") {
-                                model.perform("Approved") { t in _ = try t.approve(p.id, by: model.actingMemberId) }
+                                approve(p)
                             }
                             .buttonStyle(.borderedProminent)
                             Button("Reject", role: .destructive) { rejecting = p }
@@ -264,12 +277,16 @@ struct TowerSettingsView: View {
                                 Menu("Actions") {
                                     if let bpId = c.scopeBoardingPassIds?.first, let repo = journey.repositories.first {
                                         Button("Share folder read-only") {
-                                            model.perform { t in
-                                                _ = try t.requestAction(ActionRequest(type: .shareFolderLink,
-                                                                                  params: ["credentialId": c.id, "repositoryId": repo.id,
-                                                                                           "folder": repo.path, "boardingPassId": bpId]),
-                                                                    boardingPassId: bpId, by: model.actingMemberId,
-                                                                    message: "Share \(repo.path) with \(name)")
+                                            guard let tower = model.tower else { return }
+                                            let member = model.actingMemberId
+                                            let share = ActionRequest(type: .shareFolderLink,
+                                                                      params: ["credentialId": c.id, "repositoryId": repo.id,
+                                                                               "folder": repo.path, "boardingPassId": bpId])
+                                            model.confirm(tower.accessRequest([share], boardingPassId: bpId, by: member)) { proof in
+                                                model.perform(on: tower) { t in
+                                                    _ = try t.requestAction(share, boardingPassId: bpId, by: member,
+                                                                            message: "Share \(repo.path) with \(name)", proof: proof)
+                                                }
                                             }
                                         }
                                     }

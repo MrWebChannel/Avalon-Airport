@@ -1,6 +1,7 @@
 import SwiftUI
 import Model
 import YAML
+import Engine
 
 // Build 19: the Captain reviews a flight a Pilot or Brigadier built, then approves it into a hub (the HCS
 // hub in the MVP) or rejects it with a reason. Nothing joins a hub without the Captain's yes.
@@ -77,10 +78,17 @@ struct FlightReviewView: View {
                     Spacer()
                     Button {
                         guard let file = hcs else { return }
-                        model.infoMessage = model.hubs.approve(draft, fileId: file.id, hubId: hubId, airportId: airportId)
-                        // Build 30: let the builder know.
-                        sendReply(FlightReply(draftId: draft.id, flightTitle: draft.title, decision: .approved,
-                                              answeredBy: captainName, answeredAt: Date()))
+                        let member = model.actingMemberId
+                        let (hub, airport) = (hubId, airportId)
+                        model.confirm(.approveFlight(draft, hubId: hub, airportId: airport, by: member)) { proof in
+                            do {
+                                model.infoMessage = try model.hubs.approve(draft, fileId: file.id, hubId: hub, airportId: airport,
+                                                                           by: member, proof: proof, gate: model.human)
+                                // Build 30: let the builder know.
+                                sendReply(FlightReply(draftId: draft.id, flightTitle: draft.title, decision: .approved,
+                                                      answeredBy: captainName, answeredAt: Date()))
+                            } catch { model.errorMessage = error.localizedDescription }
+                        }
                     } label: { Label("Approve", systemImage: "checkmark.seal.fill").bold() }
                     .disabled(hubId.isEmpty || airportId.isEmpty || !draft.emptyWaypoints.isEmpty)
                 }

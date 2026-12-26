@@ -318,7 +318,15 @@ struct ManageHubsView: View {
         .sheet(item: $shareItem) { item in ShareSheetView(url: item.url, note: "A hub file (YAML). Edit it in any editor, then import it again from Manage hubs.") }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.yaml, UTType(filenameExtension: "yml") ?? .yaml, .plainText]) { result in
             guard case .success(let url) = result else { return }
-            do { model.infoMessage = try model.hubs.importFile(at: url) } catch { model.errorMessage = error.localizedDescription }
+            do {
+                let file = try model.hubs.readFile(at: url)
+                let member = model.actingMemberId
+                model.confirm(.importHub(file, by: member)) { proof in
+                    do {
+                        model.infoMessage = try model.hubs.install(file, by: member, proof: proof, gate: model.human)
+                    } catch { model.errorMessage = error.localizedDescription }
+                }
+            } catch { model.errorMessage = error.localizedDescription }
         }
         .confirmationDialog("Remove \(removing?.identity.name ?? "")? Journeys already started keep running.",
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),

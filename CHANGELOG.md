@@ -2,6 +2,16 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 35 · 2026-12-26 · Claude
+
+Safety 2 of 3: the verified human. Drag for attention, Face ID for security.
+- These now need a person, not only a tap: installing an engine, adding a hub file, approving a built flight, adding crew, sharing a folder or issuing a key (including from the Inbox), and changing auto-approve rules.
+- The person drags the item onto a seal, then confirms with Face ID, Touch ID or the device passcode. That unlocks a key in the phone's Secure Enclave, which signs that exact item. "Confirm without dragging" is there for anyone who can't drag.
+- **The tower checks the signature itself**, so code or an AI agent that skips the screen is refused. Each yes works once, for one item, for two minutes, and is written to the event log.
+- Everyday steps (status, ETA, filing, approving routine proposals) are unchanged. Removing someone's access never waits.
+- Schema 0.9 (new event `human_verified`), Core 0.16.0. New `HumanGate`, `App/HumanCheck.swift`, tests in `HumanGateTests`; Face ID wording in `Info.plist`.
+- **Test:** in the simulator turn on Features → Face ID → Enrolled, then open a leg → Add crew → Add. Drag the card onto the seal, then Features → Face ID → Matching Face: the crew member appears. Repeat with Non-matching Face or Cancel: nothing changes. Tower → Settings → Event log shows `human_verified`.
+
 ## Build 34 · 2026-12-26 · Claude
 
 Safety 1 of 3: the engine lock.

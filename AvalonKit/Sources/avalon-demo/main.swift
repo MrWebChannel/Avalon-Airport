@@ -27,6 +27,7 @@ let coCaptain = TowerMember(id: "M-CO", displayName: "Christopher", role: .coCap
 let package = SampleCatalog.protectedEstate
 let tower = FlightTower.create(from: package.journeyTemplates[0], in: package, captain: captain,
                                others: [coCaptain], start: clockNow, services: services, clock: { clockNow })
+tower.human = HumanGate(.notRequired)   // no person at the command line; the app always requires one
 let bp = tower.journey.boardingPasses
 let (review, trust, sign, portfolio) = (bp[0], bp[1], bp[2], bp[3])
 
