@@ -289,9 +289,17 @@ struct TowerSettingsView: View {
                             }
                         }
                         Text("Run order: security, analytics, content-behavior").font(.caption).foregroundStyle(.secondary)
+                        // Build 34: engines this journey carries that Avalon refused to load or stopped.
+                        ForEach(tower.runner.rejectedEngines.sorted { $0.key < $1.key }, id: \.key) { item in
+                            Label(item.value, systemImage: "lock.fill").font(.caption).foregroundStyle(.orange)
+                        }
+                        ForEach(tower.runner.stoppedEngines.sorted(), id: \.self) { id in
+                            Label("\(tower.runner.descriptor(id)?.name ?? id) was stopped for running too long. Restart Avalon to try it again.",
+                                  systemImage: "timer").font(.caption).foregroundStyle(.orange)
+                        }
                     }
                     Button("Import engine file (YAML)") { importingEngine = true; importing = true }
-                    Text("Enterprise engines are YAML rules plus JavaScript. Importing a newer version of an engine replaces the old one; its signature must match.")
+                    Text("Engines with rules only (Forms, stamps, badges) can be imported; a newer version replaces the old one. Engines that contain code are refused unless the code ships with Avalon.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("Ground Crew") {
