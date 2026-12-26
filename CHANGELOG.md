@@ -2,6 +2,16 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 34 · 2026-12-26 · Claude
+
+Safety 1 of 3: the engine lock.
+- **Only engine code that ships with Avalon runs.** An engine's signature is just a fingerprint of its own script, so anyone (or any AI agent) could make a valid one. Any other engine that contains code is now refused, whichever way it arrives: an engine file, inside a hub file, or in a journey saved earlier. A hub file carrying such an engine is refused as a whole, with the reason.
+- **Rules-only engines still work**: Forms, stamps, badges, and everything the Flight Builder makes.
+- **Time limit.** An engine script gets 2 seconds. One that runs longer is stopped, so it can't freeze the app, and isn't run again until Avalon restarts.
+- Tower → Settings → Engines lists any engine that was refused or stopped, and why.
+- Core 0.15.0. New `EngineTrust`; tests in `EngineLockTests`. Spec and AGENTS.md updated.
+- **Test:** Tower → Settings → Engines → Import engine file: `samples/engines/hcs-accelerator-passport.yaml` still installs. Copy that file, change a word inside `script`, import it: refused. In the Flight Builder, build and approve a flight, start it: its Forms still appear.
+
 ## Build 33 · 2026-12-23 · Claude
 
 - **Tank: your own budget, display only.** Journeys → Altitude now has a Tank dial under Fuel, Airspeed and Tachometer: set a budget for the journey and what you've spent on each leg, and the dial shows what's left (E to F, red when low). Tap it to edit; "Remove Tank" deletes it. Avalon doesn't pay anyone, give financial advice or share it: the numbers stay in a file on this device (protected), never in YAML, Jet-Stream, the Watch or widgets.

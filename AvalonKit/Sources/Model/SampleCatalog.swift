@@ -123,6 +123,9 @@ public enum SampleCatalog {
 
     // Passport engine for the sprint. The same engine as an engine file: samples/engines/hcs-accelerator-passport.yaml
     // (a test checks the two stay identical).
+    /// Build 34: every engine script that ships in the app. EngineTrust lets only these run.
+    public static var shippedEngineScripts: [String] { [acceleratorPassportScript, decisionNudgeScript] }
+
     public static let acceleratorPassportScript = """
     function evaluate(ctx) {
       var bp = ctx.boardingPass;

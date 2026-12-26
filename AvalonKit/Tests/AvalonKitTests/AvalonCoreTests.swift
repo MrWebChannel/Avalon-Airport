@@ -188,7 +188,8 @@ final class AvalonCoreTests: XCTestCase {
         let script = "function evaluate(ctx) { return [{severity: 'block', message: 'loud content'}]; }"
         let loud = EngineDescriptor(id: "test.loud", name: "Loud", type: .contentBehavior, tier: .package,
                                     signature: Hashing.sha256(script), script: script)
-        let runner = EngineRunner(defaults: [], runtime: StubRuntime(output: "[{\"severity\":\"block\",\"message\":\"loud\"}]"))
+        let runner = EngineRunner(defaults: [], runtime: StubRuntime(output: "[{\"severity\":\"block\",\"message\":\"loud\"}]"),
+                                  trust: EngineTrust(scripts: [script]))
         XCTAssertTrue(runner.register(loud))
         var bp = review
         bp.engineIds = ["test.loud"]

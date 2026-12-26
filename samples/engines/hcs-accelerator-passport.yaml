@@ -2,6 +2,9 @@
 # Enterprise customers update an engine by editing this file, raising `version`, re-signing, and
 # importing it: Tower > Settings > Engines > Import engine file.
 #
+# Build 34: an engine whose script doesn't ship in the app is refused, so changing `script` below makes this
+# file unusable. Rules (forms, stamps, badges, credentials) and settings can still be changed.
+#
 # signature: SHA-256 (hex) of `script` exactly as YAML reads it (or of an empty string if there is no
 # script). Stand-in for real code signing. On a Mac:  printf '%s' "<script>" | shasum -a 256
 id: hcs.accelerator-passport

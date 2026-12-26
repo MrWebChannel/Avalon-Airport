@@ -103,6 +103,11 @@ final class HubLibrary {
         guard problems.isEmpty else {
             throw TowerError.invalid("This hub file can't be used:\n" + problems.prefix(5).joined(separator: "\n"))
         }
+        // Build 34: a hub file can carry engines, so the engine lock applies here too.
+        let refusals = file.allEngines.compactMap { EngineTrust.shipped.refusal(for: $0) }
+        guard refusals.isEmpty else {
+            throw TowerError.invalid("This hub file can't be used:\n" + refusals.prefix(5).joined(separator: "\n"))
+        }
         let previous = files.first { $0.id == file.id }
         files.removeAll { $0.id == file.id }
         files.append(file)

@@ -29,7 +29,7 @@ If the checks fail, fix them on the same branch; do not open a new pull request.
 
 - The client owns the airport. Only the FlightTower persists Journey state; everyone else proposes.
 - Humans retain authority. Agents provide recommendations. A human reviews every document.
-- Engines return Findings and Passport requests only. Run order: security, analytics, contentBehavior. Package engines never get native bridges. Enterprise engines are YAML + JavaScript (engine files).
+- Engines return Findings and Passport requests only. Run order: security, analytics, contentBehavior. Package engines never get native bridges. Enterprise engines are YAML + JavaScript (engine files). Only engine code that ships in the app runs (`EngineTrust`, build 34); never add a way around it, and never let an agent install or approve an engine.
 - The Passport holds results only (Forms, Stamps, Badges, Credentials, Manifest). Game rules and logic live in Engines, never in the Passport. Passport content and linked media never go through Jet-Stream.
 - Only a human creates a Passport stamp. Engines may ask and pre-fill a Form, never stamp.
 - Demo identities and sample data are fictional (made-up firms, people, 555 numbers, example.com).
