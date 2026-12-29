@@ -29,15 +29,6 @@ enum JetStreamError: LocalizedError {
     }
 }
 
-/// Someone this device sends Lounge messages to. Found by exact email, or added when they message you.
-struct JetStreamContact: Codable, Identifiable, Hashable {
-    var id: String          // Jet-Stream account id
-    var name: String
-    var email: String?
-    /// Build 36: the device keys seen for this person. A change is pointed out, since it could be a swapped key.
-    var keys: [String]?
-}
-
 struct LoungeChatMessage: Codable, Identifiable, Hashable {
     var id: String
     var thread: String
@@ -50,9 +41,11 @@ struct LoungeChatMessage: Codable, Identifiable, Hashable {
     /// For messages I sent: one Jet-Stream row per recipient, and how many have been applied (received).
     var rowIds: [String] = []
     var deliveredCount: Int = 0
+    /// Build 37: a line about the Lounge itself, such as "Ana joined".
+    var system: Bool? = nil
 }
 
-/// The Jet-Stream client: account, Lounge contacts and messages, and the update check.
+/// The Jet-Stream client: account, Lounges and messages, and the update check.
 /// Plain HTTPS to Supabase (no SDK), so the app keeps a single third-party dependency.
 @MainActor
 @Observable
@@ -68,14 +61,22 @@ final class JetStream {
     }
 
     private(set) var session: Session?
-    private(set) var contacts: [JetStreamContact] = []
+    /// Build 37: this account's Lounges, invitations and blocked people (rules in AvalonKit, LoungeRooms.swift).
+    private(set) var book = LoungeBook()
+    /// The device keys seen per person (build 36). A change is pointed out, since it could be a swapped key.
+    private(set) var knownKeys: [String: [String]] = [:]
+    /// The Lounge on screen, so its messages don't count as unread.
+    var openRoomId: String?
     private(set) var messages: [LoungeChatMessage] = []
     private(set) var lastCheck: Date?
     /// Optional profile photo. Kept on this device only: Avalon never sends images through Jet-Stream.
     private(set) var profilePhoto: Data?
-    var unread = 0
+    /// The Lounge tab's badge: unread messages plus unanswered invitations.
+    var unread: Int { book.invitations.count + book.rooms.reduce(0) { $0 + $1.unread } }
     var errorMessage: String?
     var noticeMessage: String?
+    /// A Lounge sheet is open and shows its own alerts.
+    var sheetOpen = false
 
     var isSignedIn: Bool { session != nil }
     var myId: String? { session?.userId }
@@ -87,10 +88,14 @@ final class JetStream {
     private var deviceKey: DeviceKey?
     private(set) var myKeys: [String] = []
     private var keyPublished = false
+    private var nameLoaded = false
     /// Waiting packages this device can't open, so they aren't tried again on every check.
     private var unopenable: Set<String> = []
     private let sessionAccount = "session"
-    private var storeURL: URL { URL.documentsDirectory.appending(path: "avalon-lounge.json") }
+    /// One file per account, so two accounts on one device don't mix.
+    private var storeURL: URL? { myId.map { URL.documentsDirectory.appending(path: "avalon-lounge-\($0).json") } }
+    /// Build 36 and earlier kept one conversation here.
+    private var oldStoreURL: URL { URL.documentsDirectory.appending(path: "avalon-lounge.json") }
     private var photoURL: URL { URL.documentsDirectory.appending(path: "avalon-profile-photo.jpg") }
 
     init() {
@@ -123,6 +128,7 @@ final class JetStream {
                 try adopt(reply, fallbackName: name)
                 session?.username = handle.isEmpty ? nil : handle
                 saveSession()
+                loadStore()
             } else {
                 noticeMessage = "Account created. Confirm the email Supabase sent, then sign in."
             }
@@ -176,6 +182,7 @@ final class JetStream {
             let data = try await send("auth/v1/token", method: "POST", query: [URLQueryItem(name: "grant_type", value: "password")],
                                       body: body, auth: false)
             try adopt(try JSONDecoder().decode(AuthReply.self, from: data), fallbackName: nil)
+            loadStore()
             await loadMyName()
             await check()
         } catch {
@@ -185,7 +192,8 @@ final class JetStream {
 
     func signOut() {
         session = nil
-        deviceKey = nil; keyPublished = false; myKeys = []; unopenable = []   // the key itself stays in the Keychain
+        deviceKey = nil; keyPublished = false; nameLoaded = false; myKeys = []; unopenable = []   // the key itself stays in the Keychain
+        book = LoungeBook(); messages = []; knownKeys = [:]; openRoomId = nil   // still on the device, for this account's next sign-in
         Keychain.delete(account: sessionAccount)
         setProfilePhoto(nil)
     }
@@ -197,7 +205,8 @@ final class JetStream {
         let name = user.user_metadata?.display_name ?? fallbackName ?? session?.displayName ?? user.email ?? "Me"
         session = Session(accessToken: access, refreshToken: refresh,
                           expiresAt: Date().addingTimeInterval(reply.expires_in ?? 3600),
-                          userId: user.id, email: user.email ?? "", displayName: name)
+                          userId: user.id, email: user.email ?? "", displayName: name,
+                          username: session?.userId == user.id ? session?.username : nil)
         saveSession()
     }
 
@@ -245,85 +254,232 @@ final class JetStream {
 
     /// Remembers a person's keys and says so when they changed.
     private func noteKeys(_ keys: [String], for id: String) {
-        guard !keys.isEmpty, let i = contacts.firstIndex(where: { $0.id == id }), Set(contacts[i].keys ?? []) != Set(keys) else { return }
-        if let known = contacts[i].keys, !Set(keys).subtracting(known).isEmpty {
-            noticeMessage = "\(contacts[i].name) is using a new device. If you didn't expect that, compare security codes in People."
+        guard !keys.isEmpty, Set(knownKeys[id] ?? []) != Set(keys) else { return }
+        if let known = knownKeys[id], !Set(keys).subtracting(known).isEmpty, let name = personName(id) {
+            noticeMessage = "\(name) is using a new device. If you didn't expect that, compare security codes in the Lounge's people list."
         }
-        contacts[i].keys = keys
-        saveStore()
+        knownKeys[id] = keys
     }
 
-    // MARK: Contacts
+    private func personName(_ id: String) -> String? { book.rooms.lazy.compactMap { $0.member(id) }.first?.label }
 
-    /// Adds someone by exact email or username (with or without @).
-    func addContact(email: String) async {
+    // MARK: People
+
+    /// The account an exact @username belongs to, with the name on that account. Nil when there is none.
+    private func account(username: String) async throws -> (id: String, name: String)? {
+        let handle = Self.normalizedUsername(username)
+        guard Self.isValidUsername(handle) else { return nil }
+        let body = try JSONSerialization.data(withJSONObject: ["p_email": "@\(handle)"])
+        let data = try await send("rest/v1/rpc/jetstream_find_user", method: "POST", body: body)
+        guard let row = try JSONDecoder().decode([ProfileRow].self, from: data).first, let id = row.id else { return nil }
+        return (id, row.display_name ?? handle)
+    }
+
+    /// Someone to invite, by exact @username. Nobody can browse a list of accounts.
+    func findPerson(username: String) async -> LoungeMember? {
         do {
-            let body = try JSONSerialization.data(withJSONObject: ["p_email": email.trimmingCharacters(in: .whitespaces)])
-            let data = try await send("rest/v1/rpc/jetstream_find_user", method: "POST", body: body)
-            guard let found = try JSONDecoder().decode([ProfileRow].self, from: data).first, let id = found.id else {
-                errorMessage = "No Avalon account matches that email or username yet. Ask them to set up Avalon first."
-                return
+            guard let found = try await account(username: username) else {
+                errorMessage = "No Avalon account has that @username. Check the spelling with them."
+                return nil
             }
-            guard id != myId else { errorMessage = "That's your own account"; return }
-            upsertContact(JetStreamContact(id: id, name: found.display_name ?? email, email: email.contains("@") && !email.hasPrefix("@") ? email : nil))
-            noticeMessage = "\(found.display_name ?? email) added to the Lounge"
+            guard found.id != myId else { errorMessage = "That's your own account"; return nil }
+            return LoungeMember(id: found.id, name: found.name, username: Self.normalizedUsername(username), role: .passenger, checked: true)
         } catch {
             errorMessage = error.localizedDescription
+            return nil
         }
     }
 
-    func removeContact(_ contact: JetStreamContact) {
-        contacts.removeAll { $0.id == contact.id }
+    /// Looks up people who appeared in a package: does the @username really belong to that account, and what
+    /// name is on it? Until then their name is only the sender's word.
+    private func checkPeople() async throws {
+        for person in book.unchecked.prefix(20) {
+            var name: String?
+            if let username = person.username, let found = try await account(username: username), found.id == person.id { name = found.name }
+            book.recordCheck(person.id, username: person.username, accountName: name)
+        }
+    }
+
+    // MARK: Lounges (build 37)
+
+    private var me: LoungeMember? {
+        session.map { LoungeMember(id: $0.userId, name: $0.displayName, username: $0.username, role: .captain, joined: true, checked: true) }
+    }
+
+    /// Opens a Lounge with me as its Captain. Nobody else is in it until they accept an invitation.
+    @discardableResult
+    func openLounge(name: String, journeyTitle: String?) -> String? {
+        guard let me else { errorMessage = JetStreamError.notSignedIn.localizedDescription; return nil }
+        guard me.username != nil else { errorMessage = "Your account needs an @username before you can invite people."; return nil }
+        do {
+            let room = try book.open(name: name, journeyTitle: journeyTitle, me: me, at: Date())
+            addLine("You opened this Lounge", to: room.id)
+            saveStore()
+            return room.id
+        } catch { errorMessage = error.localizedDescription; return nil }
+    }
+
+    /// What I'm asked to confirm before an invitation goes out.
+    func inviteRequest(_ person: LoungeMember, as role: TowerRole, to room: LoungeRoom) -> HumanRequest {
+        .inviteToLounge(person.id, person: person.label, role: role, roomId: room.id, room: room.name, by: myId ?? "")
+    }
+
+    func invite(_ person: LoungeMember, as role: TowerRole, to roomId: String, proof: HumanProof, gate: HumanGate) async {
+        do {
+            guard let me, let room = book.room(roomId) else { throw JetStreamError.notSignedIn }
+            let listed = try book.inviting(person, as: role, to: roomId, by: me.id)
+            try gate.check(proof, for: inviteRequest(person, as: role, to: room), now: Date())
+            book.addInvited(listed, to: roomId)
+            guard let updated = book.room(roomId) else { return }
+            do {
+                let sent = try await deliver(.event(.loungeInvite, room: updated, from: myName, withCard: true, at: Date()), to: [person.id])
+                guard sent.missed.isEmpty else {
+                    throw JetStreamError.server("\(person.label) needs to open the latest Avalon and sign in once before you can invite them.")
+                }
+            } catch {
+                book.drop(person.id, from: roomId)   // the invitation never left
+                throw error
+            }
+            addLine("You invited \(person.label) as \(role.title)", to: roomId)
+            saveStore()
+            _ = try await deliver(.event(.loungeRoster, room: updated, from: myName, member: listed, withCard: true, at: Date()),
+                                  to: updated.members.map(\.id).filter { $0 != me.id && $0 != person.id })
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func joinRequest(_ room: LoungeRoom) -> HumanRequest {
+        .joinLounge(room.id, room: room.name, inviterId: room.inviterId ?? "", inviter: room.inviter?.label ?? "someone", by: myId ?? "")
+    }
+
+    func accept(_ room: LoungeRoom, proof: HumanProof, gate: HumanGate) async {
+        do {
+            guard let me = myId, let current = book.room(room.id) else { throw JetStreamError.notSignedIn }
+            try gate.check(proof, for: joinRequest(room), now: Date())
+            // Tell the others first: if that fails, the invitation stays open to try again.
+            _ = try await deliver(.event(.loungeJoin, room: current, from: myName, at: Date()), to: others(in: current))
+            try book.join(room.id, me: me, at: Date())
+            addLine("You joined, invited by \(room.inviter?.label ?? "someone")", to: room.id)
+            saveStore()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    /// Declining (and blocking) needs no confirmation: saying no should always be easy.
+    func decline(_ room: LoungeRoom, block: Bool = false) async {
+        let people = others(in: room)
+        if block, let inviter = room.inviter { book.block(inviter) }
+        book.forget(room.id)
+        saveStore()
+        // Blocking stays silent, so the person blocked isn't told.
+        if !block { _ = try? await deliver(.event(.loungeDecline, room: room, from: myName, at: Date()), to: people) }
+    }
+
+    func unblock(_ id: String) { book.unblock(id); saveStore() }
+
+    func leave(_ roomId: String) async {
+        guard let me = myId, let room = book.room(roomId), room.state == .joined else { return }
+        do {
+            _ = try await deliver(.event(.loungeLeave, room: room, from: myName, at: Date()), to: others(in: room))
+            book.leave(roomId, me: me)
+            addLine(room.hostId == me ? "You closed this Lounge" : "You left", to: roomId)
+            saveStore()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func remove(_ person: LoungeMember, from roomId: String) async {
+        guard let me = myId, let room = book.room(roomId), room.canRemove(person.id, by: me) else { return }
+        // Off this device's list first: from here on nothing more is sent to them.
+        let everyone = others(in: room)
+        book.drop(person.id, from: roomId)
+        addLine("You removed \(person.label)", to: roomId)
+        saveStore()
+        do {
+            _ = try await deliver(.event(.loungeRemove, room: room, from: myName, member: person, at: Date()), to: everyone)
+        } catch { errorMessage = "\(person.name) was removed here, but the others haven't been told. \(error.localizedDescription)" }
+    }
+
+    /// Asks the Captain and Co-Captains to invite someone.
+    func suggest(username: String, in roomId: String) async {
+        guard let room = book.room(roomId), let person = await findPerson(username: username) else { return }
+        do {
+            _ = try await deliver(.event(.loungeSuggest, room: room, from: myName, member: person, at: Date()),
+                                  to: room.joinedMembers.filter { $0.role.canCommit && $0.id != myId }.map(\.id))
+            addLine("You suggested inviting \(person.label)", to: roomId)
+            saveStore()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    /// Deletes a Lounge that is over, with its conversation, from this device.
+    func forget(_ roomId: String) {
+        book.forget(roomId)
+        messages.removeAll { $0.thread == roomId }
         saveStore()
     }
 
-    private func upsertContact(_ contact: JetStreamContact) {
-        if let i = contacts.firstIndex(where: { $0.id == contact.id }) {
-            if contacts[i].email == nil { contacts[i].email = contact.email }
-        } else {
-            contacts.append(contact)
-        }
+    func markRead(_ roomId: String) {
+        guard (book.room(roomId)?.unread ?? 0) > 0 else { return }
+        book.markRead(roomId)
         saveStore()
+    }
+
+    func messages(in roomId: String) -> [LoungeChatMessage] { messages.filter { $0.thread == roomId } }
+
+    /// Messages from before Lounges had names. Read only.
+    var earlierMessages: [LoungeChatMessage] { messages.filter { m in !book.rooms.contains { $0.id == m.thread } } }
+
+    private func others(in room: LoungeRoom) -> [String] { room.members.map(\.id).filter { $0 != myId } }
+
+    private func addLine(_ text: String, to roomId: String, id: String = UUID().uuidString, at: Date = Date()) {
+        guard !messages.contains(where: { $0.id == id }) else { return }
+        messages.append(LoungeChatMessage(id: id, thread: roomId, fromId: "", fromName: "", text: text, at: at, mine: false, system: true))
     }
 
     // MARK: Sending
 
-    /// One copy per Lounge contact, all in a single request. The sender decides who receives it.
-    /// Build 36: each copy is sealed for that person's devices before it leaves this one.
-    func sendLounge(_ text: String, thread: String, threadTitle: String?) async {
-        guard let me = myId else { errorMessage = JetStreamError.notSignedIn.localizedDescription; return }
-        guard !contacts.isEmpty else { errorMessage = "Add someone to the Lounge first (People button)"; return }
+    /// To the joined members of one Lounge and nobody else.
+    func sendLounge(_ text: String, to roomId: String) async {
         do {
-            let package = try JetStreamPackage.lounge(text: text, from: myName, thread: thread, threadTitle: threadTitle, at: Date())
-            let key = try await readyKey()
-            let keys = try await publishedKeys(of: contacts.map(\.id))
-            var rows: [[String: String]] = []
-            var missed: [String] = []
-            for contact in contacts {
-                guard let theirs = keys[contact.id], !theirs.isEmpty else { missed.append(contact.name); continue }
-                rows.append(["recipient_id": contact.id,
-                             "yaml_body": try JetStreamSeal.seal(package, from: key, sender: me, recipient: contact.id, recipientKeys: theirs)])
-                noteKeys(theirs, for: contact.id)
+            guard let me = myId, let room = book.room(roomId) else { throw JetStreamError.notSignedIn }
+            guard room.state == .joined else { return }
+            let people = room.joinedMembers.map(\.id).filter { $0 != me }
+            guard !people.isEmpty else { errorMessage = "Nobody else has joined \(room.name) yet."; return }
+            let package = try JetStreamPackage.lounge(text: text, from: myName, thread: room.id, threadTitle: room.name, at: Date())
+            let sent = try await deliver(package, to: people)
+            if !sent.missed.isEmpty {
+                errorMessage = "Not sent to \(sent.missed.map { personName($0) ?? "someone" }.joined(separator: ", ")). They need to open the latest Avalon once first."
             }
-            if !missed.isEmpty {
-                errorMessage = "Not sent to \(missed.joined(separator: ", ")). They need to open the latest Avalon once first."
-            }
-            guard !rows.isEmpty else { return }
-            let data = try await send("rest/v1/messages", method: "POST", body: try JSONSerialization.data(withJSONObject: rows),
-                                      prefer: "return=representation")
-            let created = try JSONDecoder().decode([IdRow].self, from: data)
-            messages.append(LoungeChatMessage(id: UUID().uuidString, thread: thread, threadTitle: threadTitle,
+            guard !sent.rows.isEmpty else { return }
+            messages.append(LoungeChatMessage(id: UUID().uuidString, thread: room.id, threadTitle: room.name,
                                               fromId: me, fromName: myName, text: package.text, at: package.sentAt,
-                                              mine: true, rowIds: created.map(\.id)))
+                                              mine: true, rowIds: sent.rows))
             saveStore()
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
+    /// Seals one copy per person (build 36) and sends them in a single request. `missed` have no device key yet.
+    private func deliver(_ package: JetStreamPackage, to people: [String]) async throws -> (rows: [String], missed: [String]) {
+        guard let me = myId else { throw JetStreamError.notSignedIn }
+        guard !people.isEmpty else { return ([], []) }
+        let key = try await readyKey()
+        let keys = try await publishedKeys(of: people)
+        var rows: [[String: String]] = []
+        var missed: [String] = []
+        for person in people {
+            guard let theirs = keys[person], !theirs.isEmpty else { missed.append(person); continue }
+            rows.append(["recipient_id": person,
+                         "yaml_body": try JetStreamSeal.seal(package, from: key, sender: me, recipient: person, recipientKeys: theirs)])
+            noteKeys(theirs, for: person)
+        }
+        guard !rows.isEmpty else { return ([], missed) }
+        let data = try await send("rest/v1/messages", method: "POST", body: try JSONSerialization.data(withJSONObject: rows),
+                                  prefer: "return=representation")
+        return (try JSONDecoder().decode([IdRow].self, from: data).map(\.id), missed)
+    }
+
     // MARK: Update check
 
-    /// Pulls my unapplied packages, keeps the Lounge ones, marks them applied, and refreshes delivery ticks.
+    /// Pulls my unapplied packages, lets the LoungeBook decide what each may do, and refreshes delivery ticks.
     /// Packages of a kind this build does not know are left waiting for a newer build.
     func check() async {
         guard let me = myId, !checking else { return }
@@ -336,11 +492,14 @@ final class JetStream {
                 URLQueryItem(name: "status", value: "eq.sent"),
                 URLQueryItem(name: "order", value: "created_at.asc")
             ])
+            // Sessions saved by earlier builds could lose the @username; invitations need it.
+            if session?.username == nil, !nameLoaded { nameLoaded = true; await loadMyName() }
             // Build 36: also publishes this device's key, so others can write to it.
             let key = try await readyKey()
             let rows = try JSONDecoder().decode([MessageRow].self, from: data).filter { !unopenable.contains($0.id) }
             let senderKeys = try await publishedKeys(of: Array(Set(rows.map(\.sender_id))))
             var handled: [String] = []
+            var joinedRooms: Set<String> = []
             for row in rows {
                 let package: JetStreamPackage
                 do {
@@ -349,26 +508,40 @@ final class JetStream {
                 } catch {
                     // Left on the server for the device it was sealed for (or a newer build).
                     unopenable.insert(row.id)
-                    if error as? SealError == .cannotOpen || error as? SealError == .unknownSender {
-                        let name = contacts.first { $0.id == row.sender_id }?.name ?? "someone"
+                    // Only about people I know: a stranger can't make alerts appear here.
+                    if error as? SealError == .cannotOpen || error as? SealError == .unknownSender, let name = personName(row.sender_id) {
                         errorMessage = "A message from \(name) couldn't be opened. \(error.localizedDescription)"
                     }
                     continue
                 }
-                guard package.kind == .lounge else { continue }
-                if !messages.contains(where: { $0.id == row.id }) {
-                    messages.append(LoungeChatMessage(id: row.id, thread: package.thread, threadTitle: package.threadTitle,
-                                                      fromId: row.sender_id, fromName: package.fromName, text: package.text,
-                                                      at: package.sentAt, mine: false))
-                    unread += 1
-                }
-                upsertContact(JetStreamContact(id: row.sender_id, name: package.fromName, email: nil))
-                noteKeys(senderKeys[row.sender_id] ?? [], for: row.sender_id)
                 handled.append(row.id)
+                guard !messages.contains(where: { $0.id == row.id }) else { continue }
+                switch book.receive(package, from: row.sender_id, me: me, at: Date()) {
+                case .message(let room):
+                    messages.append(LoungeChatMessage(id: row.id, thread: room, threadTitle: package.threadTitle,
+                                                      fromId: row.sender_id, fromName: book.room(room)?.member(row.sender_id)?.name ?? "Someone",
+                                                      text: package.text, at: package.sentAt, mine: false))
+                    noteKeys(senderKeys[row.sender_id] ?? [], for: row.sender_id)
+                    if room == openRoomId { book.markRead(room) }
+                case .line(let room, let text):
+                    addLine(text, to: room, id: row.id, at: package.sentAt)
+                    // The Captain's list settles any difference between two Co-Captains inviting at once.
+                    if package.kind == .loungeJoin, book.room(room)?.hostId == me { joinedRooms.insert(room) }
+                case .invitation, .updated, .ignored:
+                    break
+                }
             }
             if !handled.isEmpty {
                 messages.sort { $0.at < $1.at }
+                saveStore()
                 try await markApplied(handled)
+            }
+            for id in joinedRooms {
+                guard let room = book.room(id) else { continue }
+                _ = try await deliver(.event(.loungeRoster, room: room, from: myName, withCard: true, at: Date()), to: others(in: room))
+            }
+            if !book.unchecked.isEmpty {
+                try await checkPeople()
                 saveStore()
             }
             try await refreshDelivery()
@@ -454,9 +627,12 @@ final class JetStream {
     // MARK: Local storage
 
     private struct Store: Codable {
-        var contacts: [JetStreamContact]
+        var book: LoungeBook
+        var keys: [String: [String]]
         var messages: [LoungeChatMessage]
     }
+
+    private struct OldStore: Codable { var messages: [LoungeChatMessage] }
 
     private func saveSession() {
         guard let session, let data = try? JSONEncoder().encode(session) else { return }
@@ -464,15 +640,23 @@ final class JetStream {
     }
 
     private func saveStore() {
-        if let data = try? JSONEncoder().encode(Store(contacts: contacts, messages: messages)) {
+        guard let storeURL else { return }
+        if let data = try? JSONEncoder().encode(Store(book: book, keys: knownKeys, messages: messages)) {
             try? data.write(to: storeURL, options: [.atomic, .completeFileProtection])
         }
     }
 
     private func loadStore() {
-        guard let data = try? Data(contentsOf: storeURL), let store = try? JSONDecoder().decode(Store.self, from: data) else { return }
-        contacts = store.contacts
-        messages = store.messages
+        book = LoungeBook(); messages = []; knownKeys = [:]
+        guard let storeURL else { return }
+        if let data = try? Data(contentsOf: storeURL), let store = try? JSONDecoder().decode(Store.self, from: data) {
+            book = store.book; knownKeys = store.keys; messages = store.messages
+        } else if let data = try? Data(contentsOf: oldStoreURL), let old = try? JSONDecoder().decode(OldStore.self, from: data) {
+            // Build 36 and earlier: keep the messages to read. Everyone is invited afresh.
+            messages = old.messages
+            saveStore()
+            try? FileManager.default.removeItem(at: oldStoreURL)
+        }
     }
 }
 

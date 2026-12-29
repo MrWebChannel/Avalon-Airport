@@ -2,6 +2,20 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 37 · 2026-12-28 · Claude
+
+Named Lounges with invitations, from the owner's first live Lounge test.
+- **Every Lounge has a name, an optional journey, a Captain and a member list.** Messages go only to that Lounge's members. Before this, every message went to everyone you had added.
+- **Nobody gets in, or adds you, without a yes.** The Captain or a Co-Captain invites by @username and confirms with Face ID, Touch ID or passcode. The person invited sees who is asking and for which Lounge, and confirms the same way to join, or declines or blocks. Until then nothing else from them is shown. Before this, anyone who knew your @username could write to you.
+- **Names can't be faked.** The name shown is the one on the account behind the @username. An invitation that uses someone else's @username is dropped.
+- **You can see who is talking:** initials in the person's own color, name, @username and role on every message, "You" on yours, and lines when someone is invited, joins, leaves or is removed.
+- Members can suggest someone; the Captain sees it under People. The Captain can remove people and close the Lounge.
+- Each account on a device keeps its own Lounges. Messages from earlier builds move to "Earlier messages", read only. Everyone needs to be invited again.
+- Fixed: the simulator hint names the right menu and mentions Touch ID; the clock at the top left of the Lounge moved to "Last checked"; the @username could disappear after an hour; two Xcode warnings; Xcode's Package.resolved no longer shows up as a change.
+- Core 0.18.0, schema 0.10. New `LoungeBook` (LoungeRooms.swift); tests in `LoungeRoomTests`. No database change.
+- **Test:** run build 37 on two simulators, each signed in to its own account. On one: Lounge → Open a Lounge → People → Invite someone → the other's @username → Invite, and confirm. On the other: Lounge shows the invitation → Join, and confirm. Send a message each way. Then try Decline, Block, Remove and Close.
+- Both devices need build 37. A build 36 device shows an error for these messages.
+
 ## Build 36 · 2026-12-26 · Claude
 
 Safety 3 of 3: Jet-Stream encryption.

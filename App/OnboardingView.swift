@@ -156,7 +156,7 @@ struct OnboardingView: View {
         } header: {
             Text("Sign-in")
         } footer: {
-            Text("People can add you to their Lounge by your email or @username. Nobody can browse a list of users.")
+            Text("People invite you to a Lounge by your exact @username, and nothing reaches you until you accept. Nobody can browse a list of users.")
         }
 
         Section {

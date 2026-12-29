@@ -11,6 +11,8 @@ import Model
 /// The decisions that need a verified human.
 public enum HumanAction: String, Codable, CaseIterable, Sendable {
     case installEngine, addCrew, shareAccess, changeAutoApprove, importHub, approveFlight
+    /// Build 37.
+    case inviteToLounge, joinLounge
 }
 
 /// What the person is asked to confirm. The tower rebuilds this from the real item, so a signature given for
@@ -112,6 +114,17 @@ public extension HumanRequest {
     static func approveFlight(_ draft: FlightDraft, hubId: String, airportId: String, by memberId: String) -> HumanRequest {
         HumanRequest(action: .approveFlight, item: "Approve the flight \(draft.title), built by \(draft.author)",
                      content: FlightItem(draft: draft, hubId: hubId, airportId: airportId), memberId: memberId)
+    }
+
+    /// Build 37. `memberId` is the Jet-Stream account confirming.
+    static func inviteToLounge(_ personId: String, person: String, role: TowerRole, roomId: String, room: String, by memberId: String) -> HumanRequest {
+        HumanRequest(action: .inviteToLounge, item: "Invite \(person) to the Lounge \(room) as \(role.title)",
+                     content: [personId, role.rawValue, roomId], memberId: memberId)
+    }
+
+    static func joinLounge(_ roomId: String, room: String, inviterId: String, inviter: String, by memberId: String) -> HumanRequest {
+        HumanRequest(action: .joinLounge, item: "Join the Lounge \(room), invited by \(inviter)",
+                     content: [roomId, inviterId], memberId: memberId)
     }
 
     static func installEngine(_ engine: EngineDescriptor, journey: Journey, by memberId: String) -> HumanRequest {

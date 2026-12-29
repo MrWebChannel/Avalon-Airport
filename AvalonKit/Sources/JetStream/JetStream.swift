@@ -13,6 +13,14 @@ import Model
 public enum JetStreamKind: String, Codable, Sendable {
     /// A Lounge chat message. Airlines never receive these.
     case lounge
+    // Build 37: Lounge membership. `thread` is the Lounge's id. Rules in LoungeRooms.swift.
+    /// To the person invited, with the Lounge's card.
+    case loungeInvite
+    /// To the other members: the current list, and who was just invited.
+    case loungeRoster
+    case loungeJoin, loungeDecline, loungeLeave, loungeRemove
+    /// A member asks the Captain to invite someone.
+    case loungeSuggest
 }
 
 /// One YAML package carried by Jet-Stream.
@@ -26,6 +34,9 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
     public var fromName: String
     public var text: String
     public var sentAt: Date
+    /// Build 37: for membership packages only.
+    public var room: LoungeCard?
+    public var member: LoungeMember?
 
     public init(kind: JetStreamKind, thread: String, threadTitle: String? = nil,
                 fromName: String, text: String, sentAt: Date) {
@@ -43,7 +54,24 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
     }
 
     public static func fromYAML(_ text: String) throws -> JetStreamPackage {
-        try YAMLDecoder().decode(JetStreamPackage.self, from: text)
+        var package = try YAMLDecoder().decode(JetStreamPackage.self, from: text)
+        // What a device worked out for itself never arrives from someone else.
+        package.member?.checked = nil; package.member?.color = nil
+        if var room = package.room {
+            for i in room.members.indices { room.members[i].checked = nil; room.members[i].color = nil }
+            package.room = room
+        }
+        return package
+    }
+
+    /// A membership package (build 37).
+    public static func event(_ kind: JetStreamKind, room: LoungeRoom, from name: String, member: LoungeMember? = nil,
+                             withCard: Bool = false, at date: Date) -> JetStreamPackage {
+        var package = JetStreamPackage(kind: kind, thread: room.id, threadTitle: room.name, fromName: name, text: "", sentAt: date)
+        package.member = member
+        package.member?.checked = nil; package.member?.color = nil
+        if withCard { package.room = room.card }
+        return package
     }
 
     /// A Lounge message ready to send. Empty text is refused.

@@ -109,6 +109,20 @@ extension AvalonCoreTests {
         XCTAssertNoThrow(try tower.revokeCredential(agentCred.id, by: captain.id))
     }
 
+    func testALoungeInvitationIsOnlyForThatPersonRoleAndLounge() throws {
+        let key = requirePerson()
+        func request(_ id: String = "A", role: TowerRole = .passenger, room: String = "L1") -> HumanRequest {
+            .inviteToLounge(id, person: "Ana (@ana)", role: role, roomId: room, room: "Sunday hike", by: "K")
+        }
+        XCTAssertEqual(request().item, "Invite Ana (@ana) to the Lounge Sunday hike as Passenger")
+        let yes = try proof(for: request(), key: key)
+        for other in [request("E"), request(role: .coCaptain), request(room: "L2"),
+                      .joinLounge("L1", room: "Sunday hike", inviterId: "A", inviter: "Ana (@ana)", by: "K")] {
+            XCTAssertThrowsError(try tower.human.check(yes, for: other, now: clock.now))
+        }
+        XCTAssertNoThrow(try tower.human.check(yes, for: request(), now: clock.now))
+    }
+
     func testEverydayStepsDontAskForAPerson() throws {
         _ = requirePerson()
         XCTAssertNoThrow(try completeReview())
