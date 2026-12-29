@@ -1,3 +1,8 @@
+// Map
+// Does: Runs the Engines in order and limits what each may do. Engines only report; they never change a journey.
+// Domain: EngineDescriptor, Finding, Proposal, PassportRequest
+// Interactions: I-11, I-12
+
 import Foundation
 import Model
 #if canImport(JavaScriptCore)
@@ -11,8 +16,10 @@ import JavaScriptCore
 // Flight), runs them by type (security, analytics, contentBehavior) and limits what each type may
 // output. Engines never change Journey state: they only return Findings.
 
+/// What set the Engines off.
 public enum EngineTrigger: String, Codable, Sendable { case onProposal, onEvent, onAppOpen, onSchedule }
 
+/// What an Engine gets to look at. A copy, so it can't change anything.
 public struct EngineContext {
     public var trigger: EngineTrigger
     public var now: Date
@@ -23,6 +30,7 @@ public struct EngineContext {
     public var settings: [String: String] = [:]
 }
 
+/// A change an Engine suggests.
 public struct Recommendation: Hashable, Sendable {
     public var message: String
     public var statusChange: StatusChange?
@@ -42,6 +50,7 @@ public struct PassportAsk: Hashable, Sendable {
     }
 }
 
+/// What an Engine returns, before its type's limits are applied.
 public struct FindingDraft: Hashable, Sendable {
     public var severity: FindingSeverity
     /// Empty when the draft only asks something of the Passport; then no Finding is recorded.
@@ -65,9 +74,11 @@ public protocol NativeEngine {
 /// and/or `{passport: {form}}` / `{passport: {stamp, title}}`.
 /// No native functions are exposed to the script (no bridges to storage, network or notifications).
 public protocol ScriptRuntime {
+    /// Runs one script and returns its answer as text.
     func run(script: String, contextJSON: String) throws -> String
 }
 
+/// Why a script failed.
 public enum EngineError: Error, LocalizedError {
     case runtimeUnavailable
     case script(String)
@@ -97,6 +108,7 @@ public final class JavaScriptCoreRuntime: ScriptRuntime {
         var result: Result<String, Error>?
     }
 
+    /// Runs the script on its own thread and gives up after the time limit.
     public func run(script: String, contextJSON: String) throws -> String {
         let box = Box()
         let thread = Thread {
@@ -129,6 +141,7 @@ public final class JavaScriptCoreRuntime: ScriptRuntime {
 }
 #endif
 
+/// Everything one run produced.
 public struct EngineResult {
     public var findings: [Finding] = []
     public var raisedProposals: [Proposal] = []
@@ -138,6 +151,7 @@ public struct EngineResult {
     public var blockMessages: [String] { findings.filter { $0.severity == .block }.map(\.message) }
 }
 
+/// Holds the Engines, checks each package engine, and runs them.
 public final class EngineRunner {
     public let runOrder: [EngineType] = EngineType.allCases.sorted { $0.runRank < $1.runRank }
     public private(set) var defaults: [NativeEngine]
@@ -160,12 +174,14 @@ public final class EngineRunner {
         #endif
     }
 
+    /// The Engines that ship in the app.
     public static func standardDefaults() -> [NativeEngine] {
         [SecurityEngine(), FlightChecksEngine(), DelayEngine()]
     }
 
     public var loadedEngineIds: [String] { defaults.map(\.descriptor.id) + packageEngines.keys.sorted() }
 
+    /// An Engine's details, by id.
     public func descriptor(_ id: String) -> EngineDescriptor? {
         defaults.first { $0.descriptor.id == id }?.descriptor ?? packageEngines[id]
     }
@@ -179,6 +195,7 @@ public final class EngineRunner {
 
     /// Registers a package engine, replacing an earlier version with the same id (that is how an enterprise
     /// customer updates an engine). Returns false and records the reason when it is rejected.
+    /// Interaction I-12: Install an engine.
     @discardableResult
     public func register(_ engine: EngineDescriptor) -> Bool {
         guard engine.tier == .package else {
@@ -210,6 +227,7 @@ public final class EngineRunner {
         }
     }
 
+    /// One setting of an Engine.
     public func setting(engineId: String, key: String) -> String? {
         descriptor(engineId)?.settings[key]
     }
@@ -219,6 +237,7 @@ public final class EngineRunner {
 
     /// Runs every applicable engine in run order and applies the per-type limits.
     /// Once a security engine blocks, later types do not run.
+    /// Interaction I-11: Run the Engines.
     public func run(_ base: EngineContext) -> EngineResult {
         var result = EngineResult()
         let flightEngineIds = Set(base.boardingPass?.engineIds ?? [])
@@ -244,6 +263,7 @@ public final class EngineRunner {
         return result
     }
 
+    /// Applies an Engine type's limits to what it returned.
     private func collect(_ drafts: [FindingDraft], from engine: EngineDescriptor, base: EngineContext,
                          into result: inout EngineResult) {
         for draft in drafts {
@@ -270,6 +290,7 @@ public final class EngineRunner {
         }
     }
 
+    /// Turns a script's request into one for the Passport.
     private func passportRequest(_ ask: PassportAsk, from engine: EngineDescriptor, base: EngineContext) -> PassportRequest? {
         let ref = Self.ref(for: base.boardingPass, in: base.journey)
         if let formId = ask.form, let rule = engine.passport?.form(formId) {
@@ -287,6 +308,7 @@ public final class EngineRunner {
         return nil
     }
 
+    /// Runs a package engine's script, and stops using it if it takes too long.
     private func runScript(_ engine: EngineDescriptor, context: EngineContext) -> [FindingDraft] {
         guard let runtime, let script = engine.script else {
             return [FindingDraft(.info, "\(engine.name) skipped: no script runtime")]
@@ -309,7 +331,9 @@ public final class EngineRunner {
 
 // MARK: - What a script sees and returns
 
+/// What a script sees, as plain data.
 struct ScriptContext: Encodable {
+    /// The leg, as a script sees it.
     struct Pass: Encodable {
         var id, code, title, kind, status: String
         var eta: String?
@@ -324,6 +348,7 @@ struct ScriptContext: Encodable {
     var proposalMessage: String?
     var settings: [String: String]
 
+    /// The context as text for the script.
     static func json(_ c: EngineContext) -> String {
         let iso = ISO8601DateFormatter()
         var pass: Pass?
@@ -340,12 +365,16 @@ struct ScriptContext: Encodable {
     }
 }
 
+/// What a script may answer.
 struct ScriptFinding: Decodable {
+    /// A script's suggestion.
     struct Rec: Decodable {
+        /// The change it suggests.
         struct Change: Decodable { var status: String?; var reason: String?; var cause: String? }
         var message: String
         var statusChange: Change?
     }
+    /// What it asks of the Passport.
     struct Ask: Decodable { var form: String?; var stamp: String?; var title: String? }
     var severity: String?
     var message: String?

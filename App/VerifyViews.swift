@@ -1,3 +1,8 @@
+// Map
+// Does: "I did this": the person records something they completed without being asked.
+// Domain: PassportStamp
+// Interactions: I-15
+
 import SwiftUI
 import Model
 import YAML

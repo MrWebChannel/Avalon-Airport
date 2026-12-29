@@ -1,3 +1,8 @@
+// Map
+// Does: The Captain reads a flight someone built, then approves it into a hub or rejects it with a reason.
+// Domain: FlightDraft, FlightReply, RejectionReason
+// Interactions: I-03
+
 import SwiftUI
 import Model
 import YAML
@@ -7,6 +12,7 @@ import Engine
 // hub in the MVP) or rejects it with a reason. Nothing joins a hub without the Captain's yes.
 
 
+/// The review screen.
 struct FlightReviewView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss

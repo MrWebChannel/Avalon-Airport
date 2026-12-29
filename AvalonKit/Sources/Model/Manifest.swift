@@ -1,3 +1,8 @@
+// Map
+// Does: The .avj file sent between a Captain and a provider.
+// Domain: Manifest
+// Interactions: I-08, I-09
+
 import Foundation
 
 // The Manifest (.avj) is the file traded between devices by Messages, email or AirDrop.
@@ -5,8 +10,10 @@ import Foundation
 // A snapshot goes from the FlightTower to someone holding a Credential, filtered to what that
 // Credential may see. A proposal goes back to the FlightTower.
 
+/// A snapshot goes out; a proposal comes back.
 public enum ManifestKind: String, Codable, Sendable { case snapshot, proposal }
 
+/// Who sends or receives the file.
 public struct ManifestParty: Codable, Hashable, Sendable {
     public var kind: String
     public var id: String
@@ -37,6 +44,7 @@ public struct JourneySnapshot: Codable, Hashable, Sendable {
     }
 }
 
+/// The file itself.
 public struct Manifest: Codable, Hashable, Sendable {
     public var schemaVersion: String = AvalonVersion.schema
     public var kind: ManifestKind

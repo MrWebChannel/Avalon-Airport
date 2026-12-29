@@ -1,3 +1,8 @@
+// Map
+// Does: A hub file: who stands behind it, its hubs, airports, airlines and flights, and the checks before it is used.
+// Domain: HubFile, HubIdentity
+// Interactions: I-05
+
 import Foundation
 
 // A hub file is one YAML file per identity: who stands behind the hubs, the hubs (content with domains
@@ -24,6 +29,7 @@ public struct HubIdentity: Codable, Hashable, Sendable {
     }
 }
 
+/// One provider's file.
 public struct HubFile: Codable, Identifiable, Hashable, Sendable {
     public var schemaVersion: String? = AvalonVersion.schema
     public var identity: HubIdentity
@@ -43,18 +49,22 @@ public struct HubFile: Codable, Identifiable, Hashable, Sendable {
 
     // MARK: Reading the hierarchy: Hub → Airport → Airline → Flight
 
+    /// The packages in one hub.
     public func packages(in hubId: String) -> [HubPackage] { packages.filter { $0.hubId == hubId } }
 
+    /// The airports in one hub.
     public func airports(in hubId: String) -> [Airport] {
         var seen = Set<String>()
         return packages(in: hubId).flatMap(\.airports).filter { seen.insert($0.id).inserted }
     }
 
+    /// The airlines at one airport.
     public func airlines(in airport: Airport) -> [Airline] {
         let all = packages.flatMap(\.airlines)
         return airport.airlineIds.compactMap { id in all.first { $0.id == id } }
     }
 
+    /// The flights one airline offers.
     public func flights(of airlineId: String) -> [Flight] {
         packages.flatMap(\.flights).filter { $0.airlineId == airlineId }
     }

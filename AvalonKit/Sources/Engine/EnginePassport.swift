@@ -1,3 +1,8 @@
+// Map
+// Does: Turns an Engine's Passport rules into requests for Forms, and into earned Badges.
+// Domain: PassportRules, PassportRequest, PassportBadge, PassportCredential
+// Interactions: I-13, I-16
+
 import Foundation
 import Model
 import Passport
@@ -6,6 +11,7 @@ import Passport
 
 public extension EngineRunner {
     /// Forms and Stamps the package engines' rules call for, given the journey as it is now.
+    /// Interaction I-13: Ask for a Form.
     func passportRequests(for journey: Journey) -> [PassportRequest] {
         var out: [PassportRequest] = []
         for engine in packageEngines.values.sorted(by: { $0.id < $1.id }) {
@@ -55,12 +61,14 @@ public extension EngineRunner {
         }.map { Self.ref(for: $0, in: journey) }
     }
 
+    /// Which journey and leg a Form belongs to.
     static func ref(for bp: BoardingPass?, in journey: Journey) -> PassportRef {
         PassportRef(journeyId: journey.id, journeyTitle: journey.title, boardingPassId: bp?.id,
                     boardingPassCode: bp?.code, stepTitle: bp?.title)
     }
 
     /// Badges and Credential levels the engines' rules award for the Stamps in this Passport.
+    /// Interaction I-16: Earn Badges and Credentials.
     static func passportAwards(for passport: Passport, engines: [EngineDescriptor], now: Date) -> PassportAwards {
         var awards = PassportAwards()
         var held = passport.badges
@@ -109,6 +117,7 @@ public extension EngineRunner {
     /// step, plus script-only forms of the engines riding on it.
     static func knownActions(for bp: BoardingPass, engines: [EngineDescriptor]) -> [KnownAction] {
         var out: [KnownAction] = []
+        /// True when the rule covers this leg.
         func applies(_ when: PassportWhen?) -> Bool {
             guard let when else { return false }
             if let flight = when.flight { return flight == bp.flightId }

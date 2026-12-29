@@ -1,9 +1,15 @@
+// Map
+// Does: The forms for filling in a placed tile: a question, media, a quiz or a place.
+// Domain: DraftAction, QuizSpec, ArrivalSpec
+// Interactions: I-01
+
 import SwiftUI
 import MapKit
 import Model
 
 // Build 16: tap a placed tile to fill in its details. The only typing in the Flight Builder happens here.
 
+/// Edits one tile.
 struct ActionEditor: View {
     @Binding var action: DraftAction
     /// Removes this action from its waypoint (build 21).
@@ -86,6 +92,7 @@ struct ActionEditor: View {
     }
 }
 
+/// Edits a quiz: its question bank, how many to ask, the pass mark and what a retry does.
 struct QuizEditor: View {
     @Binding var quiz: QuizSpec
 

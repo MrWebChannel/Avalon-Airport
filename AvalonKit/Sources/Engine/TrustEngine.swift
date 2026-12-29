@@ -1,3 +1,8 @@
+// Map
+// Does: Scores each airline in each hub from what this device recorded.
+// Domain: TrustProfile, TrustTier
+// Interactions: I-23
+
 import Foundation
 import Model
 
@@ -13,6 +18,7 @@ import Model
 //  Self-Orientation "no interest" rejections, abandonment (pilot cancellations, after the grace rules); lower is better
 // Overall = (Credibility + Reliability + Intimacy) / 3, reduced by Self-Orientation above its neutral start.
 
+/// The scoring rules.
 public enum TrustEngine {
     /// One journey as the engine sees it.
     public struct Source {
@@ -27,8 +33,11 @@ public enum TrustEngine {
     public static let gracePerMonth = 5
     public static let windowMonths = 12
 
+    /// Every airline's tier in every hub, with its flight count.
+    /// Interaction I-23: Score an airline's trust.
     public static func profiles(sources: [Source], stamps: [PassportStamp] = [], now: Date = Date(),
                                 calendar: Calendar = .current) -> [TrustProfile] {
+        /// The counts behind one airline's score.
         struct Tally {
             var name = ""
             var assigned = 0, completed = 0, onTime = 0, verified = 0
@@ -82,6 +91,7 @@ public enum TrustEngine {
             let hub = String(key.split(separator: "@", maxSplits: 1).last ?? "")
             let airlineId = String(key.split(separator: "@", maxSplits: 1).first ?? "")
             let abandoned = countedAbandonments(t.abandonDates, firstFlight: t.firstFlight, now: now, calendar: calendar)
+            /// A share between 0 and 1, or a neutral value when there is nothing to count.
             func ratio(_ a: Int, _ b: Int, neutral: Double = 0.5) -> Double { b == 0 ? neutral : Double(a) / Double(b) }
             let completion = ratio(t.completed, t.assigned)
             let credibility = clamp(0.5 * completion + 0.3 * ratio(t.verified, t.completed, neutral: 0.3)

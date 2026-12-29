@@ -1,9 +1,15 @@
+// Map
+// Does: The Passport itself: records what a person verified. It holds results, never rules.
+// Domain: Passport, PassportForm, PassportStamp, PassportBadge, PassportCredential, ManifestLink
+// Interactions: I-13, I-14, I-15, I-16
+
 import Foundation
 import Model
 
 // The Passport holder: results only (Forms, Stamps, Badges, Credentials, Manifest links). The parts live in
 // Model (PassportParts.swift); the rules that decide what to ask for live in Engines (Engine/EnginePassport.swift).
 
+/// One person's Forms, Stamps, Badges, Credentials and links. Stays on their device.
 public struct Passport: Codable, Hashable, Sendable {
     public var schemaVersion: String = AvalonVersion.schema
     public private(set) var forms: [PassportForm] = []
@@ -15,8 +21,11 @@ public struct Passport: Codable, Hashable, Sendable {
     public init() {}
 
     public var pendingForms: [PassportForm] { forms.filter { $0.status == .pending } }
+    /// A Form, by id.
     public func form(_ id: String) -> PassportForm? { forms.first { $0.id == id } }
+    /// True when this Stamp was already placed.
     public func hasStamp(_ ruleId: String) -> Bool { stamps.contains { $0.ruleId == ruleId } }
+    /// The links attached to a Form or Stamp.
     public func links(attachedTo id: String) -> [ManifestLink] { manifest.filter { $0.attachedTo == id } }
 
     private static func sameSpot(_ a: PassportRef?, _ b: PassportRef?) -> Bool {
@@ -29,6 +38,7 @@ public struct Passport: Codable, Hashable, Sendable {
     /// a request to stamp becomes a pre-filled Form ("The journey shows ... Did you do this?"). A Form or
     /// Stamp already asked for at the same spot is ignored, so Engines can ask again on every check.
     /// Returns the new Form, if one was added. (`stamp` is always nil; kept for older call sites.)
+    /// Interaction I-13: Ask for a Form.
     @discardableResult
     public mutating func receive(_ r: PassportRequest, at now: Date) -> (form: PassportForm?, stamp: PassportStamp?) {
         let ruleId = r.kind == .stamp ? r.stampId : r.ruleId
@@ -68,6 +78,7 @@ public struct Passport: Codable, Hashable, Sendable {
     /// "Verify an action": the person says they completed something, with no engine asking. A known
     /// action (an engine's stamp id) counts toward badges; `stampId` nil means Other, a verified record
     /// that counts toward nothing until an engine recognizes it. `at` is when it happened (can be earlier).
+    /// Interaction I-15: Record something you did.
     @discardableResult
     public mutating func verifyAction(stampId: String?, title: String, engineId: String?, ref: PassportRef?,
                                       happenedAt: Date, note: String? = nil, now: Date) throws -> PassportStamp {
@@ -104,6 +115,7 @@ public struct Passport: Codable, Hashable, Sendable {
     }
 
     /// "Yes, I did this": the Form is verified and its Stamp placed with the time.
+    /// Interaction I-14: Answer a Form.
     @discardableResult
     public mutating func verify(formId: String, note: String? = nil, answers: [String: String]? = nil,
                                 at now: Date) throws -> PassportStamp {
@@ -121,6 +133,7 @@ public struct Passport: Codable, Hashable, Sendable {
     }
 
     /// "It didn't happen": the Form is closed with no Stamp.
+    /// Interaction I-14: Answer a Form.
     public mutating func decline(formId: String, note: String? = nil, at now: Date) throws {
         guard let i = forms.firstIndex(where: { $0.id == formId }) else { throw TowerError.notFound("No form \(formId)") }
         guard forms[i].status == .pending else { throw TowerError.invalid("This form is already answered") }
@@ -132,6 +145,7 @@ public struct Passport: Codable, Hashable, Sendable {
     // MARK: Awards from Engines
 
     /// Records badges and credential levels an Engine awarded. A credential moves up in place.
+    /// Interaction I-16: Earn Badges and Credentials.
     public mutating func record(_ awards: PassportAwards) {
         for badge in awards.badges where !badges.contains(where: { $0.ruleId == badge.ruleId }) {
             badges.append(badge)
@@ -152,6 +166,7 @@ public struct Passport: Codable, Hashable, Sendable {
 
     // MARK: Manifest (links only)
 
+    /// Attaches evidence: a web link, or a file copied to this device. A file on this device can't be marked public.
     @discardableResult
     public mutating func addLink(title: String, location: String, visibility: ManifestVisibility,
                                  attachedTo: String? = nil, note: String? = nil, at now: Date) throws -> ManifestLink {
@@ -171,6 +186,7 @@ public struct Passport: Codable, Hashable, Sendable {
         return link
     }
 
+    /// Removes a link.
     public mutating func removeLink(_ id: String) {
         manifest.removeAll { $0.id == id }
     }
@@ -198,6 +214,7 @@ public struct Passport: Codable, Hashable, Sendable {
         return stamp
     }
 
+    /// A Stamp's fingerprint, which includes the one before it.
     static func hash(_ s: PassportStamp, previous: String?) -> String {
         let parts = [s.id, s.ruleId, s.title, s.engineId, s.source.rawValue, s.formId ?? "",
                      s.ref?.journeyId ?? "", s.ref?.boardingPassId ?? "", String(s.at.timeIntervalSince1970),
@@ -207,12 +224,14 @@ public struct Passport: Codable, Hashable, Sendable {
 
     // MARK: Persistence (device only)
 
+    /// The Passport as data for its file.
     public func save() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(self)
     }
 
+    /// Reads the Passport back.
     public static func load(_ data: Data) throws -> Passport {
         try JSONDecoder().decode(Passport.self, from: data)
     }

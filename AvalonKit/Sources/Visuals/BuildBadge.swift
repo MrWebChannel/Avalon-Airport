@@ -1,3 +1,8 @@
+// Map
+// Does: The build number badge, and colors every app shares.
+// Domain: none
+// Interactions: none
+
 #if canImport(SwiftUI)
 import SwiftUI
 import Model

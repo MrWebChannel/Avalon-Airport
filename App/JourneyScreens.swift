@@ -1,3 +1,8 @@
+// Map
+// Does: The different pictures of a journey, and the departures board.
+// Domain: Journey, BoardingPass
+// Interactions: I-19
+
 import SwiftUI
 import Model
 import Engine
@@ -6,6 +11,7 @@ import Visuals
 // Build 12: more ways to see a journey than the list of stops. The pictures themselves live in AvalonKit
 // (Visuals) so the Apple TV app can use them too; this file turns the flight board into what they need.
 
+/// Which picture of the journey to show.
 enum JourneyStyle: String, CaseIterable, Identifiable {
     case stops = "Stops", route = "Route", altitude = "Altitude", orbit = "Orbit"
     var id: String { rawValue }
@@ -20,6 +26,7 @@ enum JourneyStyle: String, CaseIterable, Identifiable {
 }
 
 extension AppModel {
+    /// A journey's legs, ready to draw.
     func legs(for journeyId: String) -> [JourneyLeg] {
         let rows = board(for: journeyId)
         let currentId = rows.first { !$0.status.isTerminal }?.id

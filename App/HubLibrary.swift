@@ -1,3 +1,8 @@
+// Map
+// Does: The hub files on this device: install, replace, remove, and add a flight the Captain approved.
+// Domain: HubFile, HubIdentity, Flight
+// Interactions: I-03, I-05
+
 import Foundation
 import Observation
 import Model
@@ -21,6 +26,7 @@ final class HubLibrary {
     /// into them, so a newer shipped HCS file never drops them.
     private(set) var approved: [ApprovedFlight] = []
 
+    /// A built flight the Captain approved, and where it belongs.
     struct ApprovedFlight: Codable, Hashable {
         var draft: FlightDraft
         var fileId: String
@@ -31,6 +37,7 @@ final class HubLibrary {
 
     private var fileURL: URL { URL.documentsDirectory.appending(path: "avalon-hubs.json") }
 
+    /// What is written to disk.
     private struct Store: Codable {
         var files: [HubFile]
         var pinned: [String]
@@ -46,6 +53,7 @@ final class HubLibrary {
 
     /// The Captain approves a built flight into a hub (the HCS hub in the MVP).
     /// Build 35: needs the Captain's confirmation, because an approved flight brings its own engine.
+    /// Interaction I-03: Approve or reject a built flight.
     func approve(_ draft: FlightDraft, fileId: String, hubId: String, airportId: String,
                  by memberId: String, proof: HumanProof, gate: HumanGate) throws -> String {
         try gate.check(proof, for: .approveFlight(draft, hubId: hubId, airportId: airportId, by: memberId), now: Date())
@@ -67,6 +75,7 @@ final class HubLibrary {
         save()
     }
 
+    /// Puts the approved flights back into their hubs, after any hub file was replaced.
     private func applyApproved() {
         for a in approved {
             guard let i = files.firstIndex(where: { $0.id == a.fileId }) else { continue }
@@ -86,12 +95,14 @@ final class HubLibrary {
 
     var sharedFiles: [HubFile] { files.filter { $0.identity.isShared } }
 
+    /// True when a provider is pinned to the top of the Hub screen.
     func isPinned(_ identityId: String) -> Bool { pinned.contains(identityId) }
 
     var allEngines: [EngineDescriptor] { files.flatMap(\.allEngines) }
 
     // MARK: Changes
 
+    /// Pins or unpins a provider.
     func togglePin(_ identityId: String) {
         if let i = pinned.firstIndex(of: identityId) { pinned.remove(at: i) } else { pinned.insert(identityId, at: 0) }
         save()
@@ -115,6 +126,7 @@ final class HubLibrary {
     }
 
     /// Installs a hub file the person confirmed (build 35). Returns a message for them.
+    /// Interaction I-05: Add or replace a hub file.
     func install(_ file: HubFile, by memberId: String, proof: HumanProof, gate: HumanGate) throws -> String {
         try gate.check(proof, for: .importHub(file, by: memberId), now: Date())
         let previous = files.first { $0.id == file.id }
@@ -136,6 +148,7 @@ final class HubLibrary {
         return url
     }
 
+    /// Removes a hub file. Journeys already started keep their own copy.
     func remove(_ identityId: String) {
         files.removeAll { $0.id == identityId }
         pinned.removeAll { $0 == identityId }
@@ -143,6 +156,7 @@ final class HubLibrary {
         save()
     }
 
+    /// Puts back the hub files that ship with the app.
     func restoreSamples() {
         removedBuiltIns = []
         for file in SampleCatalog.hubFiles where !files.contains(where: { $0.id == file.id }) { files.append(file) }
@@ -152,6 +166,7 @@ final class HubLibrary {
 
     // MARK: Shipped files
 
+    /// Adds the shipped hub files, or updates them when this build has a newer version.
     private func installBuiltIns() {
         var changed = false
         for shipped in SampleCatalog.hubFiles where !removedBuiltIns.contains(shipped.id) {
@@ -175,11 +190,13 @@ final class HubLibrary {
 
     // MARK: Persistence
 
+    /// Writes the hub files, pins and approved flights to disk.
     private func save() {
         let store = Store(files: files, pinned: pinned, removedBuiltIns: Array(removedBuiltIns), approved: approved)
         if let data = try? JSONEncoder().encode(store) { try? data.write(to: fileURL, options: .atomic) }
     }
 
+    /// Reads them back at launch.
     private func load() {
         guard let data = try? Data(contentsOf: fileURL), let store = try? JSONDecoder().decode(Store.self, from: data) else { return }
         files = store.files

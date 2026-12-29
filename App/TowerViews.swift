@@ -1,3 +1,8 @@
+// Map
+// Does: The Tower tab: dashboard, inbox, documents, Atlas and settings, and the screen that starts a journey.
+// Domain: FlightTower, Proposal, Deliverable, Credential, StorageGrant, AtlasEntry
+// Interactions: I-06, I-10, I-12, I-22, I-37, I-38
+
 import SwiftUI
 import UniformTypeIdentifiers
 import Model
@@ -8,6 +13,7 @@ import Passport
 
 // MARK: - Inbox: proposals waiting for the Captain
 
+/// What waits for the Captain's decision.
 struct InboxView: View {
     @Environment(AppModel.self) private var model
     @State private var importing = false
@@ -77,6 +83,7 @@ struct InboxView: View {
     }
 }
 
+/// What one proposal would change.
 struct ProposalSummary: View {
     @Environment(AppModel.self) private var model
     let proposal: Proposal
@@ -114,6 +121,7 @@ struct ProposalSummary: View {
 
 // MARK: - Documents: the Captain reviews and files every deliverable
 
+/// Documents providers say they sent, and marking them received, reviewed and filed.
 struct DeliverablesView: View {
     @Environment(AppModel.self) private var model
     @State private var filing: Deliverable?
@@ -173,6 +181,7 @@ struct DeliverablesView: View {
 
 // The Hub screen moved to HubViews.swift in build 9.
 
+/// Reviews a template and starts the journey.
 struct StartJourneyView: View {
     @Environment(AppModel.self) private var model
     @Environment(JetStream.self) private var jet
@@ -233,6 +242,7 @@ struct StartJourneyView: View {
 
 // MARK: - Tower settings: connectors, rules, engines, audit trail
 
+/// Access keys, shared folders, storage, Engines, the event log and preferences.
 struct TowerSettingsView: View {
     @Environment(AppModel.self) private var model
     /// One importer for both pickers (two .fileImporter modifiers on one view can conflict).
@@ -364,11 +374,13 @@ extension TowerSettingsView {
 
 // MARK: - Flight Tower: Dashboard, Inbox, Documents, Atlas, Settings
 
+/// The Tower's sections.
 enum TowerSection: String, CaseIterable, Identifiable {
     case dashboard = "Dashboard", inbox = "Inbox", documents = "Docs", atlas = "Atlas", settings = "Settings"
     var id: String { rawValue }
 }
 
+/// The Tower tab.
 struct FlightTowerView: View {
     @Environment(AppModel.self) private var model
     @State private var section: TowerSection = .dashboard
@@ -440,6 +452,7 @@ struct FlightTowerView: View {
 
 // MARK: - Atlas: the Passenger's long-term memory of completed journeys
 
+/// Journeys that arrived.
 struct AtlasView: View {
     @Environment(AppModel.self) private var model
 
@@ -490,6 +503,7 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 }
 
+/// Light, dark or follow the system.
 struct AppearanceSettingsSection: View {
     @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
     var body: some View {
@@ -505,6 +519,7 @@ struct AppearanceSettingsSection: View {
     }
 }
 
+/// How early advisories appear.
 struct AdvisorySettingsSection: View {
     @AppStorage(AdvisoryThresholds.dueSoonKey) private var dueSoon = AdvisoryThresholds().dueSoonDays
     @AppStorage(AdvisoryThresholds.outsideHoldingKey) private var holding = AdvisoryThresholds().outsideHoldingDays

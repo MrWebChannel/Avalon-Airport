@@ -1,3 +1,8 @@
+// Map
+// Does: The opening screen, with the build number.
+// Domain: none
+// Interactions: none
+
 import SwiftUI
 import Model
 import YAML

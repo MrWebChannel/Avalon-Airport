@@ -1,3 +1,8 @@
+// Map
+// Does: The flight board, one leg's details, adding crew, changing a status, and the list of stops.
+// Domain: BoardingPass, CrewMember, StatusChange, Destination
+// Interactions: I-07, I-08, I-10, I-19
+
 import SwiftUI
 import Model
 import YAML
@@ -8,6 +13,7 @@ import Visuals
 
 // MARK: - Flight board
 
+/// Every leg of the selected journey, with what is holding each one.
 struct FlightBoardView: View {
     @Environment(AppModel.self) private var model
 
@@ -41,6 +47,7 @@ struct FlightBoardView: View {
     }
 }
 
+/// One line of the flight board.
 struct FlightRowView: View {
     let row: FlightBoardRow
 
@@ -75,6 +82,7 @@ struct FlightRowView: View {
 
 // MARK: - Boarding pass detail
 
+/// One leg: status, crew, business card, deliverables and findings.
 struct BoardingPassDetailView: View {
     @Environment(AppModel.self) private var model
     let boardingPassId: String
@@ -164,11 +172,13 @@ struct BoardingPassDetailView: View {
     }
 }
 
+/// A file ready for the share sheet.
 struct ShareItem: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
 }
 
+/// Shares a file by Messages, email or AirDrop.
 struct ShareSheetView: View {
     let url: URL
     var note = "Send this file by Messages, email or AirDrop. It only contains what this credential may see."
@@ -186,6 +196,7 @@ struct ShareSheetView: View {
     }
 }
 
+/// Adds a Pilot, Co-Pilot or Crew member, or an AI agent, to one leg. Asks the person to confirm it's them.
 struct AddCrewView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -230,6 +241,7 @@ struct AddCrewView: View {
     }
 }
 
+/// Changes a leg's status or ETA, with the reason and what it waits on.
 struct StatusChangeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -338,6 +350,7 @@ struct JourneysView: View {
 
 // MARK: - Journey map: are we getting closer, and what's holding us up?
 
+/// The journey as a list of stops with the provider map beside or below it.
 struct JourneyMapView: View {
     @Environment(AppModel.self) private var model
     let journeyId: String
@@ -415,6 +428,7 @@ struct JourneyMapView: View {
     }
 }
 
+/// One stop in the list.
 struct JourneyStopView: View {
     let row: FlightBoardRow
     let isCurrent: Bool
@@ -455,6 +469,7 @@ struct JourneyStopView: View {
     }
 }
 
+/// The last stop: where the journey is headed and how success is judged.
 struct DestinationStopView: View {
     let destination: Destination
 

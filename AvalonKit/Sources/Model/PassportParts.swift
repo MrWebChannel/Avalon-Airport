@@ -1,3 +1,8 @@
+// Map
+// Does: The parts of a Passport: Forms, Stamps, Badges, Credentials and links.
+// Domain: PassportForm, PassportStamp, PassportBadge, PassportCredential, ManifestLink, PassportRequest
+// Interactions: I-13, I-14, I-16
+
 import Foundation
 
 // Passport: proof of actions completed in journeys, kept on the person's own device.
@@ -16,12 +21,14 @@ import Foundation
 // Passport travels through Jet-Stream. Media stays on the device or where the person keeps it; the
 // Manifest only links to it.
 
+/// Whether a Form has been answered.
 public enum PassportFormStatus: String, Codable, Sendable { case pending, verified, declined }
 
 /// Who placed a Stamp. Since build 9 only `person`: a stamp exists only because a human said "I did this".
 /// `engine` remains so passports saved by build 8 still load.
 public enum StampSource: String, Codable, Sendable { case person, engine }
 
+/// Who the person means a link for.
 public enum ManifestVisibility: String, Codable, CaseIterable, Sendable {
     case personal, shared, `public`
     public var label: String {
@@ -55,6 +62,7 @@ public struct PassportRef: Codable, Hashable, Sendable {
 
 /// What an Engine asks of the Passport: show a Form, or (kind stamp) confirm an action the journey shows.
 public struct PassportRequest: Hashable, Sendable {
+    /// Whether a Form or a Stamp is asked for.
     public enum Kind: String, Codable, Sendable { case form, stamp }
     public var kind: Kind
     public var engineId: String
@@ -82,6 +90,7 @@ public struct PassportRequest: Hashable, Sendable {
     }
 }
 
+/// A question waiting for the person's yes.
 public struct PassportForm: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var ruleId: String
@@ -140,6 +149,7 @@ public struct PassportStamp: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// Earned when a set of Stamps is complete.
 public struct PassportBadge: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var ruleId: String

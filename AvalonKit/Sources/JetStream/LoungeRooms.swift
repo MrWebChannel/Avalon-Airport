@@ -1,3 +1,8 @@
+// Map
+// Does: The rules of Lounges: who may invite, join, speak or remove, and what an arriving package may change.
+// Domain: LoungeBook, LoungeRoom, LoungeMember, LoungeCard, LoungeSuggestion
+// Interactions: I-27, I-28, I-29, I-30, I-32, I-33
+
 import Foundation
 import Model
 
@@ -6,6 +11,7 @@ import Model
 // faked); a name or role inside a package is only a claim until these rules, or the account lookup in the
 // app, agree with it.
 
+/// Someone in a Lounge, or invited to it.
 public struct LoungeMember: Codable, Hashable, Sendable, Identifiable {
     public var id: String            // Jet-Stream account id
     public var name: String
@@ -45,6 +51,7 @@ public struct LoungeCard: Codable, Hashable, Sendable {
     public var members: [LoungeMember]
 }
 
+/// Where I stand in a Lounge.
 public enum LoungeState: String, Codable, Sendable { case invited, joined, left, removed, closed }
 
 /// Someone a member would like the Captain to invite.
@@ -54,6 +61,7 @@ public struct LoungeSuggestion: Codable, Hashable, Sendable, Identifiable {
     public var id: String { username }
 }
 
+/// One Lounge, as this device knows it.
 public struct LoungeRoom: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var name: String
@@ -68,6 +76,7 @@ public struct LoungeRoom: Codable, Hashable, Sendable, Identifiable {
     public var suggestions: [LoungeSuggestion] = []
     public var unread: Int = 0
 
+    /// Someone in this Lounge, by account.
     public func member(_ id: String) -> LoungeMember? { members.first { $0.id == id } }
     public var inviter: LoungeMember? { inviterId.flatMap(member) }
     public var joinedMembers: [LoungeMember] { members.filter(\.joined) }
@@ -87,6 +96,7 @@ public struct LoungeRoom: Codable, Hashable, Sendable, Identifiable {
         return id == hostId ? [.passenger, .coCaptain, .observer] : [.passenger, .observer]
     }
 
+    /// True when this person may remove that one. Nobody removes the Captain.
     public func canRemove(_ target: String, by id: String) -> Bool {
         guard canManage(id), target != hostId, target != id, let m = member(target) else { return false }
         return id == hostId || !m.role.canCommit
@@ -116,6 +126,7 @@ public struct LoungeBook: Codable, Hashable, Sendable {
 
     public init() {}
 
+    /// A Lounge, by id.
     public func room(_ id: String) -> LoungeRoom? { rooms.first { $0.id == id } }
 
     /// Invitations to show: only once the inviter's @username is known to belong to the account that sent it.
@@ -123,6 +134,8 @@ public struct LoungeBook: Codable, Hashable, Sendable {
 
     // MARK: What I do
 
+    /// Opens a Lounge with me as its Captain.
+    /// Interaction I-28: Open a Lounge.
     @discardableResult
     public mutating func open(id: String = UUID().uuidString, name: String, journeyTitle: String?, me: LoungeMember, at now: Date) throws -> LoungeRoom {
         let clean = Self.clean(name)
@@ -136,6 +149,7 @@ public struct LoungeBook: Codable, Hashable, Sendable {
     }
 
     /// Checks an invitation before it is sent, and returns the person as they would be listed.
+    /// Interaction I-29: Invite someone to a Lounge.
     public func inviting(_ person: LoungeMember, as role: TowerRole, to roomId: String, by me: String) throws -> LoungeMember {
         guard let room = self.room(roomId), room.state == .joined else { throw TowerError.notFound("You aren't in that Lounge") }
         guard room.rolesToGive(me).contains(role) else { throw TowerError.notAuthorized("Only a Captain or Co-Captain can invite, and only the Captain can name a Co-Captain") }
@@ -150,6 +164,7 @@ public struct LoungeBook: Codable, Hashable, Sendable {
         return listed
     }
 
+    /// Lists someone as invited.
     public mutating func addInvited(_ person: LoungeMember, to roomId: String) {
         edit(roomId) { room in
             room.removedIds.removeAll { $0 == person.id }
@@ -166,6 +181,8 @@ public struct LoungeBook: Codable, Hashable, Sendable {
         }
     }
 
+    /// I accept an invitation.
+    /// Interaction I-30: Join, decline or block.
     public mutating func join(_ roomId: String, me: String, at now: Date) throws {
         guard let room = self.room(roomId), room.state == .invited, room.inviter?.checked == true, room.member(me) != nil else {
             throw TowerError.notFound("That invitation is no longer open")
@@ -184,13 +201,16 @@ public struct LoungeBook: Codable, Hashable, Sendable {
     /// Forgets a Lounge: a declined invitation, or one that is over.
     public mutating func forget(_ roomId: String) { rooms.removeAll { $0.id == roomId } }
 
+    /// Hides someone's invitations from now on, and drops any that are open.
     public mutating func block(_ person: LoungeMember) {
         if !blocked.contains(where: { $0.id == person.id }) { blocked.append(person) }
         rooms.removeAll { $0.state == .invited && $0.inviterId == person.id }
     }
 
+    /// Lets them through again.
     public mutating func unblock(_ id: String) { blocked.removeAll { $0.id == id } }
 
+    /// Clears the unread count.
     public mutating func markRead(_ roomId: String) { edit(roomId) { $0.unread = 0 } }
 
     // MARK: Account lookups
@@ -217,12 +237,14 @@ public struct LoungeBook: Codable, Hashable, Sendable {
     // MARK: What arrives
 
     /// Applies one package. `sender` is the account id from the envelope.
+    /// Interaction I-27: Check for packages and open them.
     public mutating func receive(_ package: JetStreamPackage, from sender: String, me: String, at now: Date) -> LoungeOutcome {
         guard sender != me else { return .ignored }
         let id = package.thread
         if package.kind == .loungeInvite { return receiveInvite(package, from: sender, me: me, at: now) }
         guard let room = self.room(id), room.state == .joined || room.state == .invited, let from = room.member(sender) else { return .ignored }
         let inside = room.state == .joined
+        /// A line in the conversation, or a quiet change if I haven't joined yet.
         func say(_ text: String) -> LoungeOutcome { inside ? .line(room: id, text: text) : .updated(room: id) }
 
         switch package.kind {
@@ -297,6 +319,7 @@ public struct LoungeBook: Codable, Hashable, Sendable {
         }
     }
 
+    /// Checks an arriving invitation. Anything that doesn't add up is dropped without a word.
     private mutating func receiveInvite(_ package: JetStreamPackage, from sender: String, me: String, at now: Date) -> LoungeOutcome {
         guard !blocked.contains(where: { $0.id == sender }), let card = package.room, card.id == package.thread,
               card.members.count <= Self.maxMembers, Set(card.members.map(\.id)).count == card.members.count,
@@ -324,6 +347,7 @@ public struct LoungeBook: Codable, Hashable, Sendable {
 
     // MARK: Helpers
 
+    /// Changes one Lounge.
     private mutating func edit(_ id: String, _ change: (inout LoungeRoom) -> Void) {
         guard let i = rooms.firstIndex(where: { $0.id == id }) else { return }
         change(&rooms[i])

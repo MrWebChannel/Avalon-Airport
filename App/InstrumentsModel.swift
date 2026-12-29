@@ -1,3 +1,8 @@
+// Map
+// Does: The Altitude screen: how complex the journey is, its dials, and plain advisories.
+// Domain: JourneyInstruments, Advisory, TankBudget
+// Interactions: I-19
+
 import SwiftUI
 import Model
 import Engine
@@ -20,6 +25,7 @@ extension AppModel {
                                          forms: passport.forms.filter { $0.ref?.journeyId == journeyId })
     }
 
+    /// The dials and flight levels for one journey, worked out from what it already recorded.
     func instruments(for journeyId: String, now: Date = Date()) -> JourneyInstruments? {
         guard let journey = journeys.first(where: { $0.id == journeyId }) else { return nil }
         return JourneyInstruments.make(journey: journey,
@@ -98,6 +104,7 @@ struct AltitudePanelView: View {
 
 // MARK: - Build 27: the briefing panels
 
+/// A titled panel on the briefing.
 private struct BriefingBox<Content: View>: View {
     let title: String
     let symbol: String
@@ -113,6 +120,7 @@ private struct BriefingBox<Content: View>: View {
     }
 }
 
+/// The advisories, most pressing first.
 struct AdvisoriesPanel: View {
     let advisories: [Advisory]
     var body: some View {
@@ -134,6 +142,7 @@ struct AdvisoriesPanel: View {
     }
 }
 
+/// Legs where the view ahead is unclear, and why.
 struct FogPanel: View {
     let legs: [InstrumentLeg]
     var body: some View {

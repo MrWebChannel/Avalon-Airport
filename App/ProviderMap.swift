@@ -1,3 +1,8 @@
+// Map
+// Does: The Stops map: a pin for each leg whose airline has a public address.
+// Domain: BusinessAddress, ArrivalSpec, BoardingPass
+// Interactions: I-19
+
 import SwiftUI
 import MapKit
 import Model
@@ -9,6 +14,7 @@ import Visuals
 // their circle. Provider addresses only: never the Captain's location, and no pin for legs without an
 // address (your decisions, outside parties). Addresses without coordinates are looked up on the device.
 
+/// The map.
 struct ProviderMapView: View {
     let journey: Journey
     let rows: [FlightBoardRow]
@@ -17,6 +23,7 @@ struct ProviderMapView: View {
     @State private var looked: [String: CLLocationCoordinate2D] = [:]
     @State private var camera: MapCameraPosition = .automatic
 
+    /// One pin. Legs at the same address share it.
     struct Pin: Identifiable {
         var id: String { legIds.joined(separator: "+") }
         var coordinate: CLLocationCoordinate2D
@@ -45,6 +52,7 @@ struct ProviderMapView: View {
         return out
     }
 
+    /// A place a Form checks, with its circle.
     struct ArrivalPlace: Identifiable {
         var id: Int
         var coordinate: CLLocationCoordinate2D

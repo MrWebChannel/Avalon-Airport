@@ -1,3 +1,8 @@
+// Map
+// Does: Draws Orbit: waiting actions circling the destination on three rings.
+// Domain: WaitingAction, BTS3Ring
+// Interactions: I-19
+
 #if canImport(SwiftUI)
 import SwiftUI
 import Model
@@ -7,6 +12,7 @@ import Model
 // journey and labelled journey letter + flight number (e.g. D3). Angle = legs left, counted backward
 // from LAND at 12 o'clock. Shared with Apple TV and Apple Watch.
 
+/// One dot.
 public struct OrbitDot: Identifiable, Hashable, Sendable {
     public var id: String
     public var label: String
@@ -22,7 +28,9 @@ public struct OrbitDot: Identifiable, Hashable, Sendable {
     }
 }
 
+/// The colors of the rings and journeys.
 public enum OrbitColors {
+    /// A ring's color.
     public static func ring(_ r: BTS3Ring) -> Color {
         switch r {
         case .outer: return AvalonPalette.slate
@@ -41,6 +49,7 @@ public enum OrbitColors {
         Color(red: 0.95, green: 0.40, blue: 0.40)   // coral
     ]
 
+    /// A journey's color.
     public static func journey(_ index: Int) -> Color { journeys[((index % journeys.count) + journeys.count) % journeys.count] }
 }
 

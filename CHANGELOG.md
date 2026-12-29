@@ -2,6 +2,17 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 40 · 2026-12-29 · Claude
+
+Documentation only; the app behaves exactly as in build 39.
+- **Every Swift file says what it does**, in plain language, at the top: what it's for, which domain objects it holds and which interactions it carries out. Every type, and every function other files can call, has a one-line description.
+- **Interaction map** (`spec/interaction-map.md`), brought up from build 29: 38 interactions, each with a number that never changes, who does it, what happens and the rule that protects it. The same number is in the code on the function that does it.
+- **Domain map** (`spec/domain-map.md`), brought up from build 29: every box is named like its Swift type.
+- **Code map** (`spec/code-map.md`), made from the code: from an interaction to the function, from a domain object to the file, and from a file to the maps.
+- **They can't drift apart unnoticed:** `scripts/maps.py` compares them, and GitHub runs it on every pull request (new `maps` check). AGENTS.md tells every AI to keep them in step.
+- `core` and `schema` unchanged: only comments and the build number changed in Swift.
+- **Test:** open `spec/interaction-map.md` on GitHub, pick a number such as I-07, and search for it in Xcode (Shift-Command-F). It leads to `addCrew`.
+
 ## Build 39 · 2026-12-28 · Claude
 
 The HCS file in its new shape.

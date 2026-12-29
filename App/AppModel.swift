@@ -1,3 +1,8 @@
+// Map
+// Does: The app's main state: the person's journeys, their Passport and Atlas, and every change routed through a FlightTower.
+// Domain: Journey, FlightTower, Proposal, Manifest, AtlasEntry
+// Interactions: I-06, I-08, I-09, I-10, I-19
+
 import Foundation
 import Observation
 import UniformTypeIdentifiers
@@ -55,6 +60,7 @@ final class AppModel {
     /// Build 8 and earlier kept one journey here; it moves into the journeys folder on first launch.
     private var legacyTowerURL: URL { URL.documentsDirectory.appending(path: "avalon-tower.json") }
     private var towersFolder: URL { URL.documentsDirectory.appending(path: "avalon-journeys", directoryHint: .isDirectory) }
+    /// Where one journey is saved on this device.
     private func towerURL(_ journeyId: String) -> URL { towersFolder.appending(path: "\(journeyId).json") }
     private var atlasURL: URL { URL.documentsDirectory.appending(path: "avalon-atlas.json") }
     private var snapshotsURL: URL { URL.documentsDirectory.appending(path: "avalon-provider-snapshots.json") }
@@ -68,6 +74,7 @@ final class AppModel {
 
     var journey: Journey? { _ = version; return tower?.journey }
     var journeys: [Journey] { _ = version; return towers.map(\.journey) }
+    /// The flight board of one journey.
     func board(for journeyId: String) -> [FlightBoardRow] {
         _ = version
         return towers.first { $0.journey.id == journeyId }?.flightBoard() ?? []
@@ -90,10 +97,12 @@ final class AppModel {
     var atlas: [AtlasEntry] { _ = version; return atlasEntries.sorted { $0.completedAt > $1.completedAt } }
     var loungeMessages: [LoungeMessage] { _ = version; return tower?.loungeMessages ?? [] }
 
+    /// Adds a note to the journey's own on-device notes. Not the shared Lounges (see LoungeViews).
     func postToLounge(_ text: String) {
         perform { t in try t.postToLounge(text, by: actingMemberId) }
     }
 
+    /// The latest 20 Engine findings on one leg, newest first.
     func findings(for bpId: String) -> [Finding] {
         _ = version
         return Array((tower?.findings(for: bpId) ?? []).suffix(20).reversed())
@@ -119,6 +128,7 @@ final class AppModel {
         version += 1
     }
 
+    /// Switches the Journey and Tower tabs to another journey and remembers the choice.
     func selectJourney(_ journeyId: String) {
         guard selectedJourneyId != journeyId, let t = towers.first(where: { $0.journey.id == journeyId }) else { return }
         selectedJourneyId = journeyId
@@ -127,6 +137,8 @@ final class AppModel {
         version += 1
     }
 
+    /// Starts a journey from a hub's template, with this person as Captain, and opens it.
+    /// Interaction I-06: Start a journey.
     func startJourney(template: JourneyTemplate, package: HubPackage, title: String, captainName: String, coCaptainName: String) {
         let captain = TowerMember(id: "M-CAP", displayName: captainName.isEmpty ? "Captain" : captainName, role: .captain)
         var others: [TowerMember] = []
@@ -205,6 +217,7 @@ final class AppModel {
         version += 1
     }
 
+    /// Runs every Engine on the selected journey now and says how many findings need attention.
     func runChecks() {
         perform { t in
             let findings = t.tick()
@@ -215,6 +228,7 @@ final class AppModel {
 
     // MARK: Connectors
 
+    /// Links a folder the Captain picked in Files, read only.
     func linkStorage(folder: URL) {
         perform("Storage folder linked") { t in
             let id = "C-\(UUID().uuidString.prefix(6))"
@@ -225,6 +239,7 @@ final class AppModel {
         }
     }
 
+    /// Links the device calendar, so ETAs can be posted to it.
     func linkCalendar() async {
         let granted = await calendar.requestAccess()
         guard granted else { errorMessage = "Calendar access was not granted"; return }
@@ -237,6 +252,7 @@ final class AppModel {
     // MARK: .avj files
 
     /// Writes a snapshot for one credential holder and returns the file to share.
+    /// Interaction I-08: Send a journey snapshot.
     func exportSnapshot(credentialId: String) -> URL? {
         guard let tower else { return nil }
         do {
@@ -291,6 +307,7 @@ final class AppModel {
     }
 
     /// Provider mode: builds the reply file to send back to the Captain.
+    /// Interaction I-09: Propose an update.
     func exportReply(to snapshot: Manifest, proposal: Proposal) -> URL? {
         do {
             let reply = snapshot.reply(with: proposal, sentAt: Date())
@@ -303,6 +320,7 @@ final class AppModel {
         }
     }
 
+    /// Provider mode: forgets a journey snapshot a Captain sent.
     func removeSnapshot(_ manifest: Manifest) {
         providerSnapshots.removeAll { $0 == manifest }
         saveSnapshots()
@@ -314,6 +332,7 @@ final class AppModel {
     /// Build 31: saves one journey's tower from other files (authority raised during a Passport sync).
     func saveTower(_ t: FlightTower) { save(t) }
 
+    /// Writes one journey to its own file.
     private func save(_ t: FlightTower) {
         do {
             try FileManager.default.createDirectory(at: towersFolder, withIntermediateDirectories: true)
@@ -335,10 +354,12 @@ final class AppModel {
         if added, let data = try? JSONEncoder().encode(atlasEntries) { try? data.write(to: atlasURL, options: .atomic) }
     }
 
+    /// Writes the provider-mode snapshots to disk.
     private func saveSnapshots() {
         if let data = try? JSONEncoder().encode(providerSnapshots) { try? data.write(to: snapshotsURL, options: .atomic) }
     }
 
+    /// Reads everything saved on this device at launch, upgrading files from older builds.
     private func load() {
         let fm = FileManager.default
         // Move a build 8 journey into the journeys folder.

@@ -1,3 +1,8 @@
+// Map
+// Does: A command-line tour of the engine: one journey from start to finish, with no app.
+// Domain: Journey, FlightTower
+// Interactions: none
+
 import Foundation
 import Model
 import YAML
@@ -9,13 +14,16 @@ import Passport
 //   swift run avalon-demo
 
 var clockNow = ISO8601DateFormatter().date(from: "2026-12-01T09:00:00Z")!
+/// Moves the demo's clock forward.
 func advance(days: Int) { clockNow = clockNow.addingTimeInterval(TimeInterval(days * 86_400)) }
 
 let services = GroundServices.inMemory()
 let storage = services.storage as! InMemoryStorage
 let notifier = services.notifier as! InMemoryNotifier
 
+/// Prints a heading.
 func section(_ title: String) { print("\n== \(title) " + String(repeating: "=", count: max(0, 60 - title.count))) }
+/// Prints what became of a proposal.
 func show(_ p: Proposal) {
     var line = "   proposal \(p.status.rawValue.uppercased()): \(p.message)"
     if let note = p.decisionNote { line += "\n      reason: \(note)" }

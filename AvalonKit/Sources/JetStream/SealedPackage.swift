@@ -1,3 +1,8 @@
+// Map
+// Does: Seals each message so only the recipient's devices can open it.
+// Domain: DeviceKey, JetStreamPackage
+// Interactions: I-26, I-27
+
 import CryptoKit
 import Foundation
 import Model
@@ -19,6 +24,7 @@ public struct DeviceKey {
     public var publicKey: String { privateKey.publicKey.rawRepresentation.base64EncodedString() }
 }
 
+/// Why a package couldn't be sealed or opened.
 public enum SealError: Error, LocalizedError, Equatable {
     case noKeys, notForThisDevice, unknownSender, cannotOpen, tooLong, newerAvalon
     public var errorDescription: String? {
@@ -33,8 +39,11 @@ public enum SealError: Error, LocalizedError, Equatable {
     }
 }
 
+/// Sealing and opening.
 public enum JetStreamSeal {
+    /// The package's key, sealed for one device.
     private struct Slot: Codable { var to: String; var enc: Data; var key: Data }
+    /// What the server stores: who sealed it, the sealed keys and the sealed message.
     private struct Box: Codable { var from: String; var slots: [Slot]; var body: Data }
 
     private static let suite = HPKE.Ciphersuite.Curve25519_SHA256_ChachaPoly
@@ -45,9 +54,11 @@ public enum JetStreamSeal {
         Data("avalon-jet-stream-v1|\(sender.lowercased())|\(recipient.lowercased())".utf8)
     }
 
+    /// True when text has the shape of a sealed package.
     public static func isSealed(_ text: String) -> Bool { text.hasPrefix(prefix) }
 
     /// Seals a package for every device of one recipient. The result is what Jet-Stream stores.
+    /// Interaction I-26: Seal and send a package.
     public static func seal(_ package: JetStreamPackage, from device: DeviceKey, sender: String, recipient: String,
                             recipientKeys: [String]) throws -> String {
         let info = binding(sender, recipient)
@@ -71,6 +82,7 @@ public enum JetStreamSeal {
 
     /// Opens a package sealed for this device. `sender` comes from the server's envelope; `senderKeys` are the
     /// keys known for that account.
+    /// Interaction I-27: Check for packages and open them.
     public static func open(_ text: String, with device: DeviceKey, sender: String, recipient: String,
                             senderKeys: [String]) throws -> JetStreamPackage {
         guard let box = parse(text) else { throw SealError.cannotOpen }
@@ -100,6 +112,7 @@ public enum JetStreamSeal {
         return stride(from: 0, to: 12, by: 4).map { i in String(digits.dropFirst(i).prefix(4)) }.joined(separator: " ")
     }
 
+    /// Reads the outer box. Nothing in it is trusted yet.
     private static func parse(_ text: String) -> Box? {
         guard text.hasPrefix(prefix),
               let data = Data(base64Encoded: text.dropFirst(prefix.count).trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
@@ -113,6 +126,7 @@ public enum JetStreamSeal {
         return out
     }
 
+    /// Removes the padding that hid the length.
     private static func unpad(_ data: Data) throws -> Data {
         guard let end = data.lastIndex(where: { $0 != 0 }), data[end] == 0x80 else { throw SealError.cannotOpen }
         return Data(data[data.startIndex..<end])

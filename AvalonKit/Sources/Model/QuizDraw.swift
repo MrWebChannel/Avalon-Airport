@@ -1,3 +1,8 @@
+// Map
+// Does: Picks which quiz questions to ask, avoiding ones already used.
+// Domain: QuizSpec, QuizQuestion
+// Interactions: I-18
+
 import Foundation
 
 // Build 19: drawing quiz questions for an attempt. The traveler's Form gets FormQuestions (no answers);

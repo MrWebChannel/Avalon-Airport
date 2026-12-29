@@ -1,17 +1,25 @@
+// Map
+// Does: What a Form can carry: media, questions, and a place to arrive at.
+// Domain: FormMedia, FormQuestion, ArrivalSpec
+// Interactions: I-14, I-17
+
 import Foundation
 
 // Build 14: a Form is a guided decision-support artifact. Besides its question it may carry media the
 // person must open or play first, and quiz questions. Media is only ever linked; it never travels through
 // Jet-Stream. Scoring answers belongs to Engines (the Passport only records them).
 
+/// The kind of media.
 public enum FormMediaType: String, Codable, CaseIterable, Sendable {
     case image, audio, video, preroll, lesson
 }
 
+/// What the person must do with it before answering.
 public enum MediaRequirement: String, Codable, CaseIterable, Sendable {
     case none, opened, played
 }
 
+/// Media linked from a Form. The file itself never travels.
 public struct FormMedia: Codable, Hashable, Sendable {
     public var type: FormMediaType
     public var url: String
@@ -45,6 +53,7 @@ public struct FormMedia: Codable, Hashable, Sendable {
     }
 }
 
+/// One question, with choices or free text.
 public struct FormQuestion: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var ask: String

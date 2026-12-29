@@ -1,3 +1,8 @@
+// Map
+// Does: The engine lock: only engine code that ships with Avalon may run.
+// Domain: EngineDescriptor
+// Interactions: I-12
+
 import Foundation
 import Model
 
@@ -16,6 +21,7 @@ public struct EngineTrust: Hashable, Sendable {
     /// The scripts that ship in the app.
     public static let shipped = EngineTrust(scripts: SampleCatalog.shippedEngineScripts)
 
+    /// True when the engine has no code, or its code ships with the app.
     public func allows(_ engine: EngineDescriptor) -> Bool {
         guard engine.hasCode, let script = engine.script else { return true }
         return scriptHashes.contains(Hashing.sha256(script))

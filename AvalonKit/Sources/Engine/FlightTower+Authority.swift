@@ -1,3 +1,8 @@
+// Map
+// Does: Asking for permission on a leg, and answering. Only a human answers.
+// Domain: FlightTower, AuthorityRequest
+// Interactions: I-20, I-21
+
 import Foundation
 import Model
 
@@ -8,6 +13,7 @@ import Model
 
 public extension FlightTower {
     /// Starts a request on a leg (state Initiated). Anyone may: a member, a crew member, or an agent.
+    /// Interaction I-20: Ask a human for permission.
     @discardableResult
     func initiateAuthority(on boardingPassId: String, title: String, prompt: String? = nil,
                            unlocks: (MotionState, MotionState)? = nil, requestedBy: String, byAgent: Bool = false,
@@ -28,6 +34,7 @@ public extension FlightTower {
     }
 
     /// Sends an initiated request to the human who answers (state Requested), with a deadline.
+    /// Interaction I-20: Ask a human for permission.
     func sendAuthority(_ id: String, expiresInDays days: Int = AuthorityRequest.defaultDaysToAnswer) throws {
         let (b, r) = try locateAuthority(id)
         guard state.journey.boardingPasses[b].authority?[r].state == .initiated else {
@@ -44,6 +51,7 @@ public extension FlightTower {
     }
 
     /// A human says yes. Only a Captain or Co-Captain.
+    /// Interaction I-21: Answer a permission request.
     func grantAuthority(_ id: String, by memberId: String, note: String? = nil) throws {
         let member = try requireCommitter(memberId)
         let (b, r) = try locateAuthority(id)
@@ -60,6 +68,7 @@ public extension FlightTower {
     }
 
     /// A human says no, with one of the three reasons. Only a Captain or Co-Captain.
+    /// Interaction I-21: Answer a permission request.
     func rejectAuthority(_ id: String, reason: RejectionReason, note: String? = nil, by memberId: String) throws {
         let member = try requireCommitter(memberId)
         let (b, r) = try locateAuthority(id)
@@ -87,6 +96,7 @@ public extension FlightTower {
     }
 
     /// The Engine's rule: requests nobody answered by their deadline expire. Returns how many.
+    /// Interaction I-21: Answer a permission request.
     @discardableResult
     func expireAuthority(now: Date? = nil) -> Int {
         let now = now ?? clock()

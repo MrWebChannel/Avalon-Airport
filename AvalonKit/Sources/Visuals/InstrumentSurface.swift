@@ -1,3 +1,8 @@
+// Map
+// Does: Keeps the instruments dark in light mode, like a cockpit.
+// Domain: none
+// Interactions: none
+
 import SwiftUI
 
 // Build 30: the app follows the system's light or dark appearance, but instruments (Departures board,

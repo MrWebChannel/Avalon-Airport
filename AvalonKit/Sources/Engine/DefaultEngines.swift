@@ -1,3 +1,8 @@
+// Map
+// Does: The three Engines that ship in the app: security, flight checks and delays.
+// Domain: EngineDescriptor, Finding
+// Interactions: I-11
+
 import Foundation
 import Model
 

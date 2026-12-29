@@ -1,3 +1,8 @@
+// Map
+// Does: Builds the five demo journeys, each stuck in a different way.
+// Domain: Journey, BoardingPass
+// Interactions: I-36
+
 import Foundation
 import Model
 
@@ -5,6 +10,7 @@ import Model
 // on the Captain, on an airline, or on an outside provider (all three BTS3 rings). Built from the shipped
 // sample hubs; all firms, people and places are fictional.
 
+/// Makes the demo journeys.
 public enum DemoJourneys {
     /// One change to a boarding pass, `daysFromStart` relative to when the journey began.
     struct Leg {
@@ -16,6 +22,7 @@ public enum DemoJourneys {
         var authority: (title: String, by: String, state: AuthorityState, days: Int)? = nil
     }
 
+    /// What one demo journey looks like.
     struct Plan {
         var templateId: String
         var title: String
@@ -69,6 +76,7 @@ public enum DemoJourneys {
         return towers
     }
 
+    /// Moves a new journey to the state its plan describes.
     static func apply(_ plan: Plan, to tower: FlightTower, start: Date, now: Date) {
         var journey = tower.state.journey
         var cursor = start

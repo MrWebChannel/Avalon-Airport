@@ -1,3 +1,8 @@
+// Map
+// Does: Provider mode: an airline's crew reads the snapshot a Captain sent and sends an update back.
+// Domain: Manifest, Proposal, DeliverableNotice
+// Interactions: I-09, I-37
+
 import SwiftUI
 import UniformTypeIdentifiers
 import Model
@@ -42,6 +47,7 @@ struct ProviderView: View {
     }
 }
 
+/// One journey as the Captain shared it.
 struct ProviderJourneyView: View {
     let manifest: Manifest
 
@@ -71,6 +77,7 @@ struct ProviderJourneyView: View {
     }
 }
 
+/// Writes an update: status, ETA, reason, or that a document was sent.
 struct ProviderComposeView: View {
     @Environment(AppModel.self) private var model
     let manifest: Manifest

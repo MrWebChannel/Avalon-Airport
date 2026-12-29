@@ -1,3 +1,8 @@
+// Map
+// Does: Quizzes on live journeys: checks answers, holds the leg after too many fails, and lets the pilot reset.
+// Domain: QuizSpec, PassportForm
+// Interactions: I-18
+
 import Foundation
 import Model
 import Engine
@@ -13,11 +18,13 @@ extension AppModel {
         towers.first { $0.journey.id == form.ref?.journeyId }
     }
 
+    /// The quiz behind a Form, with its answer key, from the Engine's rules.
     func quizSpec(for form: PassportForm) -> QuizSpec? {
         tower(for: form)?.runner.descriptor(form.engineId)?.passport?.form(form.ruleId)?.quiz
     }
 
     /// Grades an attempt. Returns the result so the Form can say how it went.
+    /// Interaction I-18: Grade a quiz.
     @discardableResult
     func checkQuiz(_ formId: String, answers: [String: String]) -> QuizGrader.Result? {
         guard let form = passport.form(formId), let spec = quizSpec(for: form) else { return nil }
@@ -52,6 +59,7 @@ extension AppModel {
         }
     }
 
+    /// Lets the leg continue after the quiz is settled.
     private func releaseHold(_ form: PassportForm, message: String) {
         guard let t = tower(for: form), let bpId = form.ref?.boardingPassId else { return }
         perform(nil, on: t) { tower in

@@ -1,3 +1,8 @@
+// Map
+// Does: Screens for asking a human for permission, and for answering.
+// Domain: AuthorityRequest
+// Interactions: I-20, I-21
+
 import SwiftUI
 import Model
 import Engine
@@ -27,6 +32,7 @@ extension AuthorityState {
     }
 }
 
+/// A small label with a request's state, such as Requested or Granted.
 struct AuthorityStateChip: View {
     let state: AuthorityState
     var body: some View {

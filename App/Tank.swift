@@ -1,3 +1,8 @@
+// Map
+// Does: Tank: the Captain's private budget for a journey. Never shared or sent.
+// Domain: TankBudget
+// Interactions: I-19
+
 import SwiftUI
 import Model
 import Visuals
@@ -6,6 +11,7 @@ import Visuals
 // financial advice, or send these numbers anywhere. They are kept in a file on this device, outside the
 // journey, so they never travel in a .avj snapshot, Jet-Stream package, Watch snapshot or widget.
 
+/// What the Captain plans to spend on one journey, and has spent.
 struct TankBudget: Codable, Hashable {
     var journeyId: String
     var total: Double
@@ -18,6 +24,7 @@ struct TankBudget: Codable, Hashable {
     var fraction: Double { total > 0 ? max(min(left / total, 1), 0) : 0 }
 }
 
+/// Keeps the budgets in a file on this device.
 @Observable
 final class TankStore {
     private(set) var budgets: [String: TankBudget] = [:]
@@ -29,13 +36,16 @@ final class TankStore {
         }
     }
 
+    /// One journey's budget.
     func budget(for journeyId: String) -> TankBudget? { budgets[journeyId] }
 
+    /// Saves a budget.
     func save(_ budget: TankBudget) {
         budgets[budget.journeyId] = budget
         persist()
     }
 
+    /// Deletes a budget.
     func remove(_ journeyId: String) {
         budgets[journeyId] = nil
         persist()

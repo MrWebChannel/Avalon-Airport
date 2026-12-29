@@ -1,3 +1,8 @@
+// Map
+// Does: A small summary of journeys for the watch and the widgets.
+// Domain: WatchSnapshot, WatchSignature
+// Interactions: I-34, I-35
+
 import Foundation
 
 // Build 23: what the Apple Watch shows. The watch never runs Engines or holds the Tower, so the iPhone
@@ -5,6 +10,7 @@ import Foundation
 // iPhone app). Signing on the watch adds a WatchSignature that goes back to the iPhone, which records the
 // Stamp in the Passport. Until pairing exists the watch shows `WatchSnapshot.sample`.
 
+/// Everything the watch and widgets may show.
 public struct WatchSnapshot: Codable, Sendable {
     public var captainName: String
     public var updatedAt: Date
@@ -23,12 +29,14 @@ public struct WatchSnapshot: Codable, Sendable {
         }
     }
 
+    /// A, B, C… for each journey.
     public static func letter(_ index: Int) -> String {
         let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
         return String(letters[index % letters.count])
     }
 }
 
+/// One journey, in brief.
 public struct WatchJourney: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var title: String
@@ -45,6 +53,7 @@ public struct WatchJourney: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// The next leg.
 public struct WatchLeg: Codable, Hashable, Sendable {
     public var id: String
     public var code: String
@@ -62,6 +71,7 @@ public struct WatchLeg: Codable, Hashable, Sendable {
     }
 }
 
+/// One waiting action.
 public struct WatchWaiting: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var code: String
@@ -92,6 +102,7 @@ public struct WatchSignature: Codable, Hashable, Sendable {
 // MARK: - Building it on the iPhone
 
 public extension WatchSnapshot {
+    /// Builds the summary. No contacts, answers or budgets go in.
     static func make(captainName: String, journeys: [Journey], forms: [PassportForm], now: Date = Date()) -> WatchSnapshot {
         let items = journeys.map { journey -> WatchJourney in
             let waiting = journey.waitingActions()
@@ -118,6 +129,7 @@ public extension WatchSnapshot {
 public extension WatchSnapshot {
     /// Mirrors the iPhone demo journeys. All firms, people and places are fictional.
     static func sample(now: Date = Date()) -> WatchSnapshot {
+        /// A date some days from now, for the sample.
         func day(_ d: Int) -> Date { Calendar.current.date(byAdding: .day, value: d, to: now) ?? now }
         let journeys = [
             WatchJourney(id: "J-PE", title: "Protected Estate", destination: "Estate plan signed and filed",

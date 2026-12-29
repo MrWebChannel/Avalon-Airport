@@ -1,8 +1,14 @@
+// Map
+// Does: Grades a quiz. The answer key stays with the Engine.
+// Domain: QuizSpec
+// Interactions: I-18
+
 import Foundation
 import Model
 
 /// Build 19: grades a quiz attempt against the Engine's answer key. The Passport never sees the key.
 public enum QuizGrader {
+    /// The score, and whether it passed.
     public struct Result: Hashable, Sendable {
         public var correct: Int
         public var asked: Int
@@ -10,6 +16,8 @@ public enum QuizGrader {
         public var passed: Bool { correct >= passMark }
     }
 
+    /// Compares the answers with the key.
+    /// Interaction I-18: Grade a quiz.
     public static func grade(_ spec: QuizSpec, questions: [FormQuestion], answers: [String: String]) -> Result {
         var correct = 0
         for q in questions {

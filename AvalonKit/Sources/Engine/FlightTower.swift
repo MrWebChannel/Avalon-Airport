@@ -1,3 +1,8 @@
+// Map
+// Does: The only place a journey can change. Everyone proposes; a Captain or Co-Captain decides; everything is recorded.
+// Domain: FlightTower, Journey, BoardingPass, Proposal, Credential, StorageGrant, Deliverable, Event, EngineDescriptor
+// Interactions: I-06, I-07, I-10, I-11, I-12, I-37, I-38
+
 import Foundation
 import Model
 import YAML
@@ -48,8 +53,11 @@ public final class FlightTower {
     public var journey: Journey { state.journey }
     public var events: [Event] { state.log.events }
     public var pendingProposals: [Proposal] { state.proposals.filter { $0.status == .pending } }
+    /// The time, from a clock tests can set.
     public func now() -> Date { clock() }
+    /// Someone's access, by id.
     public func credential(_ id: String) -> Credential? { state.credentials.first { $0.id == id } }
+    /// What the Engines noticed on one leg.
     public func findings(for boardingPassId: String) -> [Finding] {
         state.findings.filter { $0.boardingPassId == boardingPassId }
     }
@@ -63,6 +71,7 @@ public final class FlightTower {
 
     /// Approving and appending a HubPackage's JourneyTemplate creates the Journey, its BoardingPasses
     /// (one per step, each depending on the previous) and registers the package's engines.
+    /// Interaction I-06: Start a journey.
     public static func create(from template: JourneyTemplate, in package: HubPackage, title: String? = nil,
                               captain: TowerMember, others: [TowerMember] = [], start: Date,
                               runner: EngineRunner = EngineRunner(), services: GroundServices = .inMemory(),
@@ -150,6 +159,7 @@ public final class FlightTower {
 
     // MARK: Crew, credentials, connectors (Captain only)
 
+    /// Refuses anyone who isn't a Captain or Co-Captain.
     func requireCommitter(_ memberId: String) throws -> TowerMember {
         guard let m = journey.member(memberId) else { throw TowerError.notFound("Unknown member \(memberId)") }
         guard m.role.canCommit else { throw TowerError.notAuthorized("Only a Captain or Co-Captain can do this") }
@@ -157,6 +167,7 @@ public final class FlightTower {
     }
 
     /// Adds a Pilot, Co-Pilot or Crew member to a boarding pass and issues their scoped credential.
+    /// Interaction I-07: Add crew to a leg.
     @discardableResult
     public func addCrew(_ crew: CrewMember, to boardingPassId: String, by memberId: String,
                         permissions: [Permission] = [.read, .propose], proof: HumanProof? = nil) throws -> Credential {
@@ -180,6 +191,7 @@ public final class FlightTower {
                               scope: [boardingPassId], issuedBy: memberId, now: now)
     }
 
+    /// Adds someone on the client's side.
     public func addMember(_ member: TowerMember, by memberId: String) throws {
         _ = try requireCommitter(memberId)
         state.journey.members.append(member)
@@ -187,6 +199,7 @@ public final class FlightTower {
         if member.role.canCommit { state.controllerIds.append(member.id) }
     }
 
+    /// Issues access and records it.
     func makeCredential(recipientId: String, kind: RecipientKind, permissions: [Permission], scope: [String]?,
                         issuedBy: String, now: Date, expiresAt: Date? = nil) -> Credential {
         let cred = Credential(id: Ids.make("CR"), issuedBy: issuedBy, recipientId: recipientId, recipientKind: kind,
@@ -200,11 +213,14 @@ public final class FlightTower {
         return cred
     }
 
+    /// Takes someone's access away. Never waits for a confirmation.
+    /// Interaction I-38: Take access away.
     public func revokeCredential(_ id: String, by memberId: String) throws {
         _ = try requireCommitter(memberId)
         guard revokeCredentialInternal(id, now: clock()) else { throw TowerError.notFound("No active credential \(id)") }
     }
 
+    /// Ends access and every folder shared under it.
     func revokeCredentialInternal(_ id: String, now: Date) -> Bool {
         guard let i = state.credentials.firstIndex(where: { $0.id == id && $0.status == .active }) else { return false }
         state.credentials[i].status = .revoked
@@ -215,6 +231,7 @@ public final class FlightTower {
         return true
     }
 
+    /// Ends one shared folder.
     func revokeGrant(_ grantId: String, reason: String, now: Date, newStatus: CredentialStatus = .revoked) -> Bool {
         guard let i = state.storageGrants.firstIndex(where: { $0.id == grantId && $0.status == .active }) else { return false }
         let g = state.storageGrants[i]
@@ -227,6 +244,7 @@ public final class FlightTower {
         return true
     }
 
+    /// Links the Captain's storage or calendar.
     public func linkConnector(_ connector: Connector, by memberId: String) throws {
         _ = try requireCommitter(memberId)
         state.connectors.append(connector)
@@ -234,6 +252,7 @@ public final class FlightTower {
             payload: ["connector": connector.id, "type": connector.type.rawValue, "provider": connector.provider])
     }
 
+    /// Names a folder in the linked storage for this journey.
     @discardableResult
     public func addRepository(connectorId: String, path: String, by memberId: String) throws -> Repository {
         _ = try requireCommitter(memberId)
@@ -245,6 +264,7 @@ public final class FlightTower {
         return repo
     }
 
+    /// Sets what approves itself. A person has to confirm it.
     public func setAutoApprove(_ rules: [AutoApproveRule], by memberId: String, proof: HumanProof? = nil) throws {
         _ = try requireCommitter(memberId)
         try requireHuman(autoApproveRequest(rules, by: memberId), proof: proof)
@@ -257,11 +277,13 @@ public final class FlightTower {
     /// commits at once; auto-approve rules may commit routine status changes; everything else waits
     /// for a Captain or Co-Captain, who is notified. Build 35: a Captain's own proposal that opens access
     /// waits in the Inbox too, unless it came through `requestAction` with a person's confirmation.
+    /// Interaction I-10: Decide a proposal.
     @discardableResult
     public func submit(_ proposal: Proposal, credentialId: String? = nil) -> Proposal {
         submit(proposal, credentialId: credentialId, humanVerified: human.policy == .notRequired)
     }
 
+    /// The shared path for every proposal: check access, run the Engines, then commit or wait in the Inbox.
     private func submit(_ proposal: Proposal, credentialId: String?, humanVerified: Bool) -> Proposal {
         var p = proposal
         p.status = .pending
@@ -309,6 +331,8 @@ public final class FlightTower {
         return p
     }
 
+    /// A Captain says yes. Opening access also needs a person's confirmation.
+    /// Interaction I-10: Decide a proposal.
     @discardableResult
     public func approve(_ proposalId: String, by memberId: String, note: String? = nil, proof: HumanProof? = nil) throws -> Proposal {
         let member = try requireCommitter(memberId)
@@ -325,6 +349,8 @@ public final class FlightTower {
         return commit(p, status: .approved, decidedBy: member.id)
     }
 
+    /// A Captain says no, with a note.
+    /// Interaction I-10: Decide a proposal.
     @discardableResult
     public func reject(_ proposalId: String, by memberId: String, note: String) throws -> Proposal {
         let member = try requireCommitter(memberId)
@@ -356,6 +382,7 @@ public final class FlightTower {
         return submit(p, credentialId: nil, humanVerified: true)
     }
 
+    /// True when the Captain's own rules let this proposal through.
     func isAutoApprovable(_ p: Proposal) -> Bool {
         guard p.isStatusOnly, let sc = p.statusChange else { return false }
         if state.autoApproveRules.contains(.delayRule), p.authorType == .engine,
@@ -372,6 +399,7 @@ public final class FlightTower {
     }
 
     /// Applies an approved proposal to Journey state, writes Events, then hands its actions to Ground Crew.
+    /// Interaction I-10: Decide a proposal.
     private func commit(_ proposal: Proposal, status: ProposalStatus, decidedBy: String) -> Proposal {
         var p = proposal
         let now = clock()
@@ -408,6 +436,7 @@ public final class FlightTower {
         return p
     }
 
+    /// Changes a leg, records it, and closes shared folders when it lands.
     private func apply(_ sc: StatusChange, to i: Int, actor: EventActor, reportedAt: Date, now: Date) {
         let bp = state.journey.boardingPasses[i]
         var payload: [String: String] = [:]
@@ -455,6 +484,7 @@ public final class FlightTower {
 
     /// A provider sent a deliverable through its own channel. Avalon records the notice only.
     /// Flights that depend on this one now wait on the Captain's review.
+    /// Interaction I-37: Track a document.
     private func recordDeliverable(_ notice: DeliverableNotice, on i: Int, actor: EventActor, now: Date) {
         let bp = state.journey.boardingPasses[i]
         let d = Deliverable(id: Ids.make("DL"), boardingPassId: bp.id, title: notice.title, status: .sent,
@@ -474,6 +504,7 @@ public final class FlightTower {
     }
 
     /// The Captain moves a deliverable through received, reviewed and filed. Only humans do this.
+    /// Interaction I-37: Track a document.
     public func markDeliverable(_ deliverableId: String, as status: DeliverableStatus, filedPath: String? = nil,
                                 by memberId: String) throws {
         let member = try requireCommitter(memberId)
@@ -512,6 +543,7 @@ public final class FlightTower {
 
     // MARK: Lounge (tower members only; airlines never see it)
 
+    /// Adds a note to the journey's own on-device notes.
     public func postToLounge(_ text: String, by memberId: String) throws {
         guard let lounge = journey.lounge, lounge.memberIds.contains(memberId) else {
             throw TowerError.notAuthorized("Only Lounge members can post here")
@@ -525,6 +557,7 @@ public final class FlightTower {
 
     /// Runs engines for every open boarding pass (delay rules, flight checks, package engines).
     /// Analytics recommendations become Proposals; the delayRule auto-approves overdue flights.
+    /// Interaction I-11: Run the Engines.
     @discardableResult
     public func tick(trigger: EngineTrigger = .onSchedule) -> [Finding] {
         let now = clock()
@@ -560,6 +593,7 @@ public final class FlightTower {
     /// Installs or updates a package engine from an engine file (YAML + JavaScript). Captain or Co-Captain
     /// only. The signature must match. If the file names flights, the engine rides on those flights.
     /// Build 35: and a person has to confirm it, so no agent can install an engine.
+    /// Interaction I-12: Install an engine.
     public func installEngine(_ descriptor: EngineDescriptor, by memberId: String, proof: HumanProof? = nil) throws {
         let member = try requireCommitter(memberId)
         var engine = descriptor
@@ -584,6 +618,7 @@ public final class FlightTower {
                       "flights": attached.joined(separator: ",")])
     }
 
+    /// Marks the journey arrived once every leg has landed and every document is filed, and writes the Atlas entry.
     private func checkArrival(now: Date) {
         guard journey.status == .active else { return }
         let counted = journey.boardingPasses.filter { $0.status != .cancelled }
@@ -601,10 +636,12 @@ public final class FlightTower {
 
     // MARK: Helpers
 
+    /// Where a leg sits in the journey.
     func index(of boardingPassId: String) -> Int? {
         state.journey.boardingPasses.firstIndex { $0.id == boardingPassId }
     }
 
+    /// Adds an entry to the permanent record.
     @discardableResult
     func log(_ type: EventType, actor: EventActor, boardingPassId: String? = nil, reportedAt: Date,
              payload: [String: String] = [:]) -> Event {
@@ -616,6 +653,7 @@ public final class FlightTower {
 
     // MARK: Persistence (device only)
 
+    /// The whole tower as data for its file.
     public func save() throws -> Data {
         // Dates keep full precision (default strategy) so event hashes still verify after reloading.
         let encoder = JSONEncoder()
@@ -623,6 +661,7 @@ public final class FlightTower {
         return try encoder.encode(state)
     }
 
+    /// Rebuilds a tower from its file. Its Engines go through the engine lock again.
     public static func load(_ data: Data, services: GroundServices = .inMemory(),
                             clock: @escaping () -> Date = Date.init) throws -> FlightTower {
         // Also reads towers saved before build 8 (when engines were called plugins).

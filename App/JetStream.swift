@@ -1,3 +1,8 @@
+// Map
+// Does: Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages.
+// Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, DeviceKey
+// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33
+
 import Foundation
 import Observation
 import Security
@@ -18,6 +23,7 @@ enum JetStreamConfig {
     static let loungeCheckSeconds: Double = 4
 }
 
+/// What can go wrong with the server, in words for the person.
 enum JetStreamError: LocalizedError {
     case notSignedIn
     case server(String)
@@ -29,6 +35,7 @@ enum JetStreamError: LocalizedError {
     }
 }
 
+/// One line in a conversation, kept on this device: a message, or a note such as "Ana joined".
 struct LoungeChatMessage: Codable, Identifiable, Hashable {
     var id: String
     var thread: String
@@ -50,6 +57,7 @@ struct LoungeChatMessage: Codable, Identifiable, Hashable {
 @MainActor
 @Observable
 final class JetStream {
+    /// Who is signed in, and the tokens that prove it. Kept in the Keychain.
     struct Session: Codable {
         var accessToken: String
         var refreshToken: String
@@ -109,6 +117,7 @@ final class JetStream {
     // MARK: Account
 
     /// Creates the Jet-Stream account. Returns true when the account exists (signed in, or waiting on email confirmation).
+    /// Interaction I-25: Create an account or sign in.
     @discardableResult
     func signUp(email: String, password: String, displayName: String, username: String = "") async -> Bool {
         do {
@@ -144,6 +153,7 @@ final class JetStream {
         text.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "@")).lowercased()
     }
 
+    /// True for 3 to 20 letters, digits, dots or underscores.
     static func isValidUsername(_ text: String) -> Bool {
         let handle = normalizedUsername(text)
         return (3...20).contains(handle.count) && handle.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == ".") }
@@ -168,12 +178,15 @@ final class JetStream {
 
     // MARK: Profile photo (on this device only)
 
+    /// Keeps a profile photo on this device. It is never sent.
     func setProfilePhoto(_ data: Data?) {
         profilePhoto = data
         if let data { try? data.write(to: photoURL, options: [.atomic, .completeFileProtection]) }
         else { try? FileManager.default.removeItem(at: photoURL) }
     }
 
+    /// Signs in to an existing account and loads that account's Lounges.
+    /// Interaction I-25: Create an account or sign in.
     func signIn(email: String, password: String) async {
         do {
             let body = try JSONSerialization.data(withJSONObject: [
@@ -190,6 +203,7 @@ final class JetStream {
         }
     }
 
+    /// Signs out. The Lounges and the sealing key stay on the device for the next sign-in.
     func signOut() {
         session = nil
         deviceKey = nil; keyPublished = false; nameLoaded = false; myKeys = []; unopenable = []   // the key itself stays in the Keychain
@@ -198,6 +212,7 @@ final class JetStream {
         setProfilePhoto(nil)
     }
 
+    /// Takes over a new session from the server's answer.
     private func adopt(_ reply: AuthReply, fallbackName: String?) throws {
         guard let access = reply.access_token, let refresh = reply.refresh_token, let user = reply.user else {
             throw JetStreamError.server("Jet-Stream did not return a session")
@@ -210,6 +225,7 @@ final class JetStream {
         saveSession()
     }
 
+    /// Reads this account's own name and @username.
     private func loadMyName() async {
         guard let me = myId else { return }
         if let data = try? await send("rest/v1/profiles", query: [
@@ -244,6 +260,7 @@ final class JetStream {
         return key
     }
 
+    /// The public keys of exactly these accounts. The server never lists accounts.
     private func publishedKeys(of ids: [String]) async throws -> [String: [String]] {
         guard !ids.isEmpty else { return [:] }
         let body = try JSONSerialization.data(withJSONObject: ["p_users": ids])
@@ -261,6 +278,7 @@ final class JetStream {
         knownKeys[id] = keys
     }
 
+    /// Someone's name and @username, if they are in one of my Lounges.
     private func personName(_ id: String) -> String? { book.rooms.lazy.compactMap { $0.member(id) }.first?.label }
 
     // MARK: People
@@ -307,6 +325,7 @@ final class JetStream {
     }
 
     /// Opens a Lounge with me as its Captain. Nobody else is in it until they accept an invitation.
+    /// Interaction I-28: Open a Lounge.
     @discardableResult
     func openLounge(name: String, journeyTitle: String?) -> String? {
         guard let me else { errorMessage = JetStreamError.notSignedIn.localizedDescription; return nil }
@@ -324,6 +343,8 @@ final class JetStream {
         .inviteToLounge(person.id, person: person.label, role: role, roomId: room.id, room: room.name, by: myId ?? "")
     }
 
+    /// Invites one person, once the person holding this device has confirmed it.
+    /// Interaction I-29: Invite someone to a Lounge.
     func invite(_ person: LoungeMember, as role: TowerRole, to roomId: String, proof: HumanProof, gate: HumanGate) async {
         do {
             guard let me, let room = book.room(roomId) else { throw JetStreamError.notSignedIn }
@@ -347,10 +368,13 @@ final class JetStream {
         } catch { errorMessage = error.localizedDescription }
     }
 
+    /// What someone confirms before joining a Lounge.
     func joinRequest(_ room: LoungeRoom) -> HumanRequest {
         .joinLounge(room.id, room: room.name, inviterId: room.inviterId ?? "", inviter: room.inviter?.label ?? "someone", by: myId ?? "")
     }
 
+    /// Joins a Lounge, once confirmed. The others are told first, so a failure leaves the invitation open.
+    /// Interaction I-30: Join, decline or block.
     func accept(_ room: LoungeRoom, proof: HumanProof, gate: HumanGate) async {
         do {
             guard let me = myId, let current = book.room(room.id) else { throw JetStreamError.notSignedIn }
@@ -364,6 +388,7 @@ final class JetStream {
     }
 
     /// Declining (and blocking) needs no confirmation: saying no should always be easy.
+    /// Interaction I-30: Join, decline or block.
     func decline(_ room: LoungeRoom, block: Bool = false) async {
         let people = others(in: room)
         if block, let inviter = room.inviter { book.block(inviter) }
@@ -373,8 +398,11 @@ final class JetStream {
         if !block { _ = try? await deliver(.event(.loungeDecline, room: room, from: myName, at: Date()), to: people) }
     }
 
+    /// Lets someone's invitations through again.
     func unblock(_ id: String) { book.unblock(id); saveStore() }
 
+    /// Leaves a Lounge. If the Captain leaves, it closes for everyone.
+    /// Interaction I-32: Leave, remove or close.
     func leave(_ roomId: String) async {
         guard let me = myId, let room = book.room(roomId), room.state == .joined else { return }
         do {
@@ -385,6 +413,8 @@ final class JetStream {
         } catch { errorMessage = error.localizedDescription }
     }
 
+    /// Removes someone. From that moment nothing more is sent to them.
+    /// Interaction I-32: Leave, remove or close.
     func remove(_ person: LoungeMember, from roomId: String) async {
         guard let me = myId, let room = book.room(roomId), room.canRemove(person.id, by: me) else { return }
         // Off this device's list first: from here on nothing more is sent to them.
@@ -398,6 +428,7 @@ final class JetStream {
     }
 
     /// Asks the Captain and Co-Captains to invite someone.
+    /// Interaction I-33: Suggest someone.
     func suggest(username: String, in roomId: String) async {
         guard let room = book.room(roomId), let person = await findPerson(username: username) else { return }
         do {
@@ -415,19 +446,23 @@ final class JetStream {
         saveStore()
     }
 
+    /// Clears a Lounge's unread count.
     func markRead(_ roomId: String) {
         guard (book.room(roomId)?.unread ?? 0) > 0 else { return }
         book.markRead(roomId)
         saveStore()
     }
 
+    /// One Lounge's conversation.
     func messages(in roomId: String) -> [LoungeChatMessage] { messages.filter { $0.thread == roomId } }
 
     /// Messages from before Lounges had names. Read only.
     var earlierMessages: [LoungeChatMessage] { messages.filter { m in !book.rooms.contains { $0.id == m.thread } } }
 
+    /// Everyone in a Lounge except me, invited or joined.
     private func others(in room: LoungeRoom) -> [String] { room.members.map(\.id).filter { $0 != myId } }
 
+    /// Adds a note about the Lounge itself to the conversation.
     private func addLine(_ text: String, to roomId: String, id: String = UUID().uuidString, at: Date = Date()) {
         guard !messages.contains(where: { $0.id == id }) else { return }
         messages.append(LoungeChatMessage(id: id, thread: roomId, fromId: "", fromName: "", text: text, at: at, mine: false, system: true))
@@ -436,6 +471,7 @@ final class JetStream {
     // MARK: Sending
 
     /// To the joined members of one Lounge and nobody else.
+    /// Interaction I-31: Talk in a Lounge.
     func sendLounge(_ text: String, to roomId: String) async {
         do {
             guard let me = myId, let room = book.room(roomId) else { throw JetStreamError.notSignedIn }
@@ -458,6 +494,7 @@ final class JetStream {
     }
 
     /// Seals one copy per person (build 36) and sends them in a single request. `missed` have no device key yet.
+    /// Interaction I-26: Seal and send a package.
     private func deliver(_ package: JetStreamPackage, to people: [String]) async throws -> (rows: [String], missed: [String]) {
         guard let me = myId else { throw JetStreamError.notSignedIn }
         guard !people.isEmpty else { return ([], []) }
@@ -481,6 +518,7 @@ final class JetStream {
 
     /// Pulls my unapplied packages, lets the LoungeBook decide what each may do, and refreshes delivery ticks.
     /// Packages of a kind this build does not know are left waiting for a newer build.
+    /// Interaction I-27: Check for packages and open them.
     func check() async {
         guard let me = myId, !checking else { return }
         checking = true
@@ -551,6 +589,7 @@ final class JetStream {
         }
     }
 
+    /// Tells the server these packages arrived, so they aren't sent again.
     private func markApplied(_ ids: [String]) async throws {
         let body = try JSONSerialization.data(withJSONObject: [
             "status": "applied", "applied_at": ISO8601DateFormatter().string(from: Date())
@@ -581,6 +620,7 @@ final class JetStream {
 
     // MARK: HTTPS
 
+    /// One HTTPS request to the server. Everything Jet-Stream does goes through here.
     private func send(_ path: String, method: String = "GET", query: [URLQueryItem] = [], body: Data? = nil,
                       auth: Bool = true, prefer: String? = nil) async throws -> Data {
         var components = URLComponents(url: JetStreamConfig.url.appending(path: path), resolvingAgainstBaseURL: false)!
@@ -600,6 +640,7 @@ final class JetStream {
         return data
     }
 
+    /// The sign-in token, renewed when it is about to expire.
     private func validAccessToken() async throws -> String {
         guard let current = session else { throw JetStreamError.notSignedIn }
         if current.expiresAt.timeIntervalSinceNow > 60 { return current.accessToken }
@@ -616,6 +657,7 @@ final class JetStream {
         }
     }
 
+    /// The server's own words for an error, if it gave any.
     private static func serverMessage(_ data: Data) -> String? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         for key in ["msg", "error_description", "message", "error"] {
@@ -626,19 +668,23 @@ final class JetStream {
 
     // MARK: Local storage
 
+    /// What is written to disk for one account.
     private struct Store: Codable {
         var book: LoungeBook
         var keys: [String: [String]]
         var messages: [LoungeChatMessage]
     }
 
+    /// How build 36 and earlier saved messages.
     private struct OldStore: Codable { var messages: [LoungeChatMessage] }
 
+    /// Keeps the sign-in in the Keychain.
     private func saveSession() {
         guard let session, let data = try? JSONEncoder().encode(session) else { return }
         Keychain.save(data, account: sessionAccount)
     }
 
+    /// Writes this account's Lounges and messages to its own protected file.
     private func saveStore() {
         guard let storeURL else { return }
         if let data = try? JSONEncoder().encode(Store(book: book, keys: knownKeys, messages: messages)) {
@@ -646,6 +692,7 @@ final class JetStream {
         }
     }
 
+    /// Reads them back, moving messages from build 36 and earlier.
     private func loadStore() {
         book = LoungeBook(); messages = []; knownKeys = [:]
         guard let storeURL else { return }
@@ -662,8 +709,11 @@ final class JetStream {
 
 // MARK: - Wire formats (Supabase field names)
 
+/// The server's answer to signing up or in.
 private struct AuthReply: Decodable {
+    /// The account in that answer.
     struct User: Decodable {
+        /// The name given at sign-up.
         struct Meta: Decodable { var display_name: String? }
         var id: String
         var email: String?
@@ -675,36 +725,43 @@ private struct AuthReply: Decodable {
     var user: User?
 }
 
+/// An account's public name, as the server sends it.
 private struct ProfileRow: Decodable {
     var id: String?
     var display_name: String?
     var username: String?
 }
 
+/// One waiting package. `yaml_body` is sealed.
 private struct MessageRow: Decodable {
     var id: String
     var sender_id: String
     var yaml_body: String
 }
 
+/// One device's public key.
 private struct DeviceKeyRow: Decodable {
     var user_id: String
     var public_key: String
 }
 
+/// The id of a stored package.
 private struct IdRow: Decodable { var id: String }
 
 // MARK: - Keychain (the Jet-Stream session never sits in plain files)
 
+/// Apple's protected storage for the session and the private keys.
 enum Keychain {
     private static let service = "studio.hcs.avalon.jetstream"
 
+    /// What identifies one Keychain item.
     private static func base(_ account: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
          kSecAttrAccount as String: account]
     }
 
+    /// Stores or replaces an item. It never leaves this device.
     static func save(_ data: Data, account: String) {
         SecItemDelete(base(account) as CFDictionary)
         var item = base(account)
@@ -713,6 +770,7 @@ enum Keychain {
         SecItemAdd(item as CFDictionary, nil)
     }
 
+    /// Reads an item back.
     static func load(account: String) -> Data? {
         var query = base(account)
         query[kSecReturnData as String] = true
@@ -722,6 +780,7 @@ enum Keychain {
         return result as? Data
     }
 
+    /// Removes an item.
     static func delete(account: String) {
         SecItemDelete(base(account) as CFDictionary)
     }

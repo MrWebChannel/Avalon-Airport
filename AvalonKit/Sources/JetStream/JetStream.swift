@@ -1,3 +1,8 @@
+// Map
+// Does: One message package: what kind it is and what it carries.
+// Domain: JetStreamPackage
+// Interactions: I-26, I-27
+
 import Foundation
 import Yams
 import Model
@@ -10,6 +15,7 @@ import Model
 //
 // Avalon carries status and conversation, never documents. A package is one small YAML file.
 
+/// The kinds of package this build understands.
 public enum JetStreamKind: String, Codable, Sendable {
     /// A Lounge chat message. Airlines never receive these.
     case lounge
@@ -47,12 +53,14 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
     /// Jet-Stream rejects anything over 256 KB.
     public static let maxBytes = 262_144
 
+    /// The package as YAML, before it is sealed.
     public func yaml() throws -> String {
         let text = try YAMLEncoder().encode(self)
         guard text.utf8.count <= Self.maxBytes else { throw TowerError.invalid("Message is too long for Jet-Stream") }
         return text
     }
 
+    /// Reads a package that was opened. Drops anything a sender may not decide for us.
     public static func fromYAML(_ text: String) throws -> JetStreamPackage {
         var package = try YAMLDecoder().decode(JetStreamPackage.self, from: text)
         // What a device worked out for itself never arrives from someone else.

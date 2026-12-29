@@ -1,3 +1,8 @@
+// Map
+// Does: Checks that a person, not only a role or a program, confirmed a sensitive decision.
+// Domain: HumanRequest, HumanProof, HumanGate
+// Interactions: I-24
+
 import CryptoKit
 import Foundation
 import Model
@@ -62,6 +67,7 @@ public struct HumanProof: Hashable, Sendable {
 
 /// Checks proofs. One gate is shared by every tower on the device, so a proof can't be spent twice.
 public final class HumanGate {
+    /// What the gate accepts.
     public enum Policy: Hashable, Sendable {
         /// No key yet: every decision that needs a human is refused. The default.
         case locked
@@ -78,6 +84,7 @@ public final class HumanGate {
     public init(_ policy: Policy = .locked) { self.policy = policy }
 
     /// Throws unless `proof` is a fresh, unspent signature for exactly this request. Spends it.
+    /// Interaction I-24: Confirm it's you.
     public func check(_ proof: HumanProof?, for request: HumanRequest, now: Date) throws {
         guard policy != .notRequired else { return }
         guard case .key(let publicKey) = policy, let proof else {
@@ -102,15 +109,20 @@ public final class HumanGate {
 // MARK: - The requests, one per decision
 
 public extension HumanRequest {
+    /// What is signed when installing an engine.
     private struct EngineItem: Encodable { var journeyId: String; var engine: EngineDescriptor }
+    /// What is signed when adding crew.
     private struct CrewItem: Encodable { var journeyId: String; var boardingPassId: String; var crew: CrewMember; var permissions: [Permission] }
+    /// What is signed when approving a built flight.
     private struct FlightItem: Encodable { var draft: FlightDraft; var hubId: String; var airportId: String }
 
+    /// Confirm adding a hub file.
     static func importHub(_ file: HubFile, by memberId: String) -> HumanRequest {
         HumanRequest(action: .importHub, item: "Add the hub file \(file.identity.name), version \(file.version)",
                      content: file, memberId: memberId)
     }
 
+    /// Confirm approving a built flight into a hub.
     static func approveFlight(_ draft: FlightDraft, hubId: String, airportId: String, by memberId: String) -> HumanRequest {
         HumanRequest(action: .approveFlight, item: "Approve the flight \(draft.title), built by \(draft.author)",
                      content: FlightItem(draft: draft, hubId: hubId, airportId: airportId), memberId: memberId)
@@ -122,11 +134,13 @@ public extension HumanRequest {
                      content: [personId, role.rawValue, roomId], memberId: memberId)
     }
 
+    /// Confirm joining a Lounge.
     static func joinLounge(_ roomId: String, room: String, inviterId: String, inviter: String, by memberId: String) -> HumanRequest {
         HumanRequest(action: .joinLounge, item: "Join the Lounge \(room), invited by \(inviter)",
                      content: [roomId, inviterId], memberId: memberId)
     }
 
+    /// Confirm installing an engine on a journey.
     static func installEngine(_ engine: EngineDescriptor, journey: Journey, by memberId: String) -> HumanRequest {
         var engine = engine
         engine.tier = .package   // what installEngine stores
@@ -134,6 +148,7 @@ public extension HumanRequest {
                             content: EngineItem(journeyId: journey.id, engine: engine), memberId: memberId)
     }
 
+    /// Confirm letting someone in on a leg.
     static func addCrew(_ crew: CrewMember, to boardingPassId: String, permissions: [Permission] = [.read, .propose],
                         journey: Journey, by memberId: String) -> HumanRequest {
         let who = crew.kind == .agent ? "the AI agent \(crew.displayName)" : crew.displayName
@@ -155,6 +170,7 @@ public extension FlightTower {
 
     /// The confirmation for sharing a folder or issuing a key, named in plain words.
     func accessRequest(_ requests: [ActionRequest], boardingPassId: String?, by memberId: String) -> HumanRequest {
+        /// What is signed when sharing a folder or key.
         struct Item: Encodable { var journeyId: String; var boardingPassId: String?; var requests: [ActionRequest] }
         let lines = requests.filter { Self.grantingActions.contains($0.type) }.map { r -> String in
             let recipientId = r.params["credentialId"].flatMap { credential($0)?.recipientId } ?? r.params["recipientId"]
@@ -165,7 +181,9 @@ public extension FlightTower {
                             content: Item(journeyId: journey.id, boardingPassId: boardingPassId, requests: requests), memberId: memberId)
     }
 
+    /// Confirm changing what approves itself.
     func autoApproveRequest(_ rules: [AutoApproveRule], by memberId: String) -> HumanRequest {
+        /// What is signed for that change.
         struct Item: Encodable { var journeyId: String; var rules: [AutoApproveRule] }
         return HumanRequest(action: .changeAutoApprove, item: "Let Avalon approve these by itself: \(rules.isEmpty ? "nothing" : rules.map(\.rawValue).joined(separator: ", "))",
                             content: Item(journeyId: journey.id, rules: rules), memberId: memberId)

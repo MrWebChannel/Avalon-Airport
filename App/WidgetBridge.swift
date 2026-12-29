@@ -1,3 +1,8 @@
+// Map
+// Does: Hands a small summary to the Home Screen widgets.
+// Domain: WatchSnapshot
+// Interactions: I-35
+
 import Foundation
 import WidgetKit
 import Model
@@ -7,10 +12,13 @@ import Model
 // Apple developer account) the container is unavailable, nothing is written, and widgets show the sample.
 // Never includes Tank budgets, Passport answers or contacts: only journeys, legs, waits and pending Forms.
 
+/// Writes the summary where the widgets can read it.
 enum WidgetBridge {
     static let appGroup = "group.studio.hcs.avalon"
     static let fileName = "widget-snapshot.json"
 
+    /// Writes the summary and asks the widgets to refresh.
+    /// Interaction I-35: Show a summary in widgets.
     static func publish(_ snapshot: WatchSnapshot) {
         guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else { return }
         let encoder = JSONEncoder()

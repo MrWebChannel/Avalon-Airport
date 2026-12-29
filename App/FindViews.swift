@@ -1,3 +1,8 @@
+// Map
+// Does: Find (Command-K) across hubs and journeys, and a hub's map of airports.
+// Domain: Airport, Airline, Flight, Journey
+// Interactions: I-19
+
 import SwiftUI
 import Model
 import Visuals
@@ -7,6 +12,7 @@ import Visuals
 
 /// One search hit.
 struct FindHit: Identifiable, Hashable {
+    /// What was found.
     enum Kind: String { case airport = "Airports", airline = "Airlines", flight = "Flights", journey = "Journeys" }
     var id: String
     var kind: Kind
@@ -33,12 +39,14 @@ struct FindQuery {
         text = t
     }
 
+    /// True when the text contains what was typed. An empty search matches everything.
     func matches(_ s: String) -> Bool {
         text.isEmpty || s.localizedCaseInsensitiveContains(text)
     }
 }
 
 extension AppModel {
+    /// Searches airports, airlines, flights and journeys on this device.
     func find(_ raw: String) -> [FindHit] {
         let q = FindQuery(raw)
         var hits: [FindHit] = []
@@ -82,6 +90,7 @@ extension AppModel {
     }
 }
 
+/// The shape for each kind: square airport, circle airline, triangle flight.
 struct FindShape: View {
     let kind: FindHit.Kind
     var body: some View {
@@ -94,6 +103,7 @@ struct FindShape: View {
     }
 }
 
+/// The search screen.
 struct FindView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -209,6 +219,7 @@ struct FindView: View {
 
 // MARK: - Airports map: a hub's airports, bigger = more airlines
 
+/// A hub's airports drawn as a map.
 struct AirportsMapView: View {
     let file: HubFile
     let hub: Hub

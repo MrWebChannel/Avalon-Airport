@@ -1,3 +1,8 @@
+// Map
+// Does: An airline's trust tier in one hub.
+// Domain: TrustProfile, TrustTier
+// Interactions: I-23
+
 import Foundation
 
 // Build 32: the Trust Engine's results (see "Trust Engine" in spec/domain-model.md).
@@ -5,6 +10,7 @@ import Foundation
 // Shown as tiers, never numbers, always with the flight count, per Hub. The Passport holds results only;
 // the Trust Engine (Engine module) computes these from journeys and their event logs.
 
+/// The tiers, from New to Great. Always shown with the number of flights.
 public enum TrustTier: String, Codable, CaseIterable, Comparable, Sendable {
     /// Not enough flights yet: neutral, not a judgment.
     case new

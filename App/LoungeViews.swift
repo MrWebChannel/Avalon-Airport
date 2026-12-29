@@ -1,3 +1,8 @@
+// Map
+// Does: The Lounge tab: the list of Lounges, invitations, the conversation, the people, and inviting.
+// Domain: LoungeRoom, LoungeMember, LoungeSuggestion
+// Interactions: I-28, I-29, I-30, I-31, I-32, I-33
+
 import SwiftUI
 import Model
 import YAML
@@ -30,6 +35,7 @@ struct LoungeView: View {
     }
 }
 
+/// Checks for messages every few seconds while a Lounge screen is showing.
 private struct FastCheck: ViewModifier {
     @Environment(JetStream.self) private var jet
     func body(content: Content) -> some View {
@@ -43,6 +49,7 @@ private struct FastCheck: ViewModifier {
     }
 }
 
+/// Shows Lounge errors on an open sheet instead of behind it.
 private struct SheetAlert: ViewModifier {
     @Environment(JetStream.self) private var jet
     func body(content: Content) -> some View {
@@ -66,9 +73,11 @@ enum LoungeColors {
         Color(red: 0.65, green: 0.15, blue: 0.28), Color(red: 0.33, green: 0.42, blue: 0.10),
         Color(red: 0.30, green: 0.28, blue: 0.66), Color(red: 0.42, green: 0.32, blue: 0.22)
     ]
+    /// The color at this position, or gray for someone no longer in the Lounge.
     static func color(_ index: Int?) -> Color { index.map { all[$0 % all.count] } ?? .gray }
 }
 
+/// A person's initials on their color.
 struct LoungeAvatar: View {
     let initials: String
     let color: Color
@@ -116,6 +125,7 @@ struct LoungePersonLabel: View {
 
 // MARK: The list of Lounges
 
+/// Invitations, your Lounges, past ones, and who you are signed in as.
 struct LoungeListView: View {
     @Environment(JetStream.self) private var jet
     @State private var opening = false
@@ -188,6 +198,7 @@ struct LoungeListView: View {
     }
 }
 
+/// One Lounge in the list, with who is in it and what is unread.
 struct LoungeRow: View {
     let room: LoungeRoom
 
@@ -259,6 +270,7 @@ struct LoungeInvitationCard: View {
     }
 }
 
+/// Opens a new Lounge, usually for a journey.
 struct OpenLoungeView: View {
     @Environment(AppModel.self) private var model
     @Environment(JetStream.self) private var jet
@@ -310,6 +322,7 @@ struct OpenLoungeView: View {
 
 // MARK: One Lounge
 
+/// One conversation.
 struct LoungeRoomView: View {
     @Environment(JetStream.self) private var jet
     let roomId: String
@@ -504,6 +517,7 @@ struct EarlierMessagesView: View {
 
 // MARK: People in a Lounge
 
+/// Who is in this Lounge, their security codes, and leaving or closing it.
 struct LoungePeopleView: View {
     @Environment(JetStream.self) private var jet
     @Environment(\.dismiss) private var dismiss

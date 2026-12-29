@@ -1,3 +1,8 @@
+// Map
+// Does: Reads and writes a hub file.
+// Domain: HubFile
+// Interactions: I-05
+
 import Foundation
 import Yams
 import Model
@@ -5,6 +10,7 @@ import Model
 public extension HubFile {
     // MARK: YAML
 
+    /// The hub file as YAML.
     func yaml() throws -> String { try YAMLEncoder().encode(self) }
 
     /// Reads a hub file. Business cards are cleaned (photo links kept only if https).

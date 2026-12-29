@@ -1,3 +1,8 @@
+// Map
+// Does: The Route picture with a card for each leg: status, who it waits on, what it delivers, and Forms to sign.
+// Domain: BoardingPass, Waypoint, Deliverable, PassportForm, WaitingAction
+// Interactions: I-14, I-19
+
 import SwiftUI
 import Model
 import Visuals
@@ -47,6 +52,7 @@ struct RouteWithCardsView: View {
     }
 }
 
+/// The cards one at a time, for narrow screens.
 struct LegCardStack: View {
     @Environment(AppModel.self) private var model
     let journey: Journey
@@ -153,6 +159,7 @@ struct LegCardColumn: View {
     }
 }
 
+/// A leg's card when it isn't the selected one.
 struct CollapsedLegCard: View {
     let pass: BoardingPass
     let waiting: WaitingAction?
@@ -194,6 +201,7 @@ struct CollapsedLegCard: View {
     }
 }
 
+/// A small label with the leg's status.
 struct LegStatusChip: View {
     let status: FlightStatus
     var body: some View {

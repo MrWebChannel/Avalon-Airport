@@ -1,3 +1,8 @@
+// Map
+// Does: Requests for a human's permission, and what they unlock.
+// Domain: AuthorityRequest, AuthorityState
+// Interactions: I-20, I-21
+
 import Foundation
 
 // Build 31: the authority track (see "Authority and Trust" in spec/domain-model.md).
@@ -30,6 +35,7 @@ public enum MotionState: String, Codable, CaseIterable, Sendable {
     public var title: String { rawValue.capitalized }
 }
 
+/// One request for permission on a leg: what is asked, by whom, until when, and the answer.
 public struct AuthorityRequest: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     /// What is being asked, e.g. "Kickoff: approve the filing fee".

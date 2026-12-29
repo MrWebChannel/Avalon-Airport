@@ -1,3 +1,8 @@
+// Map
+// Does: Lets files from build 7 and earlier still open, by translating old names.
+// Domain: none
+// Interactions: none
+
 import Foundation
 import Yams
 
@@ -5,6 +10,7 @@ import Yams
 // earlier still use the old key names; these helpers read them with the new names. Nothing is written
 // with the old names.
 
+/// The old names and what they are called now.
 public enum LegacyKeys {
     static let renames: [String: String] = [
         "pluginIds": "engineIds",
@@ -14,6 +20,7 @@ public enum LegacyKeys {
         "pluginType": "engineType"
     ]
 
+    /// Any key in a file.
     struct Key: CodingKey {
         var stringValue: String
         var intValue: Int?

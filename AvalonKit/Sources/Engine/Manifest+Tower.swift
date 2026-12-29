@@ -1,9 +1,15 @@
+// Map
+// Does: Makes the snapshot a provider may see, and takes in their reply.
+// Domain: Manifest, Credential, Proposal
+// Interactions: I-08, I-09
+
 import Foundation
 import Model
 
 public extension FlightTower {
     /// A snapshot filtered by a Credential. Never includes the Lounge, member contacts, credentials,
     /// storage grants or the tower's own settings.
+    /// Interaction I-08: Send a journey snapshot.
     func snapshotManifest(for credentialId: String) throws -> Manifest {
         guard let cred = credential(credentialId), cred.isActive(at: now()) else {
             throw TowerError.notAuthorized("Credential is not active")
@@ -32,6 +38,7 @@ public extension FlightTower {
     }
 
     /// Receives a provider's reply. Identity comes from the credential, not from what the file claims.
+    /// Interaction I-09: Propose an update.
     @discardableResult
     func receive(_ manifest: Manifest) throws -> Proposal {
         guard manifest.kind == .proposal, var proposal = manifest.proposal else {

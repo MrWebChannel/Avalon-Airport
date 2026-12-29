@@ -1,3 +1,8 @@
+// Map
+// Does: The person's Passport in the app: receives requests from Engines, records answers, and imports engine files.
+// Domain: Passport, PassportForm, PassportStamp, ManifestLink, EngineDescriptor
+// Interactions: I-12, I-13, I-14, I-15, I-16
+
 import Foundation
 import Model
 import YAML
@@ -24,6 +29,7 @@ extension AppModel {
     }
 
     /// Moves what the engines ask for into the Passport, records awards, and pops up the first new Form.
+    /// Interaction I-13: Ask for a Form.
     func syncPassport() {
         guard !towers.isEmpty else { return }
         let now = Date()
@@ -76,6 +82,8 @@ extension AppModel {
 
     // MARK: Forms
 
+    /// The person says yes to a Form: it is verified and its Stamp placed.
+    /// Interaction I-14: Answer a Form.
     func verifyForm(_ id: String, note: String, answers: [String: String] = [:]) {
         do {
             let stamp = try passport.verify(formId: id, note: note, answers: answers, at: Date())
@@ -88,6 +96,7 @@ extension AppModel {
         presentNextForm(after: id)
     }
 
+    /// The person says it didn't happen. No Stamp.
     func declineForm(_ id: String, note: String) {
         do {
             try passport.decline(formId: id, note: note.isEmpty ? nil : note, at: Date())
@@ -100,6 +109,7 @@ extension AppModel {
 
     /// "Verify an action": the person says they completed something. A known action counts toward badges;
     /// `action` nil is Other. An optional link (photo or video in their own cloud) is attached to the stamp.
+    /// Interaction I-15: Record something you did.
     @discardableResult
     func verifyAction(_ action: KnownAction?, otherTitle: String, journeyId: String?, boardingPassId: String?,
                       happenedAt: Date, note: String, linkTitle: String, linkURL: String,
@@ -136,12 +146,14 @@ extension AppModel {
     /// "Later": the Form stays in the Passport, pending.
     func postponeForm() { presentedFormId = nil }
 
+    /// Opens the next waiting Form after one is answered.
     private func presentNextForm(after id: String) {
         presentedFormId = passport.pendingForms.first { $0.id != id && ($0.arrival == nil || $0.arrivedAt != nil) }?.id
     }
 
     // MARK: Manifest
 
+    /// Adds a web link as evidence.
     func addManifestLink(title: String, url: String, visibility: ManifestVisibility, attachedTo: String?) -> Bool {
         do {
             try passport.addLink(title: title, location: url, visibility: visibility, attachedTo: attachedTo, at: Date())
@@ -172,6 +184,7 @@ extension AppModel {
         }
     }
 
+    /// Removes a link, and the copied file if there is one.
     func removeManifestLink(_ link: ManifestLink) {
         if let name = link.localFileName {
             try? FileManager.default.removeItem(at: passportMediaFolder.appending(path: name))
@@ -190,12 +203,14 @@ extension AppModel {
 
     // MARK: Persistence
 
+    /// Writes the Passport to this device.
     func savePassport() {
         do { try passport.save().write(to: passportURL, options: .atomic) } catch {
             errorMessage = "Passport save failed: \(error.localizedDescription)"
         }
     }
 
+    /// Reads the Passport at launch.
     func loadPassport() {
         if let data = try? Data(contentsOf: passportURL), let saved = try? Passport.load(data) { passport = saved }
     }
@@ -206,6 +221,7 @@ extension AppModel {
 extension AppModel {
     /// Installs or updates a package engine from an engine file an enterprise customer provides.
     /// Build 35: a person confirms it first, so no agent can install one.
+    /// Interaction I-12: Install an engine.
     @MainActor
     func importEngine(from url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()

@@ -1,0 +1,125 @@
+# Interaction map v0.11 (builds 1 to 39)
+
+Who does what with whom, as built. **Every interaction has a number that never changes.** The same number is in the code, on the function that carries it out:
+
+```swift
+/// Interaction I-07: Add crew to a leg.
+```
+
+- **From the map to the code:** find the number in [code-map.md](code-map.md), or search for `I-07` in Xcode (Find in Project, Shift-Command-F).
+- **From the code to the map:** each Swift file starts with a `Map` block naming its interactions and [domain objects](domain-map.md).
+- Humans decide. Engines and rules only ask or advise. The Captain's iPhone or iPad is the only place a journey changes.
+
+```mermaid
+flowchart LR
+  subgraph Providers
+    PIL[Pilot or Brigadier]
+    AIR[Airline crew, person or agent]
+  end
+  subgraph Captain[Captain's iPhone or iPad]
+    FB[Flight Builder]
+    REV[Review a built flight]
+    HUB[Hub]
+    ME[The person confirms: Face ID, Touch ID or passcode]
+    TWR[FlightTower: the only writer]
+    ENG[Engines]
+    GC[Ground Crew]
+    PAS[Passport]
+    GEO[Arrival check]
+    VIEW[Journey views]
+    TRU[Trust Engine]
+    LNG[Lounges]
+  end
+  OTH[Other people's Avalon]
+  JET[(Jet-Stream: sealed packages)]
+  EXTS[Files, Calendar, Notifications]
+  WATCH[Apple Watch]
+  WID[Widgets]
+  TV[Apple TV]
+
+  PIL -- I-01 build --> FB
+  FB -- I-02 send --> REV
+  REV -- I-03 approve or reject --> HUB
+  REV -- I-04 reply --> PIL
+  HUB -- I-05 add a hub file --> HUB
+  HUB -- I-06 start a journey --> TWR
+  TWR -- I-07 add crew, I-08 snapshot, I-38 take access away --> AIR
+  AIR -- I-09 propose, I-37 document sent --> TWR
+  TWR -- I-10 decide --> TWR
+  TWR -- I-11 run --> ENG
+  ENG -- I-12 install an engine --> TWR
+  ENG -- I-13 ask for a Form --> PAS
+  PAS -- I-14 say yes, I-15 record, I-16 earn --> PAS
+  GEO -- I-17 you arrived --> PAS
+  ENG -- I-18 grade a quiz --> PAS
+  TWR -- I-19 see where it stands --> VIEW
+  AIR -- I-20 ask permission --> TWR
+  TWR -- I-21 answer --> AIR
+  TWR -- I-22 carry out --> GC --> EXTS
+  TWR -- I-23 score --> TRU
+  ME -- I-24 confirm it's you --> TWR
+  ME -- I-24 confirm it's you --> LNG
+  LNG -- I-25 sign in, I-26 seal and send --> JET
+  JET -- I-27 check and open --> LNG
+  LNG -- I-28 open, I-29 invite, I-31 talk, I-32 leave or remove --> OTH
+  OTH -- I-30 join or decline, I-33 suggest --> LNG
+  WATCH -. I-34 sign on the watch, pairing planned .-> PAS
+  TWR -- I-35 summary --> WID
+  TWR -. I-36 demo journeys until sync .-> TV
+```
+
+## Built
+
+| # | Interaction | Who | What happens | Rule that protects it |
+|---|---|---|---|---|
+| I-01 | Build a flight | Pilot or Brigadier | Places tiles on waypoints in the Flight Builder | Every waypoint must deliver something |
+| I-02 | Send a built flight to a Captain | Pilot or Brigadier | Shares a `.avflight.yaml` file | A flight with an empty waypoint can't be sent |
+| I-03 | Approve or reject a built flight | Captain | The flight joins a hub, or goes back with a reason | Approving needs I-24 |
+| I-04 | Read the Captain's reply | Pilot or Brigadier | The draft shows approved or rejected, with the note | |
+| I-05 | Add or replace a hub file | Captain | A provider's hubs, airports, airlines and flights appear | The file is checked first; needs I-24; no unknown engine code |
+| I-06 | Start a journey | Captain | A template becomes a journey with legs | |
+| I-07 | Add crew to a leg | Captain or Co-Captain | A person or agent gets access to one leg | Needs I-24; crew can only propose |
+| I-08 | Send a journey snapshot | Captain or Co-Captain | Shares an `.avj` file | Holds only what that Credential may see |
+| I-09 | Propose an update | Airline crew | Sends an `.avj` reply | The key code must match; nothing changes yet |
+| I-10 | Decide a proposal | Captain or Co-Captain | The change is committed, or rejected with a note | Engines check first; every step is an Event |
+| I-11 | Run the Engines | Avalon | Engines report findings on proposals, events, opening and schedule | Engines never change a journey |
+| I-12 | Install an engine | Captain or Co-Captain | An engine file joins the journey | Needs I-24; only code that ships with Avalon runs |
+| I-13 | Ask for a Form | Engine | The Passport receives a question | An engine can ask, never stamp |
+| I-14 | Answer a Form | The person | Yes places a Stamp; no closes the Form | Only a human's yes makes a Stamp |
+| I-15 | Record something you did | The person | A Stamp without being asked | Not in the future; not twice in the same place |
+| I-16 | Earn Badges and Credentials | Engine | Stamps add up to Badges and levels | Rules live in the Engine, results in the Passport |
+| I-17 | Arrive at a place | The phone | Entering the circle in the time window opens the Form | Location never leaves the phone |
+| I-18 | Grade a quiz | Engine | Pass, fail, or lock and ask the pilot | The answer key stays with the Engine |
+| I-19 | See where a journey stands | The person | Board, Route, Altitude, Orbit and advisories | Advisories are rules, never AI |
+| I-20 | Ask a human for permission | Anyone verified, or an agent | A request with a deadline waits in the Inbox | |
+| I-21 | Answer a permission request | Captain or Co-Captain | Granted, rejected with a reason, or expired | Only a human answers |
+| I-22 | Carry out an approved action | Ground Crew | Notify, calendar, share or stop sharing a folder, access | Fixed list; approval and access checked again; repeats do nothing |
+| I-23 | Score an airline's trust | Trust Engine | A tier per airline per hub | Always shown with the flight count |
+| I-24 | Confirm it's you | The person | Drag, then Face ID, Touch ID or passcode signs that exact item | Good once, for two minutes |
+| I-25 | Create an account or sign in | The person | A Jet-Stream account on this device | |
+| I-26 | Seal and send a package | Avalon | One sealed copy per person | The server refuses anything readable |
+| I-27 | Check for packages and open them | Avalon | Opens what was sealed for this device | Changed or unknown packages do nothing |
+| I-28 | Open a Lounge | Captain | A named conversation, usually for a journey | |
+| I-29 | Invite someone to a Lounge | Captain or Co-Captain | One person, by exact @username | Needs I-24 |
+| I-30 | Join, decline or block | The person invited | Until they join they see only the invitation | Joining needs I-24; the inviter's @username is checked |
+| I-31 | Talk in a Lounge | Members | A message to that Lounge's members only | Sealed; strangers' messages show nothing |
+| I-32 | Leave, remove or close | Members; Captain or Co-Captain | Leaving, removing someone, or closing it | Nobody removes the Captain |
+| I-33 | Suggest someone | Members | The Captain sees a suggestion | |
+| I-34 | Sign a Form on the watch | The person | A yes kept on the watch | Becomes a Stamp once pairing is built |
+| I-35 | Show a summary in widgets | Avalon | Next leg and your moves | No contacts, answers or budgets |
+| I-36 | Show journeys on Apple TV | Avalon | Demo journeys, read only | The TV changes nothing |
+| I-37 | Track a document | Airline crew; Captain | Sent, received, reviewed, filed | Avalon never holds the file |
+| I-38 | Take access away | Captain or Co-Captain | Ends a Credential and every folder under it | Never waits for a confirmation |
+
+## Planned, not in the code
+
+| # | Interaction | Roadmap |
+|---|---|---|
+| P-01 | Crew Bay and the call button (crew, pilot, Co-Captain, Captain; one hour each) | Step 4 |
+| P-02 | Customs: cross between the Lounge and Crew Bay with the Captain's approval | Step 4 |
+| P-03 | Hyper-Learning: send a course pack, bring back chosen work | Step 5 |
+| P-04 | Pay with Stripe and get a Passport ticket | Step 6 |
+| P-05 | Event page, QR code and phone bump | Step 7 |
+| P-06 | The Brigadier overrides a Captain | After Crew Bay |
+
+A planned interaction gets the next free I-number when it is built. Numbers are never reused.

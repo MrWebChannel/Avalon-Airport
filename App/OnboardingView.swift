@@ -1,3 +1,8 @@
+// Map
+// Does: First-run setup: create an account or sign in.
+// Domain: none
+// Interactions: I-25
+
 import SwiftUI
 import PhotosUI
 import UIKit
@@ -11,7 +16,9 @@ struct OnboardingView: View {
     /// Shown as "Not now" on first launch. When nil (opened from the Lounge) the button reads "Close".
     var onSkip: (() -> Void)? = nil
 
+    /// Creating an account, or signing in to one.
     enum Mode { case create, signIn }
+    /// Whether the typed @username can be used.
     enum UsernameState { case empty, invalid, checking, available, taken, unknown }
 
     @State private var mode: Mode = .create

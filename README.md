@@ -1,6 +1,6 @@
 # Avalon Airport
 
-The client owns the airport; providers operate flights. Domain model v0.3 — see `spec/domain-model.md` and the "Domain Model v0.3" area of the Avalon Airport Miro board.
+The client owns the airport; providers operate flights. How it fits together: `spec/domain-model.md` (the rules), `spec/domain-map.md` (the things), `spec/interaction-map.md` (who does what, numbered) and `spec/code-map.md` (which code does it).
 
 ```
 spec/domain-model.md      single source of truth (v0.3)
