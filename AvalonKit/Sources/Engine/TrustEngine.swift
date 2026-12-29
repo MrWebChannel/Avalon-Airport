@@ -48,7 +48,7 @@ public enum TrustEngine {
                 guard let airlineId = bp.airlineId, let airline = j.airline(airlineId) else { continue }
                 let key = "\(airlineId)@\(hub)"
                 var t = tallies[key] ?? Tally()
-                t.name = airline.name
+                t.name = airline.displayName
                 t.journeys.insert(j.id)
                 t.captains.insert(captain)
                 if let d = bp.departedAt { t.firstFlight = min(t.firstFlight ?? d, d) }
@@ -58,7 +58,7 @@ public enum TrustEngine {
                     if let landed = bp.landedAt, let planned = bp.originalEta, landed <= planned.addingTimeInterval(86_400) { t.onTime += 1 }
                     if stampedLegs.contains("\(j.id)/\(bp.id)") { t.verified += 1 }
                 }
-                for a in bp.authority ?? [] where a.requestedBy == airline.name || a.requestedByAgent {
+                for a in bp.authority ?? [] where a.requestedBy == airline.displayName || a.requestedByAgent {
                     switch a.state {
                     case .granted: t.granted += 1
                     case .rejected:

@@ -43,7 +43,7 @@ public enum DemoJourneys {
             Leg(index: 3, status: .scheduled, waiting: (.passenger, nil))
         ]),
         // The Captain's decision step is open (inner ring).
-        Plan(templateId: "JT-BAS", title: "Business Acceleration Sprint", startedDaysAgo: 12, legs: [
+        Plan(templateId: "JT-BAS", title: "Business Transformation Sprint", startedDaysAgo: 12, legs: [
             Leg(index: 0, status: .landed)
         ]),
         // A course under way, waiting on the airline to grade (middle ring).

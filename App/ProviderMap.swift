@@ -38,7 +38,7 @@ struct ProviderMapView: View {
                 out[k].label += "·\(i + 1)"
                 if !row.status.isTerminal && out[k].status.isTerminal { out[k].status = row.status }
             } else {
-                out.append(Pin(coordinate: c, legIds: [row.id], label: "\(i + 1)", name: airline.name,
+                out.append(Pin(coordinate: c, legIds: [row.id], label: "\(i + 1)", name: airline.displayName,
                                street: address.street, status: row.status))
             }
         }

@@ -193,7 +193,7 @@ struct StartJourneyView: View {
                         Text("\(index + 1).")
                         VStack(alignment: .leading) {
                             Text(flight?.title ?? step.title ?? "Customs")
-                            Text(step.kind == .customs ? "Customs: your decision" : (airline?.name ?? ""))
+                            Text(step.kind == .customs ? "Customs: your decision" : (airline?.displayName ?? ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }

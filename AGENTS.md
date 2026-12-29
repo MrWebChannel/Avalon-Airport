@@ -21,7 +21,7 @@ If the checks fail, fix them on the same branch; do not open a new pull request.
 
 **Navigation (bottom tabs):** Hub, Tower, Journey, Lounge, Passport. The Tower holds Dashboard, Inbox, Documents, Atlas and Settings. The Journey tab swipes across journeys; the Tower follows the selected one.
 
-**Hierarchy:** Hub (content with domains of expertise) → Airport (one domain) → Airline (service provider, own business card) → Flight (service). One YAML hub file per identity (`shared` or named). Do not add layers (no Terminals) without the owner.
+**Hierarchy:** Hub (content with domains of expertise) → Airport (one domain) → Airline (service provider, own business card) → Flight (service). One YAML hub file per identity (`shared` or named). Do not add layers (no Terminals) without the owner. Hubs are generic categories; HCS is an Airport (build 39). HCS uses Avalon like any other firm: its content lives in its hub file, never in app code.
 
 **Naming:** "Plugin" was renamed "Engine" in build 8 (code, YAML and UI). Do not reintroduce "plugin".
 

@@ -2,6 +2,19 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 39 · 2026-12-28 · Claude
+
+The HCS file in its new shape.
+- **HCS is now an airport, not four hubs.** Hub: Business Transformation. Airport: HCS, with Dr. K as Brigadier. Airlines: Sales Transformation (Anti-Hustle), Leadership Transformation (Lighthouse Leadership) and Human Transformation (Moonshot-Missions).
+- **A firm can take over an airline by changing one field.** With the firm filled in, "Sales Transformation" shows as "Firm-Sales Transformation" everywhere; its flights stay the same.
+- **Each flight is delivered in three waypoints:** Hyper-Learning course, live session, 1-1 coaching. The airport screen lists them.
+- Journeys to start: Learn Anti-Hustle, Lighthouse Leadership, Moonshot-Missions, and Business Transformation Sprint, which crosses two airlines.
+- The Passport's debrief Form now follows Anti-Hustle; the engine file is version 1.1.
+- The other thirteen books, the Udemy and LinkedIn Learning flights, and the Profit off Dysfunction diagnostic are no longer in the app. The books are listed in the spec until they have a flight.
+- Journeys already started keep their old flights. Flights you approved from the Flight Builder move into the new airport.
+- Core 0.19.0, schema 0.11. The app replaces the old HCS file by itself on first launch.
+- **Test:** Hub → HCS → Business Transformation → HCS. Check the Brigadier, the three airlines and their flights. Start "Business Transformation Sprint": legs from Sales Transformation and Leadership Transformation with your decision between them.
+
 ## Build 38 · 2026-12-28 · Claude
 
 - **Open a Lounge:** the journey is picked first, and the Lounge takes its name. Before, the name stayed on the first journey while the menu showed another, so a "Protected Estate" Lounge could belong to "Explore SoCal". You can still type a name of your own.

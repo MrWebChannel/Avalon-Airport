@@ -1,4 +1,4 @@
-# Avalon Airport — Domain Model v0.10
+# Avalon Airport — Domain Model v0.11
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
@@ -6,6 +6,8 @@ v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, 
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.11 (build 39, 2026-12-28): HCS becomes an airport in a generic hub; `Airport.brigadier`, `Airline.firm`.
+
 v0.10 (build 37, 2026-12-28): named Lounges with invitations; new Jet-Stream package kinds.
 
 v0.9 (build 35, 2026-12-26): verified human; new event `human_verified`. Older files load unchanged; a journey with that event does not open in builds before 35.
@@ -25,9 +27,22 @@ This file is the single source of truth. Code, prompts and other AI tools read f
 
 ## Hierarchy
 
-Hub (content with specific domains of expertise) → Airport (one domain of expertise) → Airline (a service provider, with its own business card) → Flight (a service; may be delivered on another platform, e.g. a Udemy or LinkedIn Learning course, via `url`) → BoardingPass (one instance of a Flight inside a Journey).
+Hub (a broad category with specific domains of expertise) → Airport (an agreed group of partners in one domain, owned by a Brigadier) → Airline (a service provider, with its own business card) → Flight (a service; may be delivered on another platform, e.g. a Udemy or LinkedIn Learning course, via `url`) → BoardingPass (one instance of a Flight inside a Journey).
 
-HCS hubs (default identity): Business Accelerators, Human Transformers, Organizational Navigators, Culture Futures, each with four airports (one per book or IP, e.g. Business Accelerators → Anti-Hustle → airlines Coaching and Course → flights "Anti-Hustle on Udemy" and "Anti-Hustle on LinkedIn Learning"). There is no standard set of airlines per airport. An airport may hold partner firms (agencies, clinics, doctors around one client). Enterprises (a consulting firm, a Meetup organizer) define their own hubs and airports the same way. Terminals (sub-domains) are an enterprise idea for much later.
+There is no standard set of airlines per airport. An airport may hold partner firms (agencies, clinics, doctors around one client). Enterprises (a consulting firm, a Meetup organizer) define their own hubs and airports the same way. Terminals (sub-domains) are an enterprise idea for much later.
+
+**HCS (default identity, build 39).** A Hub is a broad category any firm could join; HCS is an Airport in it, not the Hub.
+
+| Hub | Airport (Brigadier) | Airlines | Flights |
+|---|---|---|---|
+| Business Transformation | HCS (Dr. K) | Sales Transformation | Anti-Hustle |
+| | | Leadership Transformation | Lighthouse Leadership |
+| | | Human Transformation | Moonshot-Missions |
+
+- **Brigadier** (`Airport.brigadier`): owns the airport and answers for the whole journey. A name only for now; the override comes later.
+- **Practice and firm.** An airline's `name` is the practice (Sales Transformation). `firm` is empty while the airport runs it, and is filled in when a firm signs on. People then see "firm-practice". The airline, its flights and its id stay the same. Both `firm` and `brigadier` are part of the signature.
+- **Delivery.** Each HCS flight has three waypoints: a Hyper-Learning course, a live session, and 1-1 coaching.
+- **Not in the beta.** The books that were airports before build 39 have no flight yet: Profit off Dysfunction, Beyond the Black Turtleneck, Gods of Gig, BTS3 (Backward Triple Spiral), Dr. Godstein of Marina Del Rey, DeLuLu ELI5, Bricolage Builder, Big Data Boss - No Cap, Disruptor Pitch, Dystoporocco, Unshackled Youth, Silicon Smoke-Jumper, Zen Materialist.
 
 ## Hub files and identity (v0.6)
 

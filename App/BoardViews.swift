@@ -88,7 +88,7 @@ struct BoardingPassDetailView: View {
             List {
                 Section("Flight") {
                     LabeledContent("Status", value: bp.status.rawValue)
-                    LabeledContent("Operated by", value: bp.kind == .customs ? "You (customs)" : (journey.airline(bp.airlineId)?.name ?? "-"))
+                    LabeledContent("Operated by", value: bp.kind == .customs ? "You (customs)" : (journey.airline(bp.airlineId)?.displayName ?? "-"))
                     if let eta = bp.eta { LabeledContent("ETA", value: shortDate.string(from: eta)) }
                     if let original = bp.originalEta { LabeledContent("Original ETA", value: shortDate.string(from: original)) }
                     if !bp.dependsOn.isEmpty {
@@ -100,7 +100,7 @@ struct BoardingPassDetailView: View {
 
                 if bp.kind == .flight, let airline = journey.airline(bp.airlineId), let card = airline.contact, !card.isEmpty {
                     Section("Business card") {
-                        BusinessCardView(card: card, caption: airline.name)
+                        BusinessCardView(card: card, caption: airline.displayName)
                     }
                 }
 

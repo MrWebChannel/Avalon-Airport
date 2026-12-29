@@ -84,13 +84,14 @@ public enum FlightPublisher {
     public static func merge(_ draft: FlightDraft, hubId: String, airportId: String, into file: HubFile) -> HubFile {
         var file = file
         let ids = ids(for: draft)
-        guard let p = file.packages.firstIndex(where: { $0.hubId == hubId }),
+        // Build 39: a hub that was reorganized keeps the flights approved into it, in its first package and airport.
+        guard let p = file.packages.firstIndex(where: { $0.hubId == hubId }) ?? file.packages.indices.first,
               !file.packages[p].flights.contains(where: { $0.id == ids.flight }) else { return file }
         let airlineId = "AL-PILOT-\(slug(draft.author))"
         if !file.packages[p].airlines.contains(where: { $0.id == airlineId }) {
             file.packages[p].airlines.append(Airline(id: airlineId, name: "\(draft.author) (pilot)", type: "Pilot"))
         }
-        if let a = file.packages[p].airports.firstIndex(where: { $0.id == airportId }),
+        if let a = file.packages[p].airports.firstIndex(where: { $0.id == airportId }) ?? file.packages[p].airports.indices.first,
            !file.packages[p].airports[a].airlineIds.contains(airlineId) {
             file.packages[p].airports[a].airlineIds.append(airlineId)
         }

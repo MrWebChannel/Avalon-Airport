@@ -157,8 +157,18 @@ public struct Airline: Codable, Identifiable, Hashable, Sendable {
     public var contact: BusinessContact?
     /// Build 27: where the firm is, for the Stops map (optional; the provider's public business address).
     public var address: BusinessAddress?
-    public init(id: String, name: String, type: String, contact: BusinessContact? = nil, address: BusinessAddress? = nil) {
-        self.id = id; self.name = name; self.type = type; self.contact = contact; self.address = address
+    /// Build 39: the firm running this airline, once one has signed on. `name` is the practice (Sales
+    /// Transformation) and stays the same. Nil while the airport runs the practice itself.
+    public var firm: String?
+    public init(id: String, name: String, type: String, contact: BusinessContact? = nil, address: BusinessAddress? = nil,
+                firm: String? = nil) {
+        self.id = id; self.name = name; self.type = type; self.contact = contact; self.address = address; self.firm = firm
+    }
+
+    /// What people see: "Northwind-Sales Transformation", or just the practice.
+    public var displayName: String {
+        guard let firm = firm?.trimmingCharacters(in: .whitespacesAndNewlines), !firm.isEmpty else { return name }
+        return "\(firm)-\(name)"
     }
 }
 
@@ -181,8 +191,12 @@ public struct Airport: Codable, Identifiable, Hashable, Sendable {
     public var summary: String?
     public var airlineIds: [String]
     public var contact: BusinessContact?
-    public init(id: String, name: String, summary: String? = nil, airlineIds: [String] = [], contact: BusinessContact? = nil) {
+    /// Build 39: who owns the airport and answers for the whole journey, as they want to be named.
+    public var brigadier: String?
+    public init(id: String, name: String, summary: String? = nil, airlineIds: [String] = [], contact: BusinessContact? = nil,
+                brigadier: String? = nil) {
         self.id = id; self.name = name; self.summary = summary; self.airlineIds = airlineIds; self.contact = contact
+        self.brigadier = brigadier
     }
 }
 

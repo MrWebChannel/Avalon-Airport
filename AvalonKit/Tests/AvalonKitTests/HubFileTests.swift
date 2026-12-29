@@ -8,18 +8,46 @@ import XCTest
 // Hub files (build 9): one YAML file per identity, holding hubs → airports → airlines → flights.
 final class HubFileTests: XCTestCase {
 
-    func testHCSHasFourHubsAndSixteenAirports() {
+    func testHCSIsAnAirportInAGenericHub() {
         let hcs = SampleCatalog.hcs
-        XCTAssertEqual(hcs.hubs.map(\.name),
-                       ["Business Accelerators", "Human Transformers", "Organizational Navigators", "Culture Futures"])
+        XCTAssertEqual(hcs.hubs.map(\.name), ["Business Transformation"])
         let airports = hcs.hubs.flatMap { hcs.airports(in: $0.id) }
-        XCTAssertEqual(airports.count, 16)
-        let antiHustle = hcs.airports(in: "HUB-BA").first { $0.name == "Anti-Hustle" }
-        XCTAssertEqual(antiHustle?.summary, "Persuasion and Sales success without stress")
-        let airlines = antiHustle.map { hcs.airlines(in: $0) } ?? []
-        XCTAssertEqual(airlines.map(\.name), ["Anti-Hustle Coaching", "Anti-Hustle Course"])
-        XCTAssertEqual(hcs.flights(of: "AL-AH-COURSE").map(\.title), ["Anti-Hustle on Udemy", "Anti-Hustle on LinkedIn Learning"])
+        XCTAssertEqual(airports.map(\.name), ["HCS"])
+        XCTAssertEqual(airports.first?.brigadier, "Dr. K")
+        let airlines = airports.first.map { hcs.airlines(in: $0) } ?? []
+        XCTAssertEqual(airlines.map(\.displayName), ["Sales Transformation", "Leadership Transformation", "Human Transformation"])
+        XCTAssertEqual(airlines.map { hcs.flights(of: $0.id).map(\.title) },
+                       [["Anti-Hustle"], ["Lighthouse Leadership"], ["Moonshot-Missions"]])
+        XCTAssertTrue(hcs.packages.flatMap(\.flights).allSatisfy { $0.waypoints?.count == 3 }, "Course, live session, 1-1 coaching")
         XCTAssertTrue(airlines.allSatisfy { $0.contact != nil }, "Every airline carries its own business card")
+    }
+
+    func testAFirmTakesOverAnAirlineByChangingOneField() throws {
+        var file = SampleCatalog.hcs
+        file.packages[0].airlines[0].firm = "Northwind"
+        XCTAssertEqual(file.packages[0].airlines[0].displayName, "Northwind-Sales Transformation")
+        XCTAssertEqual(file.flights(of: SampleCatalog.salesTransformation.id).map(\.title), ["Anti-Hustle"], "Same airline, same flights")
+        XCTAssertEqual(file.problems(), [])
+        XCTAssertFalse(file.isVerified, "The firm is part of what is signed")
+        let back = try HubFile.fromYAML(file.signed().yaml())
+        XCTAssertEqual(back.packages[0].airlines[0].firm, "Northwind")
+        XCTAssertEqual(back.packages[0].airports[0].brigadier, "Dr. K")
+        XCTAssertTrue(back.isVerified)
+        file.packages[0].airlines[0].firm = "  "
+        XCTAssertEqual(file.packages[0].airlines[0].displayName, "Sales Transformation")
+
+        var other = SampleCatalog.hcs
+        other.packages[0].airports[0].brigadier = "Someone else"
+        XCTAssertFalse(other.isVerified, "So is the Brigadier")
+    }
+
+    func testAFlightApprovedIntoTheOldHubMovesToTheNewOne() {
+        var draft = FlightDraft(title: "Onboarding", author: "Pat", createdAt: Date(), updatedAt: Date())
+        draft.waypoints = [DraftWaypoint(title: "Kickoff", actions: [.new(.media)])]
+        let file = FlightPublisher.merge(draft, hubId: "HUB-BA", airportId: "AP-AH", into: SampleCatalog.hcs)
+        XCTAssertTrue(file.packages[0].flights.contains { $0.title == "Onboarding" })
+        XCTAssertTrue(file.airlines(in: file.packages[0].airports[0]).contains { $0.name == "Pat (pilot)" })
+        XCTAssertEqual(file.problems(), [])
     }
 
     func testShippedFilesAreUsable() {
@@ -37,7 +65,7 @@ final class HubFileTests: XCTestCase {
         XCTAssertFalse(SampleCatalog.financialAdvisor.isVerified, "Unsigned demo files show no wings")
 
         var tampered = SampleCatalog.hcs
-        tampered.hubs[0].name = "Business Accelerators (edited)"
+        tampered.hubs[0].name = "Business Transformation (edited)"
         XCTAssertFalse(tampered.isVerified, "Any change breaks the signature")
 
         var shared = SampleCatalog.meetupOrganizer
@@ -137,14 +165,14 @@ final class WaypointDeliverableTests: XCTestCase {
 // Build 25: a Journey is made of legs (one Flight each); a Flight is made of waypoints, each delivering something.
 final class LegWaypointTests: XCTestCase {
     func testLegsCarryTheirFlightsWaypoints() throws {
-        let pkg = SampleCatalog.businessAccelerators
+        let pkg = SampleCatalog.businessTransformation
         let template = try XCTUnwrap(pkg.journeyTemplates.first { $0.id == "JT-AHL" })
         let tower = FlightTower.create(from: template, in: pkg,
                                        captain: TowerMember(id: "M-CAP", displayName: "Demo", role: .captain), start: Date())
-        let udemy = tower.journey.boardingPasses[0]
-        XCTAssertEqual(udemy.waypoints.map(\.title), ["Section 1: Foundations", "Section 2: Practice", "Certificate"])
-        XCTAssertTrue(udemy.waypoints.allSatisfy { !($0.deliverables ?? []).isEmpty })
-        XCTAssertTrue(udemy.waypoints.allSatisfy { $0.dueAt == nil }, "no due dates, so no false overdue warnings")
+        let leg = tower.journey.boardingPasses[0]
+        XCTAssertEqual(leg.waypoints.map(\.title), ["Hyper-Learning course", "Live workshop", "1-1 coaching"])
+        XCTAssertTrue(leg.waypoints.allSatisfy { !($0.deliverables ?? []).isEmpty })
+        XCTAssertTrue(leg.waypoints.allSatisfy { $0.dueAt == nil }, "no due dates, so no false overdue warnings")
         XCTAssertTrue(tower.journey.boardingPasses[1].waypoints.isEmpty, "a customs leg has no inner waypoints")
     }
 

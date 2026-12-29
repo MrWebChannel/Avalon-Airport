@@ -118,7 +118,7 @@ struct HubView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(hub.name).font(.subheadline.bold())
-                Text("\(file.airports(in: hub.id).count) airports · \(hub.summary)").font(.caption).foregroundStyle(.secondary)
+                Text("\(file.airports(in: hub.id).count) airport\(file.airports(in: hub.id).count == 1 ? "" : "s") · \(hub.summary)").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -200,7 +200,7 @@ struct HubDetailView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(airport.name).font(.headline)
                             if let summary = airport.summary { Text(summary).font(.caption).foregroundStyle(.secondary) }
-                            Text("\(airport.airlineIds.count) airline\(airport.airlineIds.count == 1 ? "" : "s")")
+                            Text("\(airport.airlineIds.count) airline\(airport.airlineIds.count == 1 ? "" : "s")\(airport.brigadier.map { " · Brigadier: \($0)" } ?? "")")
                                 .font(.caption2).foregroundStyle(.tertiary)
                         }
                     }
@@ -226,6 +226,13 @@ struct AirportDetailView: View {
     var body: some View {
         List {
             let airlines = file.airlines(in: airport)
+            if let brigadier = airport.brigadier {
+                Section {
+                    LabeledContent("Brigadier", value: brigadier)
+                } footer: {
+                    Text("Owns this airport and answers for the whole journey, across its airlines.")
+                }
+            }
             if airlines.isEmpty {
                 Text("No airlines in this airport yet.").font(.footnote).foregroundStyle(.secondary)
             }
@@ -235,14 +242,17 @@ struct AirportDetailView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(flight.title).font(.subheadline.bold())
                             Text(flight.description).font(.caption).foregroundStyle(.secondary)
+                            if let stages = flight.waypoints, !stages.isEmpty {
+                                Text(stages.map(\.title).joined(separator: " → ")).font(.caption).foregroundStyle(.secondary)
+                            }
                             if let link = flight.url, let url = URL(string: link) {
                                 Link("Open where it's delivered", destination: url).font(.caption)
                             }
                         }
                     }
-                    if let card = airline.contact, !card.isEmpty { BusinessCardView(card: card, caption: airline.name) }
+                    if let card = airline.contact, !card.isEmpty { BusinessCardView(card: card, caption: airline.displayName) }
                 } header: {
-                    Text("\(airline.name) · \(airline.type)")
+                    Text("\(airline.displayName) · \(airline.type)")
                 }
             }
         }
