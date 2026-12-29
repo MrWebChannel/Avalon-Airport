@@ -32,6 +32,15 @@ public enum TowerRole: String, Codable, CaseIterable, Sendable {
     case captain, coCaptain, passenger, observer
     /// Only Captains and Co-Captains may commit changes to Journey state.
     public var canCommit: Bool { self == .captain || self == .coCaptain }
+    /// For people to read.
+    public var title: String {
+        switch self {
+        case .captain: return "Captain"
+        case .coCaptain: return "Co-Captain"
+        case .passenger: return "Passenger"
+        case .observer: return "Observer"
+        }
+    }
 }
 
 public enum CrewRole: String, Codable, CaseIterable, Sendable { case pilot, coPilot, crew }

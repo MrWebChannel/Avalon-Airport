@@ -19,9 +19,9 @@ enum HumanKey {
             switch self {
             case .noPasscode:
                 #if targetEnvironment(simulator)
-                return "Turn on Face ID in the simulator first: Features, Face ID, Enrolled."
+                return "Turn on Face ID or Touch ID in the simulator first: Device menu, Face ID or Touch ID, Enrolled."
                 #else
-                return "Set a passcode and Face ID on this device first, in the Settings app."
+                return "Set a passcode on this device first, in the Settings app. Face ID or Touch ID is best."
                 #endif
             case .notConfirmed: return "Not confirmed, so nothing was changed."
             }
@@ -172,7 +172,7 @@ struct HumanCheckView: View {
                     .accessibilityHidden(true)
                 Image(systemName: "chevron.compact.down").font(.title).foregroundStyle(.secondary).accessibilityHidden(true)
                 seal
-                Text("Drag the card onto the seal, then confirm with Face ID or your passcode.")
+                Text("Drag the card onto the seal, then confirm with Face ID, Touch ID or your passcode.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .accessibilityLabel("Confirm: \(request.item)")
                 Button("Confirm without dragging") { sign() }.font(.footnote)
@@ -244,6 +244,8 @@ private extension HumanAction {
         case .changeAutoApprove: return "checkmark.circle.badge.questionmark"
         case .importHub: return "square.and.arrow.down"
         case .approveFlight: return "airplane.departure"
+        case .inviteToLounge: return "person.crop.circle.badge.plus"
+        case .joinLounge: return "cup.and.saucer"
         }
     }
 }

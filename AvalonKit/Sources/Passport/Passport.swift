@@ -92,8 +92,6 @@ public struct Passport: Codable, Hashable, Sendable {
 
     // MARK: The person answers a Form
 
-    /// "Yes, I did this": the Form is verified and its Stamp placed with the time.
-    @discardableResult
     /// Build 19: records a quiz attempt on a pending Form (the Engine graded it; the Passport only records).
     public mutating func recordQuiz(formId: String, questions: [FormQuestion]?, usedIds: [String], attempts: Int,
                                     locked: Bool, passed: Bool) {
@@ -105,6 +103,8 @@ public struct Passport: Codable, Hashable, Sendable {
         forms[i].quizPassed = passed
     }
 
+    /// "Yes, I did this": the Form is verified and its Stamp placed with the time.
+    @discardableResult
     public mutating func verify(formId: String, note: String? = nil, answers: [String: String]? = nil,
                                 at now: Date) throws -> PassportStamp {
         guard let i = forms.firstIndex(where: { $0.id == formId }) else { throw TowerError.notFound("No form \(formId)") }

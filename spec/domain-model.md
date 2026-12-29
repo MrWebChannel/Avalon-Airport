@@ -1,4 +1,4 @@
-# Avalon Airport — Domain Model v0.9
+# Avalon Airport — Domain Model v0.10
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
@@ -6,6 +6,8 @@ v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, 
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.10 (build 37, 2026-12-28): named Lounges with invitations; new Jet-Stream package kinds.
+
 v0.9 (build 35, 2026-12-26): verified human; new event `human_verified`. Older files load unchanged; a journey with that event does not open in builds before 35.
 
 v0.8 (builds 21-28, 2026-12-09): Apple TV and Apple Watch apps; every waypoint delivers; legs and waypoints named; leg cards; arrival checks; provider addresses; rule-based flight advisories; tilted elliptical Orbit. Schema 0.8 (`AvalonVersion.schema`, written into `.avj`, hub, draft and Jet-Stream files). Every field added since 0.6 is optional, so older files load unchanged.
@@ -357,7 +359,7 @@ An **Engine** is a set of rules that reads Avalon's YAML. Engines decide; nothin
 
 ## Verified human (build 35)
 
-Some decisions need a person who is present, not only the Captain's role: **installing an engine, adding a hub file, approving a built flight, letting someone in, sharing a folder or issuing a key, and changing what approves itself**. Customs crossings join the list when the Lounge and Crew Bay exist.
+Some decisions need a person who is present, not only the Captain's role: **installing an engine, adding a hub file, approving a built flight, letting someone in, sharing a folder or issuing a key, changing what approves itself, and (build 37) inviting someone to a Lounge or joining one**. Customs crossings join the list when Crew Bay exists.
 
 - **Attention, then security.** The person drags the item onto the seal, then Face ID, Touch ID or the device passcode unlocks this device's key (Secure Enclave), which signs that exact item. A "Confirm without dragging" button leads to the same check.
 - **The tower checks it, not the screen.** `HumanGate` refuses the change without a signature that matches the item, is under two minutes old and hasn't been used. Code or an AI agent calling the tower directly gets a refusal. A tower with no key is locked.
@@ -433,13 +435,19 @@ YAML file traded by Messages, email or AirDrop. `snapshot` goes from the tower t
 Jet-Stream is a Supabase project that carries YAML packages between Avalon apps. It is a plain transport, not a routing or permission layer.
 
 - Every account is just a user. There are no crew or client roles on the server.
-- The sending app decides who receives a package (from the boarding pass, or the people added to the Lounge) and sends one copy per recipient in a single request.
+- The sending app decides who receives a package (from the boarding pass, or the members of the Lounge) and sends one copy per recipient in a single request.
 - The server guarantees only the envelope: the sender cannot be faked, only the addressee (and sender) can read a package, the YAML cannot change after sending, and the server records a SHA-256 of each package.
 - The `messages` table is the queue: a package stays `sent` until the recipient's app marks it `applied`. The sender sees `applied` as delivered.
 - Every app runs an update check once a minute while open; the Lounge checks every few seconds while it is on screen. Realtime and push are not used.
 - Packages of a kind an app does not know are left `sent` for a newer build.
 - Accounts are set up on first launch: name, unique @username, email, password and an optional photo. The session is kept in the device Keychain. The photo stays on the device and is never sent through Jet-Stream.
-- People are added to the Lounge by exact email or @username (no browsable directory).
+- **Named Lounges (build 37).** A Lounge has a name, an optional journey, one Captain (whoever opened it) and a member list. A message goes to that Lounge's joined members and nobody else.
+  - **Getting in.** Only the Captain and Co-Captains invite, by exact @username (no browsable directory); only the Captain names a Co-Captain. Inviting needs the verified-human check, and so does accepting. Members can suggest someone.
+  - **Before accepting** the person sees only the invitation: who, which Lounge, as what. They can join, decline or block. At most three open invitations from one sender.
+  - **Who someone is.** The account id comes from the sealed envelope. The app looks up the claimed @username: the name shown is the one on that account, and an invitation whose @username belongs to another account is dropped. Other members who can't be matched are marked.
+  - **Each device decides** (`LoungeBook`): packages from anyone who isn't a joined member do nothing, a member can't invite or remove, a Co-Captain can't outrank the Captain, and an old list can't bring back someone who was removed.
+  - Removing someone or leaving needs no confirmation. When the Captain leaves, the Lounge closes and becomes read only. New members don't see earlier messages.
+  - Package kinds: `lounge`, `loungeInvite`, `loungeRoster`, `loungeJoin`, `loungeDecline`, `loungeLeave`, `loungeRemove`, `loungeSuggest`.
 - Lounge messages are stored on each device; airlines never receive them. End-to-end encrypted since build 36 (below).
 - **Sealed packages (build 36).** Each device makes its own key pair and publishes only the public half (`device_keys`). A package is sealed on the sender's device, once per recipient device (HPKE, Curve25519, authenticated by the sender's device key), and tied to both accounts. The database refuses anything that isn't sealed.
 - **What the server still sees:** account email, display name and @username (needed to sign in and be found), who sends to whom, when, and a rough size. Never the text, the thread or its title.

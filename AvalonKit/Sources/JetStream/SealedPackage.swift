@@ -20,13 +20,14 @@ public struct DeviceKey {
 }
 
 public enum SealError: Error, LocalizedError, Equatable {
-    case noKeys, notForThisDevice, unknownSender, cannotOpen, tooLong
+    case noKeys, notForThisDevice, unknownSender, cannotOpen, tooLong, newerAvalon
     public var errorDescription: String? {
         switch self {
         case .noKeys: return "They haven't opened this version of Avalon yet, so nothing can be sealed for them."
         case .notForThisDevice: return "This message was sealed for another device."
         case .unknownSender: return "This message was sealed with a key its sender hasn't published."
         case .cannotOpen: return "This message was changed on the way or isn't genuine."
+        case .newerAvalon: return "This message needs a newer version of Avalon."
         case .tooLong: return "Message is too long for Jet-Stream"
         }
     }
@@ -76,16 +77,19 @@ public enum JetStreamSeal {
         guard senderKeys.contains(box.from), let raw = Data(base64Encoded: box.from),
               let senderKey = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: raw) else { throw SealError.unknownSender }
         guard let slot = box.slots.first(where: { $0.to == device.publicKey }) else { throw SealError.notForThisDevice }
+        let yaml: String
         do {
             let info = binding(sender, recipient)
             var hpke = try HPKE.Recipient(privateKey: device.privateKey, ciphersuite: suite, info: info,
                                           encapsulatedKey: slot.enc, authenticatedBy: senderKey)
             let packageKey = SymmetricKey(data: try hpke.open(slot.key))
             let padded = try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: box.body), using: packageKey, authenticating: info)
-            return try JetStreamPackage.fromYAML(String(decoding: unpad(padded), as: UTF8.self))
+            yaml = String(decoding: try unpad(padded), as: UTF8.self)
         } catch {
             throw SealError.cannotOpen
         }
+        // Opened and genuine, but of a kind this build doesn't know.
+        do { return try JetStreamPackage.fromYAML(yaml) } catch { throw SealError.newerAvalon }
     }
 
     /// Two people compare this code (in person or on a call) to be sure nobody swapped a key on the server.

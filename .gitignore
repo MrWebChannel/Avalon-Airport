@@ -4,3 +4,5 @@
 DerivedData/
 xcuserdata/
 *.xcuserstate
+# Xcode writes this when it downloads Yams.
+AvalonApp/Avalon.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/

@@ -4,141 +4,465 @@ import YAML
 import Engine
 import JetStream
 import Passport
+import Visuals
 
-// MARK: - Lounge: private chat between people you add, carried by Jet-Stream
+// MARK: - Lounges: private chats between people who were invited and accepted, carried by Jet-Stream
 
-/// Private to the people you add. Airlines and their agents never receive Lounge messages.
-/// While this tab is open it checks Jet-Stream every few seconds; elsewhere the app checks once a minute.
+/// Build 37: each Lounge has a name, a Captain and a member list. You get into one only by accepting an
+/// invitation. Airlines and their agents never receive Lounge messages.
 struct LoungeView: View {
-    @Environment(AppModel.self) private var model
     @Environment(JetStream.self) private var jet
 
     var body: some View {
         Group {
             if jet.isSignedIn {
-                LoungeChatView()
+                LoungeListView()
             } else {
                 LoungeSetUpPrompt()
             }
         }
-        .navigationTitle("Lounge")
-    }
-}
-
-struct LoungeChatView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(JetStream.self) private var jet
-    @State private var draft = ""
-    @State private var showingPeople = false
-    @State private var sending = false
-
-    /// The sender's journey names the thread; with no journey it is the general Lounge.
-    private var thread: String { model.journey?.id ?? "lounge" }
-    private var threadTitle: String { model.journey?.title ?? "Lounge" }
-    private var showThreadLabels: Bool { Set(jet.messages.map(\.thread)).count > 1 }
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            List {
-                Section {
-                    Text("Private to the people you add. Airlines and their agents never see the Lounge.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    if jet.contacts.isEmpty {
-                        Button { showingPeople = true } label: {
-                            Label("Add someone by email to start", systemImage: "person.badge.plus")
-                        }
-                    } else {
-                        Text("Sending to " + jet.contacts.map(\.name).joined(separator: ", "))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Section("Conversation") {
-                    if jet.messages.isEmpty { Text("No messages yet").foregroundStyle(.secondary) }
-                    ForEach(jet.messages) { message in
-                        LoungeBubble(message: message, showThread: showThreadLabels).id(message.id)
-                            .listRowSeparator(.hidden)
-                    }
-                }
-            }
-            .onChange(of: jet.messages.count) {
-                if let last = jet.messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            HStack {
-                TextField("Message", text: $draft, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                Button {
-                    let text = draft
-                    draft = ""
-                    sending = true
-                    Task {
-                        await jet.sendLounge(text, thread: thread, threadTitle: threadTitle)
-                        sending = false
-                    }
-                } label: {
-                    Image(systemName: "paperplane.fill")
-                }
-                .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            .padding()
-            .background(.bar)
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showingPeople = true } label: { Label("People", systemImage: "person.2") }
-            }
-            ToolbarItem(placement: .topBarLeading) {
-                if let last = jet.lastCheck {
-                    Text(last, format: .dateTime.hour().minute().second())
-                        .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                }
-            }
-        }
-        .sheet(isPresented: $showingPeople) { LoungePeopleView() }
-        // Errors show here only while the People sheet is closed; the sheet shows its own.
-        .alert("Lounge", isPresented: Binding(get: { jet.errorMessage != nil && !showingPeople },
+        .navigationTitle("Lounges")
+        // Shown for every Lounge screen. An open sheet shows its own.
+        .alert("Lounge", isPresented: Binding(get: { jet.errorMessage != nil && !jet.sheetOpen && jet.isSignedIn },
                                               set: { if !$0 { jet.errorMessage = nil } })) {
             Button("OK") { jet.errorMessage = nil }
         } message: { Text(jet.errorMessage ?? "") }
-        // Fast check while the Lounge is on screen. SwiftUI cancels this task when the tab is left.
-        .task {
-            jet.unread = 0
+    }
+}
+
+private struct FastCheck: ViewModifier {
+    @Environment(JetStream.self) private var jet
+    func body(content: Content) -> some View {
+        // Every few seconds while a Lounge screen is showing. SwiftUI cancels this when it is left.
+        content.task {
             while !Task.isCancelled {
                 await jet.check()
-                jet.unread = 0
                 try? await Task.sleep(for: .seconds(JetStreamConfig.loungeCheckSeconds))
             }
         }
     }
 }
 
-struct LoungeBubble: View {
-    let message: LoungeChatMessage
-    let showThread: Bool
+private struct SheetAlert: ViewModifier {
+    @Environment(JetStream.self) private var jet
+    func body(content: Content) -> some View {
+        content
+            .onAppear { jet.sheetOpen = true }
+            .onDisappear { jet.sheetOpen = false }
+            .alert("Lounge", isPresented: Binding(get: { jet.errorMessage != nil }, set: { if !$0 { jet.errorMessage = nil } })) {
+                Button("OK") { jet.errorMessage = nil }
+            } message: { Text(jet.errorMessage ?? "") }
+    }
+}
+
+// MARK: Who is who
+
+/// The color a person keeps in a Lounge. Dark enough for white initials. Name and initials are always shown
+/// too, so nobody has to rely on color.
+enum LoungeColors {
+    private static let all: [Color] = [
+        Color(red: 0.13, green: 0.36, blue: 0.62), Color(red: 0.62, green: 0.27, blue: 0.10),
+        Color(red: 0.10, green: 0.45, blue: 0.40), Color(red: 0.50, green: 0.20, blue: 0.52),
+        Color(red: 0.65, green: 0.15, blue: 0.28), Color(red: 0.33, green: 0.42, blue: 0.10),
+        Color(red: 0.30, green: 0.28, blue: 0.66), Color(red: 0.42, green: 0.32, blue: 0.22)
+    ]
+    static func color(_ index: Int?) -> Color { index.map { all[$0 % all.count] } ?? .gray }
+}
+
+struct LoungeAvatar: View {
+    let initials: String
+    let color: Color
+    var size: CGFloat = 34
 
     var body: some View {
-        HStack {
-            if message.mine { Spacer(minLength: 40) }
-            VStack(alignment: message.mine ? .trailing : .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    if !message.mine { Text(message.fromName).font(.caption.bold()) }
-                    if showThread, let title = message.threadTitle {
-                        Text(title).font(.caption2).foregroundStyle(.secondary)
+        Text(initials)
+            .font(.system(size: size * 0.4, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(color, in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    init(_ member: LoungeMember, size: CGFloat = 34) {
+        initials = member.initials; color = LoungeColors.color(member.color); self.size = size
+    }
+
+    init(name: String, size: CGFloat = 34) {
+        initials = LoungeMember(id: "", name: name, username: nil, role: .observer).initials; color = .gray; self.size = size
+    }
+}
+
+/// Name, @username and role, with a warning when the @username couldn't be matched to the account.
+struct LoungePersonLabel: View {
+    let member: LoungeMember
+    var isMe = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(member.name).bold()
+                if isMe { Text("You").font(.caption).foregroundStyle(.secondary) }
+            }
+            Text([member.username.map { "@\($0)" }, member.role.title, member.joined ? nil : "invited"].compactMap { $0 }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(.secondary)
+            if member.checked == false {
+                Label("This name couldn't be matched to an account", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: The list of Lounges
+
+struct LoungeListView: View {
+    @Environment(JetStream.self) private var jet
+    @State private var opening = false
+
+    private var current: [LoungeRoom] { jet.book.rooms.filter { $0.state == .joined } }
+    private var over: [LoungeRoom] { jet.book.rooms.filter { [.left, .removed, .closed].contains($0.state) } }
+
+    var body: some View {
+        List {
+            if !jet.book.invitations.isEmpty {
+                Section("Invitations") {
+                    ForEach(jet.book.invitations) { LoungeInvitationCard(room: $0) }
+                }
+            }
+            Section {
+                if current.isEmpty {
+                    Text("No Lounges yet. Open one and invite people, or wait for an invitation.").foregroundStyle(.secondary)
+                }
+                ForEach(current) { room in
+                    NavigationLink { LoungeRoomView(roomId: room.id) } label: { LoungeRow(room: room) }
+                }
+                Button { opening = true } label: { Label("Open a Lounge", systemImage: "plus.circle") }
+            } header: {
+                Text("Your Lounges")
+            } footer: {
+                Text("Only people who were invited and accepted see a Lounge. Airlines and their agents never do.")
+            }
+            if !over.isEmpty || !jet.earlierMessages.isEmpty {
+                Section("Read only") {
+                    ForEach(over) { room in
+                        NavigationLink { LoungeRoomView(roomId: room.id) } label: { LoungeRow(room: room) }
+                            .swipeActions { Button("Delete", role: .destructive) { jet.forget(room.id) } }
+                    }
+                    if !jet.earlierMessages.isEmpty {
+                        NavigationLink("Earlier messages") { EarlierMessagesView() }
                     }
                 }
-                Text(message.text)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(message.mine ? Color.accentColor.opacity(0.85) : Color.secondary.opacity(0.25),
-                                in: RoundedRectangle(cornerRadius: 14))
-                HStack(spacing: 4) {
-                    Text(message.at, format: .dateTime.month().day().hour().minute())
-                    if message.mine { Text(deliveryText) }
-                }
-                .font(.caption2).foregroundStyle(.secondary)
             }
-            if !message.mine { Spacer(minLength: 40) }
+            Section("Signed in as") {
+                HStack(spacing: 12) {
+                    ProfileAvatar(data: jet.profilePhoto, size: 44)
+                    VStack(alignment: .leading) {
+                        Text(jet.myName).bold()
+                        Text(jet.myUsername.map { "@\($0)" } ?? "No @username").font(.caption).foregroundStyle(.secondary)
+                        Text(jet.session?.email ?? "").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if !jet.myKeys.isEmpty {
+                    LabeledContent("Your security code", value: JetStreamSeal.securityCode(for: jet.myKeys))
+                }
+                if let last = jet.lastCheck {
+                    LabeledContent("Last checked") { Text(last, format: .dateTime.hour().minute().second()) }
+                }
+                Button("Sign out of Jet-Stream", role: .destructive) { jet.signOut() }
+            }
+            if !jet.book.blocked.isEmpty {
+                Section("Blocked") {
+                    ForEach(jet.book.blocked) { person in
+                        HStack {
+                            Text(person.label)
+                            Spacer()
+                            Button("Unblock") { jet.unblock(person.id) }.buttonStyle(.borderless)
+                        }
+                    }
+                }
+            }
         }
+        .sheet(isPresented: $opening) { OpenLoungeView() }
+        .modifier(FastCheck())
+    }
+}
+
+struct LoungeRow: View {
+    let room: LoungeRoom
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(room.name).font(.headline)
+                if let journey = room.journeyTitle, journey != room.name { Text(journey).font(.caption).foregroundStyle(.secondary) }
+                Text(status).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            HStack(spacing: -8) { ForEach(room.joinedMembers.prefix(4)) { LoungeAvatar($0, size: 26) } }
+            if room.unread > 0 {
+                Text("\(room.unread)").font(.caption.bold()).foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 3).background(.red, in: Capsule())
+                    .accessibilityLabel("\(room.unread) unread")
+            }
+        }
+    }
+
+    private var status: String {
+        switch room.state {
+        case .joined, .invited:
+            let waiting = room.members.count - room.joinedMembers.count
+            return "\(room.joinedMembers.count) in the Lounge" + (waiting > 0 ? ", \(waiting) invited" : "")
+        case .left: return "You left"
+        case .removed: return "You were removed"
+        case .closed: return "Closed by the Captain"
+        }
+    }
+}
+
+/// All a newcomer sees until they accept: who is asking, for which Lounge, and as what.
+struct LoungeInvitationCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(JetStream.self) private var jet
+    let room: LoungeRoom
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(room.name).font(.headline)
+            if let journey = room.journeyTitle, journey != room.name { Text("Journey: \(journey)").font(.subheadline) }
+            if let inviter = room.inviter {
+                Text("Invited by").font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    LoungeAvatar(inviter)
+                    LoungePersonLabel(member: inviter)
+                }
+            }
+            if let me = jet.myId.flatMap(room.member) {
+                Text("You would join as \(me.role.title). \(room.joinedMembers.count) in the Lounge now.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Join") {
+                    model.confirm(jet.joinRequest(room)) { proof in
+                        Task { await jet.accept(room, proof: proof, gate: model.human) }
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                Button("Decline") { Task { await jet.decline(room) } }.buttonStyle(.bordered)
+                Spacer()
+                Button("Block", role: .destructive) { Task { await jet.decline(room, block: true) } }.buttonStyle(.borderless)
+            }
+            Text("If you don't know this person, decline or block. Check with them another way if you're not sure.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 6)
+    }
+}
+
+struct OpenLoungeView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(JetStream.self) private var jet
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var journeyId = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name, such as Sunday hike", text: $name)
+                    Picker("Journey", selection: $journeyId) {
+                        Text("None").tag("")
+                        ForEach(model.journeys) { Text($0.title).tag($0.id) }
+                    }
+                } footer: {
+                    Text("You are the Captain of this Lounge. Nobody else is in it until you invite them and they accept.")
+                }
+            }
+            .navigationTitle("Open a Lounge")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Open") {
+                        if jet.openLounge(name: name, journeyTitle: model.journeys.first { $0.id == journeyId }?.title) != nil { dismiss() }
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .onAppear {
+                if let journey = model.journey, name.isEmpty { name = journey.title; journeyId = journey.id }
+            }
+            .modifier(SheetAlert())
+        }
+    }
+}
+
+// MARK: One Lounge
+
+struct LoungeRoomView: View {
+    @Environment(JetStream.self) private var jet
+    let roomId: String
+    @State private var draft = ""
+    @State private var showingPeople = false
+    @State private var sending = false
+
+    var body: some View {
+        if let room = jet.book.room(roomId) {
+            let messages = jet.messages(in: roomId)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(messages.enumerated()), id: \.element.id) { i, message in
+                            LoungeEntry(message: message, room: room,
+                                        startsGroup: i == 0 || !message.follows(messages[i - 1]))
+                                .id(message.id)
+                        }
+                    }
+                    .padding()
+                }
+                .defaultScrollAnchor(.bottom)
+                .onChange(of: messages.count) {
+                    if let last = messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+                }
+            }
+            .safeAreaInset(edge: .top) { header(room) }
+            .safeAreaInset(edge: .bottom) { composer(room) }
+            .navigationTitle(room.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showingPeople = true } label: { Label("People", systemImage: "person.2") }
+                }
+            }
+            .sheet(isPresented: $showingPeople) { LoungePeopleView(roomId: roomId) }
+            .modifier(FastCheck())
+            .onAppear { jet.openRoomId = roomId; jet.markRead(roomId) }
+            .onDisappear { if jet.openRoomId == roomId { jet.openRoomId = nil } }
+        } else {
+            ContentUnavailableView("This Lounge is no longer on this device", systemImage: "cup.and.saucer")
+        }
+    }
+
+    private func header(_ room: LoungeRoom) -> some View {
+        VStack(spacing: 6) {
+            Button { showingPeople = true } label: {
+                HStack(spacing: 10) {
+                    HStack(spacing: -8) { ForEach(room.joinedMembers.prefix(5)) { LoungeAvatar($0, size: 28) } }
+                    VStack(alignment: .leading, spacing: 1) {
+                        if let journey = room.journeyTitle, journey != room.name {
+                            Text("Journey: \(journey)").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text(room.joinedMembers.map { $0.id == jet.myId ? "You" : $0.name }.joined(separator: ", "))
+                            .font(.footnote).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
+                    }
+                    Spacer()
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the people in this Lounge")
+            if let notice = jet.noticeMessage {
+                HStack(alignment: .top) {
+                    Label(notice, systemImage: "key.horizontal").font(.caption)
+                    Spacer()
+                    Button("OK") { jet.noticeMessage = nil }.font(.caption.bold())
+                }
+            }
+        }
+        .padding(.horizontal).padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    @ViewBuilder private func composer(_ room: LoungeRoom) -> some View {
+        Group {
+            if room.state != .joined {
+                Text("This Lounge is read only for you now.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            } else if room.joinedMembers.count < 2 {
+                VStack(spacing: 8) {
+                    Text(room.members.count > 1 ? "Waiting for someone to accept." : "Nobody else is here yet.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if room.canManage(jet.myId ?? "") { Button("Invite someone") { showingPeople = true }.buttonStyle(.bordered) }
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                HStack {
+                    TextField("Message \(room.name)", text: $draft, axis: .vertical).textFieldStyle(.roundedBorder)
+                    Button {
+                        let text = draft
+                        draft = ""
+                        sending = true
+                        Task { await jet.sendLounge(text, to: roomId); sending = false }
+                    } label: {
+                        Label("Send", systemImage: "paperplane.fill").labelStyle(.iconOnly)
+                    }
+                    .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .padding()
+        .background(.bar)
+    }
+}
+
+extension LoungeChatMessage {
+    /// Same person, within ten minutes: the name isn't repeated.
+    func follows(_ previous: LoungeChatMessage) -> Bool {
+        system != true && previous.system != true && fromId == previous.fromId && at.timeIntervalSince(previous.at) < 600
+    }
+}
+
+/// One message, always marked with who sent it, or a line about the Lounge itself.
+struct LoungeEntry: View {
+    let message: LoungeChatMessage
+    var room: LoungeRoom?
+    let startsGroup: Bool
+
+    private var sender: LoungeMember? { room?.member(message.fromId) }
+    private var color: Color { LoungeColors.color(sender?.color) }
+
+    var body: some View {
+        if message.system == true {
+            Text("\(message.text) · \(message.at.formatted(date: .omitted, time: .shortened))")
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity).padding(.vertical, 6)
+        } else {
+            HStack(alignment: .top, spacing: 8) {
+                if message.mine { Spacer(minLength: 32) } else { avatar }
+                VStack(alignment: message.mine ? .trailing : .leading, spacing: 3) {
+                    if startsGroup {
+                        HStack(spacing: 5) {
+                            Text(message.mine ? "You" : sender?.name ?? message.fromName).font(.subheadline.bold())
+                            Text(detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(message.text)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(color.opacity(0.45), lineWidth: 1))
+                    HStack(spacing: 4) {
+                        Text(message.at, format: .dateTime.month().day().hour().minute())
+                        if message.mine { Text(deliveryText) }
+                    }
+                    .font(.caption2).foregroundStyle(.secondary)
+                }
+                if message.mine { avatar } else { Spacer(minLength: 32) }
+            }
+            .padding(.top, startsGroup ? 8 : 0)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(message.mine ? "You" : sender?.name ?? message.fromName): \(message.text)")
+        }
+    }
+
+    @ViewBuilder private var avatar: some View {
+        if !startsGroup { Color.clear.frame(width: 34, height: 1) }
+        else if let sender { LoungeAvatar(sender) }
+        else { LoungeAvatar(name: message.fromName) }
+    }
+
+    private var detail: String {
+        guard let sender else { return room == nil ? "" : "no longer here" }
+        return [sender.username.map { "@\($0)" }, sender.role.title].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var deliveryText: String {
@@ -150,75 +474,168 @@ struct LoungeBubble: View {
     }
 }
 
-/// Who receives your Lounge messages. You add people by their exact email; people who message you
-/// are added automatically so you can reply.
+/// Messages from build 36 and earlier, when there was one Lounge for everyone.
+struct EarlierMessagesView: View {
+    @Environment(JetStream.self) private var jet
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 4) {
+                Text("From before Lounges had names and members. To keep talking, open a Lounge and invite them.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                ForEach(jet.earlierMessages) { LoungeEntry(message: $0, room: nil, startsGroup: true) }
+            }
+            .padding()
+        }
+        .navigationTitle("Earlier messages")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: People in a Lounge
+
 struct LoungePeopleView: View {
     @Environment(JetStream.self) private var jet
     @Environment(\.dismiss) private var dismiss
-    @State private var email = ""
-    @State private var adding = false
+    let roomId: String
+    @State private var confirmLeave = false
 
     var body: some View {
         NavigationStack {
-            List {
-                Section("Add by email or @username") {
-                    TextField("their@email.com or @username", text: $email)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.emailAddress)
-                        .autocorrectionDisabled()
-                    Button(adding ? "Looking up..." : "Add to Lounge") {
-                        adding = true
-                        Task {
-                            await jet.addContact(email: email)
-                            if jet.errorMessage == nil { email = "" }
-                            adding = false
-                        }
-                    }
-                    .disabled(adding || email.trimmingCharacters(in: .whitespaces).count < 3)
-                }
-                Section {
-                    if jet.contacts.isEmpty { Text("Nobody yet").foregroundStyle(.secondary) }
-                    ForEach(jet.contacts) { c in
-                        VStack(alignment: .leading) {
-                            Text(c.name)
-                            if let e = c.email { Text(e).font(.caption).foregroundStyle(.secondary) }
-                            if let keys = c.keys, !keys.isEmpty {
+            if let room = jet.book.room(roomId) { content(room) }
+        }
+    }
+
+    private func content(_ room: LoungeRoom) -> some View {
+        let me = jet.myId ?? ""
+        return List {
+            Section {
+                ForEach(room.members) { person in
+                    HStack(spacing: 12) {
+                        LoungeAvatar(person, size: 38)
+                        VStack(alignment: .leading, spacing: 2) {
+                            LoungePersonLabel(member: person, isMe: person.id == me)
+                            if let keys = person.id == me ? jet.myKeys : jet.knownKeys[person.id], !keys.isEmpty {
                                 Text("Security code \(JetStreamSeal.securityCode(for: keys))")
                                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
-                        .swipeActions { Button("Remove", role: .destructive) { jet.removeContact(c) } }
-                    }
-                } header: {
-                    Text("In your Lounge")
-                } footer: {
-                    Text("Messages are sealed on your device and only theirs can open them. To be sure, read each other your security codes in person or on a call; they should match.")
-                }
-                Section("You") {
-                    HStack(spacing: 12) {
-                        ProfileAvatar(data: jet.profilePhoto, size: 44)
-                        VStack(alignment: .leading) {
-                            Text(jet.myName).bold()
-                            if let handle = jet.myUsername { Text("@\(handle)").font(.caption).foregroundStyle(.secondary) }
+                        Spacer()
+                        if room.state == .joined, room.canRemove(person.id, by: me) {
+                            Menu {
+                                Button(person.joined ? "Remove from the Lounge" : "Take back the invitation", role: .destructive) {
+                                    Task { await jet.remove(person, from: roomId) }
+                                }
+                            } label: { Label("Manage \(person.name)", systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
                         }
                     }
-                    LabeledContent("Email", value: jet.session?.email ?? "")
-                    if !jet.myKeys.isEmpty {
-                        LabeledContent("Your security code", value: JetStreamSeal.securityCode(for: jet.myKeys))
-                    }
-                    Button("Sign out of Jet-Stream", role: .destructive) { jet.signOut(); dismiss() }
                 }
-                if let notice = jet.noticeMessage {
-                    Section { Text(notice).font(.footnote).foregroundStyle(.secondary) }
+            } header: {
+                Text("In \(room.name)")
+            } footer: {
+                Text("Messages are sealed on your device and only theirs can open them. To be sure of someone, compare the security code you see for them with the one on their own screen, in person or on a call.")
+            }
+            if room.state == .joined {
+                if !room.suggestions.isEmpty, room.canManage(me) {
+                    Section("Suggested") {
+                        ForEach(room.suggestions) { s in
+                            NavigationLink { InviteView(roomId: roomId, username: s.username, close: { dismiss() }) } label: {
+                                VStack(alignment: .leading) {
+                                    Text("@\(s.username)")
+                                    Text("by \(s.by)").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                Section {
+                    NavigationLink { InviteView(roomId: roomId, close: { dismiss() }) } label: {
+                        Label(room.canManage(me) ? "Invite someone" : "Suggest someone", systemImage: "person.badge.plus")
+                    }
+                } footer: {
+                    if !room.canManage(me) { Text("Only the Captain and Co-Captains can invite. They'll see your suggestion.") }
+                }
+                Section {
+                    Button(room.hostId == me ? "Close this Lounge" : "Leave this Lounge", role: .destructive) { confirmLeave = true }
                 }
             }
-            .navigationTitle("Lounge people")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .alert("Lounge", isPresented: Binding(get: { jet.errorMessage != nil }, set: { if !$0 { jet.errorMessage = nil } })) {
-                Button("OK") { jet.errorMessage = nil }
-            } message: { Text(jet.errorMessage ?? "") }
         }
+        .navigationTitle("People")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        .confirmationDialog(room.hostId == me ? "Close it for everyone? The conversation becomes read only." : "Leave? You keep what was said, read only.",
+                            isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button(room.hostId == me ? "Close the Lounge" : "Leave", role: .destructive) { Task { await jet.leave(roomId); dismiss() } }
+        }
+        .modifier(SheetAlert())
+    }
+}
+
+/// Find one person by exact @username, see whose account it is, then invite (Captain, Co-Captain) or suggest.
+struct InviteView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(JetStream.self) private var jet
+    let roomId: String
+    @State var username = ""
+    let close: () -> Void
+    @State private var found: LoungeMember?
+    @State private var role: TowerRole = .passenger
+    @State private var working = false
+
+    private var room: LoungeRoom? { jet.book.room(roomId) }
+    private var roles: [TowerRole] { room?.rolesToGive(jet.myId ?? "") ?? [] }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("@username", text: $username)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onChange(of: username) { found = nil }
+                Button(working ? "Looking up..." : "Find") {
+                    working = true
+                    Task { found = await jet.findPerson(username: username); working = false }
+                }
+                .disabled(working || !JetStream.isValidUsername(username))
+            } footer: {
+                Text("Ask them for their exact @username. There's no list to browse.")
+            }
+            if let found, let room {
+                Section("Is this the right person?") {
+                    HStack(spacing: 12) {
+                        LoungeAvatar(name: found.name, size: 40)
+                        VStack(alignment: .leading) {
+                            Text(found.name).bold()
+                            Text("@\(found.username ?? "")").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    if !roles.isEmpty {
+                        Picker("As", selection: $role) { ForEach(roles, id: \.self) { Text($0.title).tag($0) } }
+                    }
+                }
+                Section {
+                    if roles.isEmpty {
+                        Button("Suggest \(found.name)") {
+                            Task { await jet.suggest(username: found.username ?? "", in: roomId); if jet.errorMessage == nil { close() } }
+                        }
+                    } else {
+                        Button("Invite \(found.name)") {
+                            let (person, chosen) = (found, role)
+                            // The check opens in its own window, above this sheet as it closes.
+                            model.confirm(jet.inviteRequest(person, as: chosen, to: room)) { proof in
+                                Task { await jet.invite(person, as: chosen, to: roomId, proof: proof, gate: model.human) }
+                            }
+                            close()
+                        }
+                        .bold()
+                    }
+                } footer: {
+                    if !roles.isEmpty { Text("You confirm it's you, and they have to accept before they see anything.") }
+                }
+            }
+        }
+        .navigationTitle(roles.isEmpty ? "Suggest someone" : "Invite")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
