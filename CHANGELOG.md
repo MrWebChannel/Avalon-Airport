@@ -2,6 +2,11 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 38 · 2026-12-28 · Claude
+
+- **Open a Lounge:** the journey is picked first, and the Lounge takes its name. Before, the name stayed on the first journey while the menu showed another, so a "Protected Estate" Lounge could belong to "Explore SoCal". You can still type a name of your own.
+- **Test:** Lounge → Open a Lounge → pick another journey: the name changes with it. Type a name, pick another journey: your name stays.
+
 ## Build 37 · 2026-12-28 · Claude
 
 Named Lounges with invitations, from the owner's first live Lounge test.
