@@ -110,7 +110,7 @@ public extension FlightTower {
     func raiseAuthority(from request: PassportRequest) -> AuthorityRequest? {
         guard let answerer = request.authorizer, let bpId = request.ref?.boardingPassId, let i = index(of: bpId) else { return nil }
         if (state.journey.boardingPasses[i].authority ?? []).contains(where: { $0.ruleId == request.ruleId }) { return nil }
-        let pilot = journey.airline(state.journey.boardingPasses[i].airlineId)?.name ?? "The pilot"
+        let pilot = journey.airline(state.journey.boardingPasses[i].airlineId)?.displayName ?? "The pilot"
         guard let created = try? initiateAuthority(on: bpId, title: request.title, prompt: request.prompt,
                                                    unlocks: (.authorize, .execute), requestedBy: pilot,
                                                    answerer: answerer, ruleId: request.ruleId) else { return nil }

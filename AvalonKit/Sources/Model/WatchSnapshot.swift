@@ -98,7 +98,7 @@ public extension WatchSnapshot {
             let open = journey.boardingPasses.filter { !$0.status.isTerminal }
             let next = open.first.map { bp in
                 WatchLeg(id: bp.id, code: bp.code, title: bp.title,
-                         operatedBy: bp.kind == .customs ? captainName : (journey.airline(bp.airlineId)?.name ?? "Unassigned"),
+                         operatedBy: bp.kind == .customs ? captainName : (journey.airline(bp.airlineId)?.displayName ?? "Unassigned"),
                          status: bp.status, eta: bp.eta,
                          holdingParty: waiting.first { $0.boardingPassId == bp.id }.map { "Waiting on \($0.who)" })
             }

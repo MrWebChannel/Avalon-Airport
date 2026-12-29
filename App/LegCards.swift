@@ -135,7 +135,7 @@ struct LegCardColumn: View {
                 } else {
                     CollapsedLegCard(pass: bp, waiting: waiting.first { $0.boardingPassId == bp.id && $0.authorityId == nil }
                                      ?? waiting.first { $0.boardingPassId == bp.id },
-                                     airline: journey.airline(bp.airlineId)?.name,
+                                     airline: journey.airline(bp.airlineId)?.displayName,
                                      trust: model.trust(airlineId: bp.airlineId, hubId: journey.hubId),
                                      hasPendingForm: model.passport.forms.contains { $0.status == .pending && $0.ref?.journeyId == journey.id && $0.ref?.boardingPassId == bp.id },
                                      advisory: advisory)
@@ -304,7 +304,7 @@ struct LegCard: View {
             Text(pass.title).font(.headline)
             if let airline = journey.airline(pass.airlineId) {
                 HStack(spacing: 8) {
-                    Text(airline.name).font(.caption).foregroundStyle(.white.opacity(0.7))
+                    Text(airline.displayName).font(.caption).foregroundStyle(.white.opacity(0.7))
                     if let trust = model.trust(airlineId: pass.airlineId, hubId: journey.hubId) { TrustBadge(profile: trust) }
                 }
             }

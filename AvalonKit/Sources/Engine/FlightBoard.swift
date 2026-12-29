@@ -31,7 +31,7 @@ public extension FlightTower {
                 case .passenger: holding = w.ref.flatMap { j.member($0)?.displayName }.map { "Waiting on \($0)" } ?? "Waiting on the Captain"
                 case .document: holding = "Waiting on document \(w.ref ?? "")"
                 case .flight: holding = "Waiting on flight \(w.ref.flatMap { j.boardingPass($0)?.code } ?? w.ref ?? "")"
-                case .airline: holding = "Waiting on \(j.airline(w.ref)?.name ?? "the airline")"
+                case .airline: holding = "Waiting on \(j.airline(w.ref)?.displayName ?? "the airline")"
                 case .external: holding = "Waiting on \(w.ref ?? "an outside party")"
                 }
             } else if bp.kind == .customs && !bp.status.isTerminal {
@@ -44,7 +44,7 @@ public extension FlightTower {
             let open = state.findings.filter { $0.boardingPassId == bp.id && $0.severity != .info && $0.createdAt > now.addingTimeInterval(-86_400) }.count
             return FlightBoardRow(
                 id: bp.id, code: bp.code, title: bp.title,
-                operatedBy: bp.kind == .customs ? (captain?.displayName ?? "Captain") : (j.airline(bp.airlineId)?.name ?? "Unassigned"),
+                operatedBy: bp.kind == .customs ? (captain?.displayName ?? "Captain") : (j.airline(bp.airlineId)?.displayName ?? "Unassigned"),
                 kind: bp.kind, status: bp.status, eta: bp.eta, originalEta: bp.originalEta,
                 holdingParty: holding, delayedBy: DelayEngine.upstreamDelay(of: bp, in: j).map(\.code),
                 noContact: noContact, deliverablesAwaitingReview: awaiting, openFindings: open)

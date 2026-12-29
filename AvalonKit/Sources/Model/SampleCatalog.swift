@@ -1,6 +1,6 @@
 import Foundation
 
-/// Hub files that ship with the app. HCS is the default identity (four hubs, sixteen airports). The other
+/// Hub files that ship with the app. HCS is the default identity. The other
 /// identities are fictional demo samples: every firm, person, phone number and address is made up.
 public enum SampleCatalog {
 
@@ -21,104 +21,72 @@ public enum SampleCatalog {
     public static let hcsIdentity = HubIdentity(id: "hcs", name: "HCS", summary: "Human Complex Systems Studio",
                                                 contact: hcsCard("Studio"))
 
-    /// Signed, so it shows the gold wings.
+    /// Signed, so it shows the gold wings. Build 39: the hub is a broad category any firm could join, HCS is
+    /// an airport in it, and its airlines are practices (run by HCS until a firm signs on).
     public static var hcs: HubFile {
-        HubFile(identity: hcsIdentity, version: "1.1",
-                hubs: [
-                    Hub(id: "HUB-BA", name: "Business Accelerators", summary: "External-Facing Mechanics"),
-                    Hub(id: "HUB-HT", name: "Human Transformers", summary: "Individual Evolution"),
-                    Hub(id: "HUB-ON", name: "Organizational Navigators", summary: "Internal Complexity"),
-                    Hub(id: "HUB-CF", name: "Culture Futures", summary: "Macro Vision")
-                ],
-                packages: [businessAccelerators, humanTransformers, organizationalNavigators, cultureFutures]).signed()
+        HubFile(identity: hcsIdentity, version: "2.0",
+                hubs: [Hub(id: "HUB-BT", name: "Business Transformation", summary: "Changing how people sell, lead and grow")],
+                packages: [businessTransformation]).signed()
     }
 
-    // Airlines in the Business Accelerators airports (each with its own card).
-    public static let podCoaching = Airline(id: "AL-POD-COACH", name: "Profit off Dysfunction Coaching", type: "coaching",
-                                            contact: hcsCard("Profit off Dysfunction Coaching"))
-    public static let ahCoaching = Airline(id: "AL-AH-COACH", name: "Anti-Hustle Coaching", type: "coaching",
-                                           contact: hcsCard("Anti-Hustle Coaching"))
-    public static let ahCourse = Airline(id: "AL-AH-COURSE", name: "Anti-Hustle Course", type: "course",
-                                         contact: hcsCard("Anti-Hustle Course"))
+    public static let salesTransformation = Airline(id: "AL-HCS-SALES", name: "Sales Transformation", type: "sales practice",
+                                                    contact: hcsCard("Sales Transformation"))
+    public static let leadershipTransformation = Airline(id: "AL-HCS-LEAD", name: "Leadership Transformation", type: "leadership practice",
+                                                         contact: hcsCard("Leadership Transformation"))
+    public static let humanTransformation = Airline(id: "AL-HCS-HUMAN", name: "Human Transformation", type: "personal growth practice",
+                                                    contact: hcsCard("Human Transformation"))
 
-    public static var businessAccelerators: HubPackage {
+    /// HCS delivers each flight three ways, one waypoint each: a Hyper-Learning course, a live session and 1-1 coaching.
+    private static func delivery(session: String, plan: String) -> [FlightWaypoint] {
+        [FlightWaypoint(title: "Hyper-Learning course", deliverables: ["Course completed"]),
+         FlightWaypoint(title: session, deliverables: ["Session notes"]),
+         FlightWaypoint(title: "1-1 coaching", deliverables: [plan])]
+    }
+
+    public static var businessTransformation: HubPackage {
         let flights = [
-            Flight(id: "FL-POD", airlineId: podCoaching.id, title: "Profit of Dysfunction Diagnostic",
-                   description: "Diagnostic built on HCS research", defaultDeliverables: ["Diagnostic report"],
-                   typicalDurationDays: 10),
-            Flight(id: "FL-AH", airlineId: ahCoaching.id, title: "Anti-Hustle Persuasion Workshop",
-                   description: "Coaching workshop from the Anti-Hustle material",
-                   defaultDeliverables: ["Goals form", "Session notes", "Workshop plan"],
-                   typicalDurationDays: 14, engineIds: [acceleratorPassport.id],
-                   waypoints: [FlightWaypoint(title: "Intake", deliverables: ["Goals form"]),
-                               FlightWaypoint(title: "Coaching session", deliverables: ["Session notes"]),
-                               FlightWaypoint(title: "Wrap-up", deliverables: ["Workshop plan"])]),
-            Flight(id: "FL-AH-UDEMY", airlineId: ahCourse.id, title: "Anti-Hustle on Udemy",
-                   description: "The Anti-Hustle course, Udemy version",
-                   defaultDeliverables: ["Section 1 watched", "Practice quiz passed", "Course completed"],
-                   typicalDurationDays: 21,
-                   waypoints: [FlightWaypoint(title: "Section 1: Foundations", deliverables: ["Section 1 watched"]),
-                               FlightWaypoint(title: "Section 2: Practice", deliverables: ["Practice quiz passed"]),
-                               FlightWaypoint(title: "Certificate", deliverables: ["Course completed"])]),
-            Flight(id: "FL-AH-LIL", airlineId: ahCourse.id, title: "Anti-Hustle on LinkedIn Learning",
-                   description: "The Anti-Hustle course, LinkedIn Learning version", defaultDeliverables: ["Course completed"],
-                   typicalDurationDays: 21)
+            Flight(id: "FL-AH", airlineId: salesTransformation.id, title: "Anti-Hustle",
+                   description: "Persuasion and sales success without stress",
+                   defaultDeliverables: ["Course completed", "Session notes", "Practice plan"],
+                   typicalDurationDays: 21, engineIds: [acceleratorPassport.id],
+                   waypoints: delivery(session: "Live workshop", plan: "Practice plan")),
+            Flight(id: "FL-LHL", airlineId: leadershipTransformation.id, title: "Lighthouse Leadership",
+                   description: "Chrono-compassion for a chaotic world",
+                   defaultDeliverables: ["Course completed", "Session notes", "Leadership plan"],
+                   typicalDurationDays: 21, waypoints: delivery(session: "Live session", plan: "Leadership plan")),
+            Flight(id: "FL-MM", airlineId: humanTransformation.id, title: "Moonshot-Missions",
+                   description: "Finding your passion",
+                   defaultDeliverables: ["Course completed", "Session notes", "Mission plan"],
+                   typicalDurationDays: 21, waypoints: delivery(session: "Live session", plan: "Mission plan"))
         ]
-        let sprint = JourneyTemplate(
-            id: "JT-BAS", title: "Business Acceleration Sprint", destinationTitle: "Accelerator plan adopted",
-            successCriteria: ["Diagnostic complete", "Focus chosen", "Workshop delivered"],
-            steps: [JourneyStep(flight: "FL-POD"), JourneyStep(customs: "Choose focus area", deliverables: ["Focus area chosen"]), JourneyStep(flight: "FL-AH")])
-        let learn = JourneyTemplate(
-            id: "JT-AHL", title: "Learn Anti-Hustle", destinationTitle: "Selling without stress",
-            successCriteria: ["Course completed", "Practice goal chosen", "Coaching workshop delivered"],
-            steps: [JourneyStep(flight: "FL-AH-UDEMY"), JourneyStep(customs: "Choose a practice goal", deliverables: ["Practice goal chosen"]), JourneyStep(flight: "FL-AH")])
+        let templates = [
+            JourneyTemplate(
+                id: "JT-AHL", title: "Learn Anti-Hustle", destinationTitle: "Selling without stress",
+                successCriteria: ["Course completed", "Coaching done", "Practice goal chosen"],
+                steps: [JourneyStep(flight: "FL-AH"), JourneyStep(customs: "Choose a practice goal", deliverables: ["Practice goal chosen"])]),
+            JourneyTemplate(
+                id: "JT-LHL", title: "Lighthouse Leadership", destinationTitle: "Leading with a plan",
+                successCriteria: ["Course completed", "Coaching done", "First change chosen"],
+                steps: [JourneyStep(flight: "FL-LHL"), JourneyStep(customs: "Choose the first change", deliverables: ["First change chosen"])]),
+            JourneyTemplate(
+                id: "JT-MM", title: "Moonshot-Missions", destinationTitle: "A mission of your own",
+                successCriteria: ["Course completed", "Coaching done", "Mission chosen"],
+                steps: [JourneyStep(flight: "FL-MM"), JourneyStep(customs: "Choose your mission", deliverables: ["Mission chosen"])]),
+            // Crosses two airlines.
+            JourneyTemplate(
+                id: "JT-BAS", title: "Business Transformation Sprint", destinationTitle: "Selling and leading with one plan",
+                successCriteria: ["Anti-Hustle completed", "Focus chosen", "Lighthouse Leadership completed"],
+                steps: [JourneyStep(flight: "FL-AH"), JourneyStep(customs: "Choose focus area", deliverables: ["Focus area chosen"]), JourneyStep(flight: "FL-LHL")])
+        ]
         return HubPackage(
-            id: "PKG-BA", hubId: "HUB-BA", publisher: "HCS Studio", title: "HCS Business Accelerators",
-            summary: "External-facing mechanics: persuasion, sales, presentation and funnels",
-            contentRefs: ["Profit off Dysfunction", "Anti-Hustle", "Beyond the Black Turtleneck", "Gods of Gig"],
-            journeyTemplates: [sprint, learn], flights: flights, engines: [acceleratorPassport],
-            airports: [
-                Airport(id: "AP-POD", name: "Profit off Dysfunction", summary: "Ethical Persuasion in a chaotic world",
-                        airlineIds: [podCoaching.id]),
-                Airport(id: "AP-AH", name: "Anti-Hustle", summary: "Persuasion and Sales success without stress",
-                        airlineIds: [ahCoaching.id, ahCourse.id]),
-                Airport(id: "AP-BBT", name: "Beyond the Black Turtleneck", summary: "Personal Presentation Impact"),
-                Airport(id: "AP-GOG", name: "Gods of Gig", summary: "Deconstructing the SMB Funnels")
-            ],
-            airlines: [podCoaching, ahCoaching, ahCourse])
-    }
-
-    public static var humanTransformers: HubPackage {
-        HubPackage(id: "PKG-HT", hubId: "HUB-HT", publisher: "HCS Studio", title: "HCS Human Transformers",
-                   summary: "Individual evolution",
-                   airports: [
-                    Airport(id: "AP-MMM", name: "Moonshots, Marshmallows, Mindset and Me", summary: "Finding your passion"),
-                    Airport(id: "AP-LHL", name: "Lighthouse Leadership", summary: "Chrono-Compassion for Chaotic world"),
-                    Airport(id: "AP-BTS3", name: "BTS3 (Backward Triple Spiral)", summary: "Hyper Learning by teaching"),
-                    Airport(id: "AP-DRG", name: "Dr. Godstein of Marina Del Rey", summary: "Impression Mgmt + Social Media Sci-Fi parable")
-                   ])
-    }
-
-    public static var organizationalNavigators: HubPackage {
-        HubPackage(id: "PKG-ON", hubId: "HUB-ON", publisher: "HCS Studio", title: "HCS Organizational Navigators",
-                   summary: "Internal complexity",
-                   airports: [
-                    Airport(id: "AP-DELULU", name: "DeLuLu ELI5", summary: "Surviving Big Corp life for Gen-Z"),
-                    Airport(id: "AP-BRIC", name: "Bricolage Builder", summary: "Creating value with existing tools"),
-                    Airport(id: "AP-BDB", name: "Big Data Boss - No Cap", summary: "New Insight skills with Ai"),
-                    Airport(id: "AP-DISR", name: "Disruptor Pitch - Business Interfaces", summary: "Finding Gaps and Frictions")
-                   ])
-    }
-
-    public static var cultureFutures: HubPackage {
-        HubPackage(id: "PKG-CF", hubId: "HUB-CF", publisher: "HCS Studio", title: "HCS Culture Futures",
-                   summary: "Macro vision",
-                   airports: [
-                    Airport(id: "AP-DYST", name: "Dystoporocco", summary: "Age of Intricate Fallacies of Art and Ai"),
-                    Airport(id: "AP-UNSH", name: "Unshackled Youth", summary: "Ai + Embodied Cognition + Pods"),
-                    Airport(id: "AP-SSJ", name: "Silicon Smoke-Jumper", summary: "Rekindle Innovation Inside any Orgs"),
-                    Airport(id: "AP-ZEN", name: "Zen Materialist", summary: "Philosophy of Transhuman Materialism")
-                   ])
+            id: "PKG-HCS", hubId: "HUB-BT", publisher: "HCS Studio", title: "HCS",
+            summary: "Sales, leadership and human transformation", version: "2.0",
+            contentRefs: ["Anti-Hustle", "Lighthouse Leadership", "Moonshots, Marshmallows, Mindset and Me"],
+            journeyTemplates: templates, flights: flights, engines: [acceleratorPassport],
+            airports: [Airport(id: "AP-HCS", name: "HCS", summary: "Human Complex Systems Studio",
+                               airlineIds: [salesTransformation.id, leadershipTransformation.id, humanTransformation.id],
+                               contact: hcsCard("Studio"), brigadier: "Dr. K")],
+            airlines: [salesTransformation, leadershipTransformation, humanTransformation])
     }
 
     // Passport engine for the sprint. The same engine as an engine file: samples/engines/hcs-accelerator-passport.yaml
@@ -141,10 +109,10 @@ public enum SampleCatalog {
     public static var acceleratorPassport: EngineDescriptor {
         let rules = PassportRules(
             forms: [
-                FormRule(id: "hcs.pod-debrief", title: "Diagnostic debrief call",
-                         prompt: "Did you attend the Profit of Dysfunction debrief call on Zoom?",
-                         stamp: "hcs.pod-debrief", stampTitle: "Attended the diagnostic debrief",
-                         when: PassportWhen(event: .flightLanded, flight: "FL-POD")),
+                FormRule(id: "hcs.ah-debrief", title: "Anti-Hustle debrief call",
+                         prompt: "Did you attend the Anti-Hustle debrief call on Zoom?",
+                         stamp: "hcs.ah-debrief", stampTitle: "Attended the Anti-Hustle debrief",
+                         when: PassportWhen(event: .flightLanded, flight: "FL-AH")),
                 FormRule(id: "hcs.ah-session", title: "Anti-Hustle workshop session",
                          prompt: "Did you attend the live Anti-Hustle workshop session on Zoom?",
                          stamp: "hcs.ah-session", stampTitle: "Attended the workshop session",
@@ -163,7 +131,7 @@ public enum SampleCatalog {
                                when: PassportWhen(event: .flightLanded, step: "Choose focus area"))],
             badges: [
                 BadgeRule(id: "hcs.accelerator-starter", title: "Accelerator Starter",
-                          summary: "Debrief attended and a focus area chosen", requires: ["hcs.pod-debrief", "hcs.focus-chosen"]),
+                          summary: "Debrief attended and a focus area chosen", requires: ["hcs.ah-debrief", "hcs.focus-chosen"]),
                 BadgeRule(id: "hcs.anti-hustle-practitioner", title: "Anti-Hustle Practitioner",
                           summary: "Workshop attended and the method practised", requires: ["hcs.ah-session", "hcs.ah-practice"])
             ],
@@ -171,7 +139,7 @@ public enum SampleCatalog {
                                          levels: [CredentialLevel(level: 1, title: "Bronze", badges: 1),
                                                   CredentialLevel(level: 2, title: "Silver", badges: 2)])])
         return EngineDescriptor(id: "hcs.accelerator-passport", name: "HCS Accelerator Passport", type: .contentBehavior,
-                                tier: .package, signature: Hashing.sha256(acceleratorPassportScript),
+                                tier: .package, version: "1.1", signature: Hashing.sha256(acceleratorPassportScript),
                                 settings: ["practiceDays": "7"], script: acceleratorPassportScript,
                                 passport: rules, flights: ["FL-AH"])
     }

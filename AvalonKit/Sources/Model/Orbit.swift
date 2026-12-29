@@ -63,10 +63,10 @@ public extension Journey {
                 case .document:
                     ring = .inner; who = captainName
                 case .airline:
-                    ring = .middle; who = airline(w.ref ?? bp.airlineId)?.name ?? "The airline"
+                    ring = .middle; who = airline(w.ref ?? bp.airlineId)?.displayName ?? "The airline"
                 case .flight:
                     let other = w.ref.flatMap { boardingPass($0) }
-                    ring = .middle; who = airline(other?.airlineId)?.name ?? "Another flight"
+                    ring = .middle; who = airline(other?.airlineId)?.displayName ?? "Another flight"
                 case .external:
                     ring = .outer; who = w.ref ?? "An outside provider"
                 }
@@ -77,7 +77,7 @@ public extension Journey {
                                          who: captainName, ring: .inner, legsToLand: open.count - k, since: nil))
             } else if underWay.contains(bp.status) {
                 out.append(WaitingAction(journeyId: id, boardingPassId: bp.id, code: bp.code, title: bp.title,
-                                         who: airline(bp.airlineId)?.name ?? "The airline", ring: .middle,
+                                         who: airline(bp.airlineId)?.displayName ?? "The airline", ring: .middle,
                                          legsToLand: open.count - k, since: bp.departedAt))
             }
             // Build 31: an authority request waiting for a human's answer is the Captain's move (inner ring).

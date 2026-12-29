@@ -52,9 +52,9 @@ extension AppModel {
                     }
                 }
                 if q.kind == nil || q.kind == .airline {
-                    for l in package.airlines where q.matches(l.name) || q.matches(l.type) {
+                    for l in package.airlines where q.matches(l.displayName) || q.matches(l.type) {
                         let airport = package.airports.first { $0.airlineIds.contains(l.id) }
-                        hits.append(FindHit(id: "l-\(file.id)-\(l.id)", kind: .airline, title: l.name,
+                        hits.append(FindHit(id: "l-\(file.id)-\(l.id)", kind: .airline, title: l.displayName,
                                             detail: [l.type, airport?.name].compactMap { $0 }.joined(separator: " · "),
                                             fileId: file.id, airportId: airport?.id))
                     }
@@ -64,7 +64,7 @@ extension AppModel {
                         let airport = package.airports.first { $0.airlineIds.contains(f.airlineId) }
                         let airline = package.airlines.first { $0.id == f.airlineId }
                         hits.append(FindHit(id: "f-\(file.id)-\(f.id)", kind: .flight, title: f.title,
-                                            detail: airline?.name ?? file.identity.name,
+                                            detail: airline?.displayName ?? file.identity.name,
                                             fileId: file.id, airportId: airport?.id))
                     }
                 }
