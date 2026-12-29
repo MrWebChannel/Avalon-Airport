@@ -27,7 +27,9 @@ This file is the single source of truth. Code, prompts and other AI tools read f
 
 ## Hierarchy
 
-Hub (content with specific domains of expertise) → Airport (one domain of expertise) → Airline (a service provider, with its own business card) → Flight (a service; may be delivered on another platform, e.g. a Udemy or LinkedIn Learning course, via `url`) → BoardingPass (one instance of a Flight inside a Journey).
+Hub (a broad category with specific domains of expertise) → Airport (an agreed group of partners in one domain, owned by a Brigadier) → Airline (a service provider, with its own business card) → Flight (a service; may be delivered on another platform, e.g. a Udemy or LinkedIn Learning course, via `url`) → BoardingPass (one instance of a Flight inside a Journey).
+
+There is no standard set of airlines per airport. An airport may hold partner firms (agencies, clinics, doctors around one client). Enterprises (a consulting firm, a Meetup organizer) define their own hubs and airports the same way. Terminals (sub-domains) are an enterprise idea for much later.
 
 **HCS (default identity, build 39).** A Hub is a broad category any firm could join; HCS is an Airport in it, not the Hub.
 
