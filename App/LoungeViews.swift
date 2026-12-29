@@ -266,15 +266,25 @@ struct OpenLoungeView: View {
     @State private var name = ""
     @State private var journeyId = ""
 
+    private func title(of id: String) -> String? { model.journeys.first { $0.id == id }?.title }
+
     var body: some View {
         NavigationStack {
             Form {
+                // The journey comes first: the Lounge takes its name unless the person types another.
                 Section {
-                    TextField("Name, such as Sunday hike", text: $name)
-                    Picker("Journey", selection: $journeyId) {
-                        Text("None").tag("")
+                    Picker("For the journey", selection: $journeyId) {
+                        Text("No journey").tag("")
                         ForEach(model.journeys) { Text($0.title).tag($0.id) }
                     }
+                    .onChange(of: journeyId) { old, _ in
+                        if name.isEmpty || name == title(of: old) { name = title(of: journeyId) ?? "" }
+                    }
+                }
+                Section {
+                    TextField("Name, such as Sunday hike", text: $name)
+                } header: {
+                    Text("Lounge name")
                 } footer: {
                     Text("You are the Captain of this Lounge. Nobody else is in it until you invite them and they accept.")
                 }
@@ -285,7 +295,7 @@ struct OpenLoungeView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Open") {
-                        if jet.openLounge(name: name, journeyTitle: model.journeys.first { $0.id == journeyId }?.title) != nil { dismiss() }
+                        if jet.openLounge(name: name, journeyTitle: title(of: journeyId)) != nil { dismiss() }
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
