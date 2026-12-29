@@ -1,4 +1,4 @@
-# Avalon Airport — Domain Model v0.8
+# Avalon Airport — Domain Model v0.9
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
@@ -6,6 +6,8 @@ v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, 
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.9 (build 35, 2026-12-26): verified human; new event `human_verified`. Older files load unchanged; a journey with that event does not open in builds before 35.
+
 v0.8 (builds 21-28, 2026-12-09): Apple TV and Apple Watch apps; every waypoint delivers; legs and waypoints named; leg cards; arrival checks; provider addresses; rule-based flight advisories; tilted elliptical Orbit. Schema 0.8 (`AvalonVersion.schema`, written into `.avj`, hub, draft and Jet-Stream files). Every field added since 0.6 is optional, so older files load unchanged.
 This file is the single source of truth. Code, prompts and other AI tools read from it. Code lives in `AvalonKit/` (shared Swift package) and the app folders `App/`, `TV/`, `Watch/`, `Widgets/`.
 
@@ -49,6 +51,8 @@ One Avalon, four devices. The iPhone/iPad app is the only writer.
 **Apple TV screens (build 22):** Departures (pages itself every 10 seconds, like an airport screen), Orbit (All or chosen journeys; moving through the waiting list lights up its dot), Journeys (Route or Altitude for each journey; the fog causes are listed beside the chart instead of tapped), About. Driven by the Siri Remote focus engine; no signing, no web views, no media.
 
 **Apple Watch (build 23):** the watch reads a `WatchSnapshot` (Model): each journey's next leg, legs left, what it waits on (with its BTS3 ring), and the Captain's pending Forms. The iPhone builds it with `WatchSnapshot.make(captainName:journeys:forms:)` and will send it over Watch Connectivity once the watch app is paired with the iPhone app (it ships watch-only until then and shows `WatchSnapshot.sample`). Signing on the watch makes a `WatchSignature` (form, answers, media played, time) for the iPhone to turn into the Stamp; the watch never writes the Passport itself. Pages: Next legs · Sign · Orbit · Your actions. Media: playable audio/video and pictures open on the watch ("played" is checked at the end of playback); lessons and other web links say "sign this one on your iPhone". Quizzes graded by an Engine are signed on the iPhone. Complications and the Smart Stack come with the Widgets target.
+
+**Widgets (build 33):** a WidgetKit extension (`AvalonWidgets`, iPhone and iPad) with two widgets: **Next leg** (the most urgent next leg across journeys, held-up first, and who holds it; small, medium, Lock Screen rectangular and inline) and **Your moves** (inner-ring waits and Forms to sign; small, medium, Lock Screen circular and rectangular). They read the same `WatchSnapshot`, which the app writes to the App Group `group.studio.hcs.avalon` after each change (Forms without answers or media links) and then reloads the timelines. Read-only: tapping opens the app. Until the App Group is enabled on the developer account, nothing is shared and the widgets show `WatchSnapshot.sample` marked "Sample". The Tank is never included.
 
 ## Form media (build 14)
 
@@ -101,7 +105,7 @@ A journey may have several waiting actions in different rings at once (for examp
 
 How a waiting action gets its ring (build 14, from `waitingOn`): passenger or document → Inner; airline or another flight → Middle; external → Outer. A Customs step with nothing else holding it → Inner (the Captain's decision). A flight under way with nothing holding it → Middle (the airline is acting). Scheduled legs that haven't started are ahead, not waiting. `legsToLand` counts open legs from this one to the destination.
 
-## Authority and Trust (decided 2026-12-07, planned)
+## Authority and Trust (decided 2026-12-07; authority states in code from build 31, Trust Engine from build 32)
 
 Avalon accepts agents but keeps humans in the loop: **the human Captain owns every authorization.**
 HITL authority queue: **Human initializes → Agent recommends → Human authorizes → Agent executes → Human verifies.** Every step may also be done by a human.
@@ -111,8 +115,9 @@ HITL authority queue: **Human initializes → Agent recommends → Human authori
 | Track | States | Says |
 |---|---|---|
 | Motion | Initialize → Recommend → Authorize → Execute → Verify → Close | where the flight is |
-| Authority | Requested, Granted, Rejected, Expired | who has let it move |
+| Authority | Initiated, Requested, Granted, Rejected, Expired | who has let it move |
 
+- **Initiated** (added 2026-12-23): started by someone, person or agent, but not yet sent to the human who answers. **Requested**: sent, waiting for that human, with a deadline.
 - Every **authority request names the move it unlocks** (from one motion state to the next), who asked, who may answer, and when it expires.
 - **Any verified entity** (human or agent) may request; **only a human** may grant or reject.
 - **Expired** is set by an Engine when the deadline passes. Engines hold rules; a human still answers.
@@ -131,6 +136,8 @@ authority:
     reason: null                      # set when rejected
     expiresAt: 2026-12-10T17:00:00Z
 ```
+
+**In code (build 31):** `AuthorityRequest` (Model) lives on the leg it unlocks (`BoardingPass.authority`): title, prompt, the move it unlocks (`MotionState` from → to), who asked and whether an agent, who answers (a human role, "Captain" by default), state, reason and note, who answered and when, initiated/requested/answered times, deadline (default 3 days after sending), and the Engine rule it came from. The FlightTower moves it: `initiateAuthority` (anyone) → `sendAuthority` (sets the deadline) → `grantAuthority` / `rejectAuthority` (only a Captain or Co-Captain; rejecting needs one of the three reasons) or `expireAuthority` (on every tick, past the deadline). An Initiated request can be discarded; every other change is an Event (`authority_initiated`, `_requested`, `_granted`, `_rejected`, `_expired`). A built flight's Request authorization tile raises a Requested request on its leg when the flight departs (once per rule), instead of a Passport Form. A Requested request is a waiting action on the **Inner** ring (the Captain answers), adds a hand to the leg's flight level, shows as fog when it expires unanswered or will within a day, and raises the advisory "Authority expiring". Shown in Tower → Inbox (Request authority, waiting, initiated, record) and on leg cards. The motion track itself (a flight's own Initialize → Close state) is still planned; for now `MotionState` only names what a request unlocks.
 
 **Rejection reasons** (the person picks one):
 
@@ -175,6 +182,7 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - Tier labels share colours with Passport Credential levels (Bronze, Silver) on purpose; keep the labels distinct.
 - **Later:** the numeric score and its formulas are published to members (as on Yelp or Meetup).
 - Each component is normalized to the same range before combining; Self-Orientation uses a neutral starting value so a new member's score cannot explode. Formulas are tuned once real data exists.
+- **In code (build 32):** `TrustEngine` (Engine) computes a `TrustProfile` (Model) per airline per hub from the journeys and event logs on this device and the Passport's Stamps: completed flights; Credibility (completion, legs verified by a Stamp, experience, minus "unclear purpose" rejections), Reliability (landed within a day of plan, completion, authority granted vs rejected), Intimacy (distinct journeys and Captains), Self-Orientation (neutral start 0.2, plus "no interest" rejections and counted abandonments; shown inverted so Great means it serves the outcome), Overall = average of the first three, reduced by Self-Orientation above neutral. Tiers: New under 3 completed flights; then Training < 0.45 ≤ Fine < 0.60 ≤ Good < 0.75 ≤ Great. Abandonment = a leg cancelled by its crew (from the event log), with the grace rules (first 90 days: 5 a month free, no pool; rolling 12 months). Shown in Hub → Provider trust and as a badge on leg cards. Until co-signed flight summaries travel through Jet-Stream, it only knows this device's journeys.
 
 ### Jet-Stream: minimal traffic
 
@@ -208,6 +216,7 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - **Every waypoint needs a deliverable (build 24):** see "Waypoints deliver".
 - **Publishing (MVP):** a built flight (`FlightDraft`) stays on the builder's device until they send it to a Captain (a YAML file, `*.avflight.yaml`). The Captain opens it (or Hub → Review a flight a pilot sent), reviews every Waypoint and action, picks the Hub and Airport (HCS in the MVP) and approves, or rejects with a reason (no interest, resource conflict, unclear purpose).
 - **Approval (build 19)** adds to that hub package: an Airline for the builder ("<name> (pilot)"), the Flight, a one-step journey template, and a package Engine whose Passport rules hold one Form per action (requested when the flight departs), titled "<waypoint>: <tile>". Quiz answer keys live only in that Engine. A Request authorization tile becomes a Form its authorizer answers (build 24) until the authority track is in code; an Arrive tile becomes an arrival Form (build 26). The Flight keeps the builder's waypoints (`Flight.waypoints`, build 25) and lists one deliverable per tile ("Kickoff: Quiz passed"). Approved flights are kept apart from the hub files and merged in, so a newer shipped HCS file never drops them.
+- **Replies (build 30):** the Captain's decision goes back to the builder as a small YAML file (`*.avreply.yaml`, a `FlightReply`: draft id, decision approved or rejected, reason, optional note, who and when), sent the way the flight came. A rejection carries one of the three reasons (`RejectionReason`: no interest, resource conflict, unclear purpose) and the Captain's note. Opening the file on the builder's device marks the draft approved or rejected and shows the reason and note; the builder fixes it and sends it again.
 - Waypoints are a straight sequence in the MVP (no branches).
 
 ### Quiz rules (decided 2026-12-07)
@@ -247,7 +256,8 @@ A waypoint can carry a place to arrive at (a doctor's office, a concert venue): 
 - **Stops:** the stop list plus a map of providers (portrait: under the list; landscape: beside it). A pin per leg with an address, numbered by leg and coloured by status; legs at one address share a pin ("1·4"); Arrive places show with their circle. Legs without an address (your decisions, outside parties) get no pin.
 - **Route:** the route map plus every leg as a card stacked vertically (landscape: side by side). Collapsed cards show status, who acts next in its ring colour, a Form flag and an advisory flag; the selected one opens to its waypoints, deliverables, Forms and its advisory.
 - **Altitude:** chart and dials, then the briefing: up to three **flight advisories**, the **fog** list (always visible) and the **hands on each leg** (what its flight level is made of).
-- **Flight advisories are rule-based, never AI.** Fixed wording filled with the journey's own names and numbers, on complexity and dates only: (1) a leg at FL4+ due within 10 days; (2) a slipped ETA and the legs that move with it; (3) low fuel: the landing slipped and under 35% of the planned schedule is left; (4) an outside party holding a leg more than 5 days; (5) an arrival due today with no appointment time set. Most urgent first.
+- **Appearance (build 30):** the iPhone/iPad app follows the system's light or dark appearance (Tower → Settings → Appearance: Follow system, Dark or Light). Instruments stay dark in either: Departures board, Route map, Altitude chart and dials, Orbit, leg cards and the Flight Builder. Apple TV and Apple Watch stay dark.
+- **Flight advisories are rule-based, never AI.** Fixed wording filled with the journey's own names and numbers, on complexity and dates only: (1) a leg at FL4+ due within 10 days; (2) a slipped ETA and the legs that move with it; (3) low fuel: the landing slipped and under 35% of the planned schedule is left; (4) an outside party holding a leg more than 5 days; (5) an arrival due today with no appointment time set. Most urgent first. **Thresholds (build 30)** are adjustable per device in Tower → Settings → Flight advisories: due soon 3 to 30 days (default 10), outside holding 1 to 21 days (default 5), low fuel 10 to 60% (default 35).
 - **Orbit:** broad coloured tracks shaped as tilted ellipses that fill the space. A dot sits in its ring's track at its legs-to-land angle (LAND at the top) and sways along the track: faster, with a longer trail, the longer the action has waited. Reduce Motion: still dots, trail only.
 
 ## Journey instruments: Altitude v2 (decided 2026-12-08; in code from build 20)
@@ -261,7 +271,7 @@ The Altitude view becomes an instrument panel. Each instrument has one meaning; 
 | **Fuel** (dial, one per journey) | Schedule buffer left | Planned landing vs projected landing (ETA against real time) |
 | **Airspeed** (dial) | Turnaround of everyone except the Captain | Average time from hand-off to action for airlines, crew and outside providers (Middle and Outer rings) |
 | **Tachometer** (dial) | Turnaround of the Captain | Average time from hand-off to action for Captains, Co-Captains and Passengers (Inner ring): Forms, authority, decisions |
-| **Tank** | Budget | **Deferred**: Avalon does not take responsibility for financial matters for now |
+| **Tank** | The Captain's own budget for a journey | **Display only (build 33).** The Captain enters a total and what's been spent per leg; the dial shows what's left (E to F). Avalon pays no one, gives no financial advice, and never shares it: kept in a file on the device, not in YAML, Jet-Stream, the Watch or widgets |
 
 **MVP measures (build 20):** Altitude = distinct parties on the leg (its airline, assigned crew, an outside provider it waits on, you for decisions and your own waits) + open deliverables, capped at FL5. Fog = ETA later than planned, delayed or holding, an outside provider silent for 2+ days, a failed or locked quiz. Fuel = planned journey length minus the slip of the projected landing. Airspeed = average age of current waits on the Middle and Outer rings. Tachometer = the Captain's average response to this journey's Passport Forms (answered and still open). Dials: under 1 day fast, 1 to 3 days middle, over 3 days slow; the needle tops out at 5 days. Expiring authority joins Fog and Altitude when the authority track is in code.
 
@@ -340,7 +350,21 @@ An **Engine** is a set of rules that reads Avalon's YAML. Engines decide; nothin
 - **Defaults:** Security (permissions, credentials, access control, delay accountability), Flight checks (pre-flight, in-flight, landing; security type because it holds flights), Delay rules (analytics; settings graceHours, staleContactDays).
 - Package engines are YAML (settings and Passport rules) plus a JavaScript `evaluate(context)` function run in JavaScriptCore with nothing bridged in. They return Findings and Passport requests only.
 - **Engine files (enterprise updates).** Enterprise customers update engines without an app build: an engine file is YAML + JavaScript (`samples/engines/hcs-accelerator-passport.yaml`). Fields: id, name, type, version, signature, settings, passport, flights, script. Imported in Tower → Settings → Engines by a Captain or Co-Captain. An imported file is always a package engine; a newer file with the same id replaces the old one; `flights` attaches it to those flights; every install is an `engine_installed` Event. `signature` is the SHA-256 of `script` (of an empty string for a rules-only engine), standing in for real code signing.
+- **Engine lock (build 34).** That signature only shows a script wasn't altered by accident; anyone, an AI agent included, can compute one. So Avalon runs engine code only when it ships in the app (`EngineTrust.shipped`). Any other engine that contains a script is refused, whichever way it arrives: an engine file, a hub file (the whole file is refused, with the reason) or a saved journey. Rules-only engines, including the ones the Flight Builder makes, are not affected. Tower → Settings → Engines lists what was refused. Certified Engineers with real signatures come later (Enterprise).
+- **Time limit (build 34).** A script gets 2 seconds. One that runs longer is stopped, reported as a Finding and not run again until the app restarts.
+- **Agents (rule for MCP).** No agent can install, change or approve an engine; a future MCP server must not offer such a command.
 - Files written before v0.5 (`plugins`, `pluginIds`, `packagePlugins`, `pluginId`, `pluginType`, author `plugin`) still load and are read with the new names. Event hashes keep the old author name so older logs still verify.
+
+## Verified human (build 35)
+
+Some decisions need a person who is present, not only the Captain's role: **installing an engine, adding a hub file, approving a built flight, letting someone in, sharing a folder or issuing a key, and changing what approves itself**. Customs crossings join the list when the Lounge and Crew Bay exist.
+
+- **Attention, then security.** The person drags the item onto the seal, then Face ID, Touch ID or the device passcode unlocks this device's key (Secure Enclave), which signs that exact item. A "Confirm without dragging" button leads to the same check.
+- **The tower checks it, not the screen.** `HumanGate` refuses the change without a signature that matches the item, is under two minutes old and hasn't been used. Code or an AI agent calling the tower directly gets a refusal. A tower with no key is locked.
+- A Captain's proposal that opens access waits in the Inbox unless it came with a confirmation. Closing access never waits.
+- Each confirmation is an event, `human_verified`, with the item in plain words, its fingerprint and the signature.
+- Everyday steps (status, ETA, filing) are not affected.
+- On Android the equivalents are BiometricPrompt (strong biometric or device credential) and a StrongBox or TEE key.
 
 ## Passport (v0.5)
 
@@ -416,7 +440,11 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - Packages of a kind an app does not know are left `sent` for a newer build.
 - Accounts are set up on first launch: name, unique @username, email, password and an optional photo. The session is kept in the device Keychain. The photo stays on the device and is never sent through Jet-Stream.
 - People are added to the Lounge by exact email or @username (no browsable directory).
-- Lounge messages are stored on each device; airlines never receive them. They are not end-to-end encrypted yet; add that before health, legal or financial journeys use the Lounge.
+- Lounge messages are stored on each device; airlines never receive them. End-to-end encrypted since build 36 (below).
+- **Sealed packages (build 36).** Each device makes its own key pair and publishes only the public half (`device_keys`). A package is sealed on the sender's device, once per recipient device (HPKE, Curve25519, authenticated by the sender's device key), and tied to both accounts. The database refuses anything that isn't sealed.
+- **What the server still sees:** account email, display name and @username (needed to sign in and be found), who sends to whom, when, and a rough size. Never the text, the thread or its title.
+- **Security codes.** People shows a 12-digit code per person. Two people who read each other the same code know nobody swapped a key on the server. A new device is pointed out.
+- A new device can't open messages sealed before it signed in. The database change is `spec/supabase/build-36-device-keys.sql`.
 - Enterprise may later move roles, fan-out (one package to many) and persistence to the server.
 
 ## MVP limits

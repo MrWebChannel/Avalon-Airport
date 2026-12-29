@@ -7,3 +7,13 @@ public extension FlightDraft {
     func yaml() throws -> String { try YAMLEncoder().encode(self) }
     static func fromYAML(_ text: String) throws -> FlightDraft { try YAMLDecoder().decode(FlightDraft.self, from: text) }
 }
+
+public extension FlightReply {
+    /// The reply file a Captain sends back to the builder.
+    func yaml() throws -> String { try YAMLEncoder().encode(self) }
+    static func fromYAML(_ text: String) throws -> FlightReply {
+        let reply = try YAMLDecoder().decode(FlightReply.self, from: text)
+        guard reply.kind == "flightReply" else { throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Not a flight reply")) }
+        return reply
+    }
+}

@@ -28,6 +28,14 @@ public enum EventType: String, Codable, CaseIterable, Sendable {
     case connectorLinked = "connector_linked"
     case destinationAchieved = "destination_achieved"
     case engineInstalled = "engine_installed"
+    // Build 31: the authority track.
+    case authorityInitiated = "authority_initiated"
+    case authorityRequested = "authority_requested"
+    case authorityGranted = "authority_granted"
+    case authorityRejected = "authority_rejected"
+    case authorityExpired = "authority_expired"
+    /// Build 35: a person confirmed a decision with Face ID or their passcode.
+    case humanVerified = "human_verified"
 }
 
 public struct EventActor: Codable, Hashable, Sendable {

@@ -71,19 +71,49 @@ public protocol ScriptRuntime {
 public enum EngineError: Error, LocalizedError {
     case runtimeUnavailable
     case script(String)
+    case timedOut(seconds: Double)
     public var errorDescription: String? {
         switch self {
         case .runtimeUnavailable: return "JavaScript runtime unavailable on this platform"
         case .script(let message): return "Engine script error: \(message)"
+        case .timedOut(let seconds): return "it ran longer than \(seconds.formatted()) seconds"
         }
     }
 }
 
 #if canImport(JavaScriptCore)
 /// Sandboxed JavaScriptCore runtime: a fresh JSContext per run, nothing bridged in.
+///
+/// Build 34: each run has its own thread and a time limit, so a script that never ends can't freeze the app.
+/// JavaScriptCore has no public way to stop a running script, so the thread of one that times out is left
+/// behind; the EngineRunner then stops using that engine, so at most one such thread exists per engine.
 public final class JavaScriptCoreRuntime: ScriptRuntime {
-    public init() {}
+    public let timeLimit: TimeInterval
+    public init(timeLimit: TimeInterval = 2) { self.timeLimit = timeLimit }
+
+    /// Carries the result from the script's thread. Written once before `done` is signalled, read after.
+    private final class Box: @unchecked Sendable {
+        let done = DispatchSemaphore(value: 0)
+        var result: Result<String, Error>?
+    }
+
     public func run(script: String, contextJSON: String) throws -> String {
+        let box = Box()
+        let thread = Thread {
+            box.result = Result { try Self.evaluate(script: script, contextJSON: contextJSON) }
+            box.done.signal()
+        }
+        thread.name = "Avalon engine script"
+        thread.stackSize = 2 << 20
+        thread.qualityOfService = .userInitiated
+        thread.start()
+        guard box.done.wait(timeout: .now() + timeLimit) == .success, let result = box.result else {
+            throw EngineError.timedOut(seconds: timeLimit)
+        }
+        return try result.get()
+    }
+
+    private static func evaluate(script: String, contextJSON: String) throws -> String {
         guard let context = JSContext() else { throw EngineError.runtimeUnavailable }
         var thrown: String?
         context.exceptionHandler = { _, exception in thrown = exception?.toString() ?? "unknown error" }
@@ -113,10 +143,16 @@ public final class EngineRunner {
     public private(set) var defaults: [NativeEngine]
     public private(set) var packageEngines: [String: EngineDescriptor] = [:]
     public private(set) var rejectedEngines: [String: String] = [:]
+    /// Engines whose script ran past the time limit. Not run again until the app restarts.
+    public private(set) var stoppedEngines: Set<String> = []
     public var runtime: ScriptRuntime?
+    /// Which engine code may run (build 34).
+    public let trust: EngineTrust
 
-    public init(defaults: [NativeEngine] = EngineRunner.standardDefaults(), runtime: ScriptRuntime? = nil) {
+    public init(defaults: [NativeEngine] = EngineRunner.standardDefaults(), runtime: ScriptRuntime? = nil,
+                trust: EngineTrust = .shipped) {
         self.defaults = defaults
+        self.trust = trust
         #if canImport(JavaScriptCore)
         self.runtime = runtime ?? JavaScriptCoreRuntime()
         #else
@@ -157,6 +193,11 @@ public final class EngineRunner {
             rejectedEngines[engine.id] = "Signature does not match script"
             return false
         }
+        // Build 34, the engine lock. Every way in (engine file, hub file, saved journey) ends here.
+        if let refusal = trust.refusal(for: engine) {
+            rejectedEngines[engine.id] = refusal
+            return false
+        }
         packageEngines[engine.id] = engine
         rejectedEngines[engine.id] = nil
         return true
@@ -186,7 +227,7 @@ public final class EngineRunner {
             if result.blocked { break }
             let natives = defaults.filter { $0.descriptor.type == type }
             let scripts = packageEngines.values
-                .filter { $0.type == type && $0.script != nil && flightEngineIds.contains($0.id) }
+                .filter { $0.type == type && $0.hasCode && flightEngineIds.contains($0.id) && !stoppedEngines.contains($0.id) }
                 .sorted { $0.id < $1.id }
 
             for engine in natives {
@@ -232,9 +273,11 @@ public final class EngineRunner {
     private func passportRequest(_ ask: PassportAsk, from engine: EngineDescriptor, base: EngineContext) -> PassportRequest? {
         let ref = Self.ref(for: base.boardingPass, in: base.journey)
         if let formId = ask.form, let rule = engine.passport?.form(formId) {
-            return PassportRequest(kind: .form, engineId: engine.id, ruleId: rule.id, title: rule.title, prompt: rule.prompt,
-                                   stampId: rule.stamp, stampTitle: rule.stampTitle ?? rule.title, ref: ref,
-                                   arrival: rule.arrival)
+            var request = PassportRequest(kind: .form, engineId: engine.id, ruleId: rule.id, title: rule.title, prompt: rule.prompt,
+                                          stampId: rule.stamp, stampTitle: rule.stampTitle ?? rule.title, ref: ref,
+                                          arrival: rule.arrival)
+            request.authorizer = rule.authorizer
+            return request
         }
         if let stampId = ask.stamp, !stampId.isEmpty {
             let title = ask.title ?? stampId
@@ -252,6 +295,12 @@ public final class EngineRunner {
             let output = try runtime.run(script: script, contextJSON: ScriptContext.json(context))
             let decoded = try JSONDecoder().decode([ScriptFinding].self, from: Data(output.utf8))
             return decoded.map { $0.draft }
+        } catch let error as EngineError {
+            if case .timedOut = error {
+                stoppedEngines.insert(engine.id)
+                return [FindingDraft(.warning, "\(engine.name) was stopped: \(error.localizedDescription). It won't run again until Avalon restarts.")]
+            }
+            return [FindingDraft(.info, "\(engine.name) failed: \(error.localizedDescription)")]
         } catch {
             return [FindingDraft(.info, "\(engine.name) failed: \(error.localizedDescription)")]
         }

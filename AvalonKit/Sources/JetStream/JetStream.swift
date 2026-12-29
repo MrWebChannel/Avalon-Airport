@@ -6,6 +6,7 @@ import Model
 // Every account is just a user. The sending app decides who receives each package and sends one
 // copy per recipient. The server only guarantees the envelope: the sender cannot be faked, only the
 // addressee can read a package, and the YAML cannot change after it is sent.
+// Build 36: every package is sealed before it leaves the device (SealedPackage.swift), so the server can't read it.
 //
 // Avalon carries status and conversation, never documents. A package is one small YAML file.
 

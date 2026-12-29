@@ -45,7 +45,10 @@ final class HubLibrary {
     }
 
     /// The Captain approves a built flight into a hub (the HCS hub in the MVP).
-    func approve(_ draft: FlightDraft, fileId: String, hubId: String, airportId: String) -> String {
+    /// Build 35: needs the Captain's confirmation, because an approved flight brings its own engine.
+    func approve(_ draft: FlightDraft, fileId: String, hubId: String, airportId: String,
+                 by memberId: String, proof: HumanProof, gate: HumanGate) throws -> String {
+        try gate.check(proof, for: .approveFlight(draft, hubId: hubId, airportId: airportId, by: memberId), now: Date())
         approved.removeAll { $0.draft.id == draft.id }
         approved.append(ApprovedFlight(draft: draft, fileId: fileId, hubId: hubId, airportId: airportId, approvedAt: Date()))
         applyApproved()
@@ -94,8 +97,8 @@ final class HubLibrary {
         save()
     }
 
-    /// Reads a hub file and installs it. Returns a message for the person, or throws with the problems found.
-    func importFile(at url: URL) throws -> String {
+    /// Reads and checks a hub file without installing it. Throws with the problems found.
+    func readFile(at url: URL) throws -> HubFile {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let file = try HubFile.fromYAML(String(contentsOf: url, encoding: .utf8))
@@ -103,6 +106,17 @@ final class HubLibrary {
         guard problems.isEmpty else {
             throw TowerError.invalid("This hub file can't be used:\n" + problems.prefix(5).joined(separator: "\n"))
         }
+        // Build 34: a hub file can carry engines, so the engine lock applies here too.
+        let refusals = file.allEngines.compactMap { EngineTrust.shipped.refusal(for: $0) }
+        guard refusals.isEmpty else {
+            throw TowerError.invalid("This hub file can't be used:\n" + refusals.prefix(5).joined(separator: "\n"))
+        }
+        return file
+    }
+
+    /// Installs a hub file the person confirmed (build 35). Returns a message for them.
+    func install(_ file: HubFile, by memberId: String, proof: HumanProof, gate: HumanGate) throws -> String {
+        try gate.check(proof, for: .importHub(file, by: memberId), now: Date())
         let previous = files.first { $0.id == file.id }
         files.removeAll { $0.id == file.id }
         files.append(file)

@@ -66,7 +66,7 @@ struct OrbitScreen: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 24))
+        .instrumentPanel()
     }
 
     private func card(_ entry: OrbitEntry) -> some View {

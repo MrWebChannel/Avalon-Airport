@@ -17,7 +17,11 @@ extension UTType {
 @Observable
 final class AppModel {
     /// One tower per journey, in the order they were started.
-    private(set) var towers: [FlightTower] = []
+    private(set) var towers: [FlightTower] = [] {
+        didSet { for t in towers where t.human !== human { t.human = human } }
+    }
+    /// Build 35: one gate for every journey and the hubs. Locked until this device has a confirmation key.
+    let human = HumanGate(HumanKey.publicKey().map(HumanGate.Policy.key) ?? .locked)
     /// The journey shown in the Journey and Tower tabs.
     private(set) var selectedJourneyId: String?
     /// The selected journey's tower.
@@ -25,6 +29,8 @@ final class AppModel {
     let hubs = HubLibrary()
     /// Build 26: watches the places of arrival Forms (geofences) during their time windows.
     let arrivals = ArrivalMonitor()
+    /// Build 33: the Captain's own budgets (Tank), kept on this device only, outside the journeys.
+    let tank = TankStore()
     /// The person's long-term memory of arrivals, across all journeys.
     private(set) var atlasEntries: [AtlasEntry] = []
     private(set) var version = 0
@@ -109,6 +115,7 @@ final class AppModel {
         syncPassport()
         refreshArrivals()
         presentArrivedForm()
+        publishWidgets()
         version += 1
     }
 
@@ -194,6 +201,7 @@ final class AppModel {
         syncPassport()
         refreshArrivals()
         presentArrivedForm()
+        publishWidgets()
         version += 1
     }
 
@@ -247,6 +255,11 @@ final class AppModel {
     func importManifest(from url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        // Build 30: a Captain's reply to a flight built on this device.
+        if let text = try? String(contentsOf: url, encoding: .utf8), let reply = try? FlightReply.fromYAML(text) {
+            infoMessage = drafts.apply(reply)
+            return
+        }
         // Build 19: a flight a Pilot or Brigadier built and sent for approval.
         if url.lastPathComponent.lowercased().hasSuffix(".avflight.yaml") || url.pathExtension.lowercased() == "yaml",
            let text = try? String(contentsOf: url, encoding: .utf8), let draft = try? FlightDraft.fromYAML(text) {
@@ -297,6 +310,9 @@ final class AppModel {
     }
 
     // MARK: Persistence
+
+    /// Build 31: saves one journey's tower from other files (authority raised during a Passport sync).
+    func saveTower(_ t: FlightTower) { save(t) }
 
     private func save(_ t: FlightTower) {
         do {

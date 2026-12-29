@@ -35,6 +35,7 @@ final class AvalonCoreTests: XCTestCase {
         let c = clock!
         tower = FlightTower.create(from: pkg.journeyTemplates[0], in: pkg, captain: captain,
                                    others: [coCaptain, passenger], start: c.now, services: services, clock: { c.now })
+        tower.human = HumanGate(.notRequired)   // HumanGateTests covers the real thing
         advisorCred = try tower.addCrew(advisor, to: tower.journey.boardingPasses[0].id, by: captain.id)
         attorneyCred = try tower.addCrew(attorney, to: tower.journey.boardingPasses[1].id, by: captain.id)
         agentCred = try tower.addCrew(agent, to: tower.journey.boardingPasses[1].id, by: captain.id)
@@ -188,7 +189,8 @@ final class AvalonCoreTests: XCTestCase {
         let script = "function evaluate(ctx) { return [{severity: 'block', message: 'loud content'}]; }"
         let loud = EngineDescriptor(id: "test.loud", name: "Loud", type: .contentBehavior, tier: .package,
                                     signature: Hashing.sha256(script), script: script)
-        let runner = EngineRunner(defaults: [], runtime: StubRuntime(output: "[{\"severity\":\"block\",\"message\":\"loud\"}]"))
+        let runner = EngineRunner(defaults: [], runtime: StubRuntime(output: "[{\"severity\":\"block\",\"message\":\"loud\"}]"),
+                                  trust: EngineTrust(scripts: [script]))
         XCTAssertTrue(runner.register(loud))
         var bp = review
         bp.engineIds = ["test.loud"]

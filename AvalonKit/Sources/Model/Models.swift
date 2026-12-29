@@ -406,6 +406,8 @@ public struct BoardingPass: Codable, Identifiable, Hashable, Sendable {
     /// Build 24: what this leg is expected to deliver, copied from its Flight (or customs step) when the
     /// journey starts. Journeys started before build 24 have none recorded.
     public var expectedDeliverables: [String]?
+    /// Build 31: authority requests for moves on this leg (see Authority.swift).
+    public var authority: [AuthorityRequest]?
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
     public init(id: String, code: String, title: String, kind: BoardingKind, flightId: String? = nil, airlineId: String? = nil, status: FlightStatus, originalEta: Date? = nil, eta: Date? = nil, departedAt: Date? = nil, landedAt: Date? = nil, lastContactAt: Date? = nil, dependsOn: [String], crewIds: [String], waypoints: [Waypoint], waitingOn: WaitingOn? = nil, deliverableIds: [String], engineIds: [String], expectedDeliverables: [String]? = nil) {

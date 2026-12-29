@@ -13,6 +13,7 @@ struct Advisory: Identifiable, Hashable {
         case lowFuel = "LOW FUEL"
         case outsideHolding = "OUTSIDE PARTY HOLDING"
         case arrivalToday = "ARRIVAL TODAY"
+        case authorityExpiring = "AUTHORITY EXPIRING"
     }
     var id: String { "\(rule.rawValue)-\(boardingPassId ?? "journey")" }
     var rule: Rule
@@ -22,15 +23,42 @@ struct Advisory: Identifiable, Hashable {
     var rank: Int
 }
 
+/// Build 30: the advisory thresholds. Defaults as in build 27; the Captain can change them in
+/// Tower → Settings → Flight advisories (stored on this device).
+struct AdvisoryThresholds: Equatable {
+    /// A leg at FL4+ due within this many days.
+    var dueSoonDays = 10
+    /// An outside party holding a leg longer than this many days.
+    var outsideHoldingDays = 5
+    /// Fuel needle below this percentage of the planned schedule counts as low.
+    var lowFuelPercent = 35
+
+    static let dueSoonKey = "avalon.advisory.dueSoonDays"
+    static let outsideHoldingKey = "avalon.advisory.outsideHoldingDays"
+    static let lowFuelKey = "avalon.advisory.lowFuelPercent"
+    static let dueSoonRange = 3...30
+    static let outsideHoldingRange = 1...21
+    static let lowFuelRange = 10...60
+
+    /// What this device uses: the Captain's settings, or the defaults.
+    static var current: AdvisoryThresholds {
+        let d = UserDefaults.standard
+        var t = AdvisoryThresholds()
+        if d.object(forKey: dueSoonKey) != nil { t.dueSoonDays = d.integer(forKey: dueSoonKey) }
+        if d.object(forKey: outsideHoldingKey) != nil { t.outsideHoldingDays = d.integer(forKey: outsideHoldingKey) }
+        if d.object(forKey: lowFuelKey) != nil { t.lowFuelPercent = d.integer(forKey: lowFuelKey) }
+        return t
+    }
+}
+
 enum JourneyAdvisor {
-    /// Thresholds (days), kept in one place so they're easy to change.
-    static let dueSoonDays = 10
-    /// Fuel needle below this (of the planned schedule left) counts as low.
-    static let lowFuelFraction = 0.35
-    static let outsideHoldingDays = 5
 
     static func advisories(journey: Journey, instruments: JourneyInstruments, forms: [PassportForm],
+                           thresholds: AdvisoryThresholds = .current,
                            now: Date = Date(), calendar: Calendar = .current) -> [Advisory] {
+        let dueSoonDays = thresholds.dueSoonDays
+        let outsideHoldingDays = thresholds.outsideHoldingDays
+        let lowFuelFraction = Double(thresholds.lowFuelPercent) / 100
         func days(_ from: Date, _ to: Date) -> Int {
             calendar.dateComponents([.day], from: calendar.startOfDay(for: from), to: calendar.startOfDay(for: to)).day ?? 0
         }
@@ -71,6 +99,12 @@ enum JourneyAdvisor {
                                         text: "\(w.who) has held \(bp.code) for \(held) days: nudge them, or plan around it.",
                                         rank: 30 - min(held, 20)))
                 }
+            }
+            // 6. Build 31: authority waiting on you that expires within a day.
+            for a in (bp.authority ?? []) where a.expiresSoon(now: now) {
+                out.append(Advisory(rule: .authorityExpiring, boardingPassId: bp.id,
+                                    text: "\(bp.code): \(a.requestedBy) is waiting for your answer on \"\(a.title)\". It expires \(a.expiresAt?.formatted(date: .omitted, time: .shortened) ?? "soon"); grant or reject it in the Inbox.",
+                                    rank: 3))
             }
             // 5. Arrival today with no appointment time.
             for f in forms where f.ref?.boardingPassId == bp.id && f.status == .pending && f.arrival != nil && f.appointmentAt == nil {

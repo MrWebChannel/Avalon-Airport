@@ -67,6 +67,9 @@ public struct FormRule: Codable, Hashable, Identifiable, Sendable {
     public var quiz: QuizSpec?
     /// Build 26: ask the person to confirm they arrived here (geofence).
     public var arrival: ArrivalSpec?
+    /// Build 31: not a Form but an authority request this human role answers (a built flight's
+    /// Request authorization tile). The app raises it on the leg instead of asking the Passport.
+    public var authorizer: String?
     public init(id: String, title: String, prompt: String? = nil, stamp: String, stampTitle: String? = nil,
                 when: PassportWhen? = nil, media: FormMedia? = nil, questions: [FormQuestion]? = nil,
                 quiz: QuizSpec? = nil, arrival: ArrivalSpec? = nil) {

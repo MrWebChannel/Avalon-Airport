@@ -24,7 +24,7 @@ public enum BTS3Ring: String, Codable, CaseIterable, Sendable {
 public struct WaitingAction: Identifiable, Hashable, Sendable {
     /// Build 28: journey + boarding pass. Boarding pass ids ("BP-2") repeat across journeys, so the id alone
     /// made different journeys' actions collide (duplicate rows and dots on the Orbit).
-    public var id: String { "\(journeyId)/\(boardingPassId)" }
+    public var id: String { authorityId.map { "\(journeyId)/\(boardingPassId)/\($0)" } ?? "\(journeyId)/\(boardingPassId)" }
     public var journeyId: String
     public var boardingPassId: String
     public var code: String
@@ -35,11 +35,13 @@ public struct WaitingAction: Identifiable, Hashable, Sendable {
     /// Open legs from this one to landing, counted backward from the destination.
     public var legsToLand: Int
     public var since: Date?
+    /// Build 31: set when this wait is an authority request waiting for a human's answer.
+    public var authorityId: String?
 
     public init(journeyId: String, boardingPassId: String, code: String, title: String, who: String,
-                ring: BTS3Ring, legsToLand: Int, since: Date?) {
+                ring: BTS3Ring, legsToLand: Int, since: Date?, authorityId: String? = nil) {
         self.journeyId = journeyId; self.boardingPassId = boardingPassId; self.code = code; self.title = title
-        self.who = who; self.ring = ring; self.legsToLand = legsToLand; self.since = since
+        self.who = who; self.ring = ring; self.legsToLand = legsToLand; self.since = since; self.authorityId = authorityId
     }
 }
 
@@ -77,6 +79,13 @@ public extension Journey {
                 out.append(WaitingAction(journeyId: id, boardingPassId: bp.id, code: bp.code, title: bp.title,
                                          who: airline(bp.airlineId)?.name ?? "The airline", ring: .middle,
                                          legsToLand: open.count - k, since: bp.departedAt))
+            }
+            // Build 31: an authority request waiting for a human's answer is the Captain's move (inner ring).
+            for request in (bp.authority ?? []) where request.state == .requested {
+                let who = request.answerer == "Captain" ? captainName : request.answerer
+                out.append(WaitingAction(journeyId: id, boardingPassId: bp.id, code: bp.code,
+                                         title: "Authorize: \(request.title)", who: who, ring: .inner,
+                                         legsToLand: open.count - k, since: request.requestedAt, authorityId: request.id))
             }
         }
         return out

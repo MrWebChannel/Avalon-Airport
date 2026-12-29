@@ -2,6 +2,77 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 36 · 2026-12-26 · Claude
+
+Safety 3 of 3: Jet-Stream encryption.
+- **Lounge messages are sealed on the sender's device and only the recipient's devices can open them.** Supabase stores scrambled text: no message, thread name or sender name. There is no key on the server to hand over or leak.
+- Each device has its own key, kept in its Keychain. Only the public half is published.
+- The database refuses anything that isn't sealed, and signed-in accounts can no longer read other people's profiles.
+- People shows a security code for each person and for you. If two people read each other matching codes, nobody swapped a key. A person's new device is pointed out.
+- **Needs a database change first:** run `spec/supabase/build-36-device-keys.sql` on the Jet-Stream project when this is merged. Until then the Lounge can't send, and after it older builds can't.
+- Still visible to the server: account email, name and @username, who messages whom, when, and a rough size.
+- Core 0.17.0. New `JetStreamSeal`; tests in `SealTests`.
+- **Test (after the database change):** sign in on two simulators with two accounts, add each other, send both ways. In Supabase, open the `messages` table: `yaml_body` starts with `sealed: 1` and nothing in it is readable. Compare the security codes in People.
+
+## Build 35 · 2026-12-26 · Claude
+
+Safety 2 of 3: the verified human. Drag for attention, Face ID for security.
+- These now need a person, not only a tap: installing an engine, adding a hub file, approving a built flight, adding crew, sharing a folder or issuing a key (including from the Inbox), and changing auto-approve rules.
+- The person drags the item onto a seal, then confirms with Face ID, Touch ID or the device passcode. That unlocks a key in the phone's Secure Enclave, which signs that exact item. "Confirm without dragging" is there for anyone who can't drag.
+- **The tower checks the signature itself**, so code or an AI agent that skips the screen is refused. Each yes works once, for one item, for two minutes, and is written to the event log.
+- Everyday steps (status, ETA, filing, approving routine proposals) are unchanged. Removing someone's access never waits.
+- Schema 0.9 (new event `human_verified`), Core 0.16.0. New `HumanGate`, `App/HumanCheck.swift`, tests in `HumanGateTests`; Face ID wording in `Info.plist`.
+- **Test:** in the simulator turn on Features → Face ID → Enrolled, then open a leg → Add crew → Add. Drag the card onto the seal, then Features → Face ID → Matching Face: the crew member appears. Repeat with Non-matching Face or Cancel: nothing changes. Tower → Settings → Event log shows `human_verified`.
+
+## Build 34 · 2026-12-26 · Claude
+
+Safety 1 of 3: the engine lock.
+- **Only engine code that ships with Avalon runs.** An engine's signature is just a fingerprint of its own script, so anyone (or any AI agent) could make a valid one. Any other engine that contains code is now refused, whichever way it arrives: an engine file, inside a hub file, or in a journey saved earlier. A hub file carrying such an engine is refused as a whole, with the reason.
+- **Rules-only engines still work**: Forms, stamps, badges, and everything the Flight Builder makes.
+- **Time limit.** An engine script gets 2 seconds. One that runs longer is stopped, so it can't freeze the app, and isn't run again until Avalon restarts.
+- Tower → Settings → Engines lists any engine that was refused or stopped, and why.
+- Core 0.15.0. New `EngineTrust`; tests in `EngineLockTests`. Spec and AGENTS.md updated.
+- **Test:** Tower → Settings → Engines → Import engine file: `samples/engines/hcs-accelerator-passport.yaml` still installs. Copy that file, change a word inside `script`, import it: refused. In the Flight Builder, build and approve a flight, start it: its Forms still appear.
+
+## Build 33 · 2026-12-23 · Claude
+
+- **Tank: your own budget, display only.** Journeys → Altitude now has a Tank dial under Fuel, Airspeed and Tachometer: set a budget for the journey and what you've spent on each leg, and the dial shows what's left (E to F, red when low). Tap it to edit; "Remove Tank" deletes it. Avalon doesn't pay anyone, give financial advice or share it: the numbers stay in a file on this device (protected), never in YAML, Jet-Stream, the Watch or widgets.
+- **Widgets (iPhone and iPad).** A new widget extension, AvalonWidgets, embedded in the app: **Next leg** (the most urgent next leg and who's holding it; Home Screen small and medium, Lock Screen rectangular and inline) and **Your moves** (what's waiting on you and Forms to sign; small, medium, Lock Screen circular and rectangular). Instrument colors, always dark.
+- **Data:** the app writes the same snapshot the Watch uses to the App Group `group.studio.hcs.avalon` and refreshes the widgets after every change. **The App Group needs your Apple developer account**, so it isn't turned on yet: until then the widgets show the sample journeys, marked "Sample". Turning it on later is two checkboxes (App Groups on the Avalon and AvalonWidgets targets) and nothing else in code.
+- Project: new target AvalonWidgets (bundle `studio.hcs.avalon.widgets`, iOS 17), its Info.plist and shared scheme; the app embeds it. This build edits `project.pbxproj` for the new target.
+- Visuals: `DialKind.tank`. Test added for the snapshot round trip. Spec updated (Tank no longer deferred; Widgets).
+- **Test:** Journeys → Altitude → Add Tank, enter a budget and some spent amounts, Save. Then long-press the Home Screen → + → Avalon to add the widgets.
+
+## Build 32 · 2026-12-23 · Claude
+
+- **Trust Engine.** Each provider (airline) gets a standing per hub, as a tier, never a number, always with the flight count: **New** (blue, fewer than 3 completed flights: neutral, not a judgment), **Training** (brown), **Fine** (bronze), **Good** (silver), **Great** (gold).
+- Four components, each a tier too: **Credibility** (completed and Stamp-verified legs, experience; "unclear purpose" rejections count against), **Reliability** (on-time landings, completion, authority granted vs rejected), **Intimacy** (journeys and Captains served), **Self-Orientation** ("no interest" rejections and abandonment; Great means their actions serve the outcome).
+- **Abandonment** (a leg cancelled by its crew) follows your grace rules: in a provider's first 90 days, 5 a month don't count (no pool); counted over a rolling 12 months.
+- **Where:** Hub → **Provider trust** (by hub, with the four components), and a badge next to the airline on leg cards ("Fine · 4 flights").
+- It only knows this device's journeys for now, so the demo's providers mostly show New; the record grows as journeys complete, and later with co-signed flight summaries through Jet-Stream.
+- Model: `TrustTier`, `TrustProfile`; Engine: `TrustEngine`. Tests added. Spec updated.
+- **Test:** Hub → Provider trust; then Journeys → Route and open a leg card to see the badge.
+
+## Build 31 · 2026-12-23 · Claude
+
+- **Authority requests, in code.** States: **Initiated** (started, not yet sent), **Requested** (sent, waiting for a human, with a deadline), **Granted**, **Rejected** (with one of the three reasons and an optional note), **Expired** (nobody answered by the deadline).
+- **Who does what:** anyone may start and send a request, a person or an agent; only a Captain or Co-Captain grants or rejects; the Tower expires unanswered requests on its regular check. Every step is recorded in the journey's event log.
+- **Tower → Inbox** now opens with "Authority waiting for you" (Grant, or Reject with a reason and note), "Initiated, not sent" (Send for an answer, Discard), and the authority record. **Request authority** (key button) starts one on a leg: what needs a yes, the move it unlocks, who answers, and how many days to answer; keep it as initiated or send it now.
+- **Built flights:** a Request authorization tile now raises an authority request on its leg when the flight departs, instead of a Passport Form.
+- **Everywhere else:** a waiting request is the Captain's move on Orbit (inner ring) and shows on its leg card with Grant / Reject; it adds a hand to the leg's flight level; expired or expiring-within-a-day authority shows as fog; a new advisory, "Authority expiring", says who is waiting for your answer.
+- **Demo:** Protected Estate has a request waiting ("Pay the county recording fee", expires within a day) and Heart Health Check a granted one. Tap Hub → Manage hubs → Load demo journeys to get them.
+- Model: `AuthorityRequest`, `AuthorityState`, `MotionState`; `BoardingPass.authority`; `FormRule.authorizer` and `PassportRequest.authorizer`; `WaitingAction.authorityId`. Tests added. Spec updated (Authority and Trust).
+- **Test:** Load demo journeys, then Tower → Inbox on Protected Estate: grant or reject the recording fee (try Reject: pick a reason). Start your own request with the key button, keep it as initiated, then send it.
+
+## Build 30 · 2026-12-23 · Claude
+
+- **Follow System.** The iPhone/iPad app now follows the system's light or dark appearance. Tower → Settings → **Appearance** offers Follow system (default), Dark or Light. Instruments stay dark either way, like a cockpit display: the Departures board, Route map, Altitude chart and dials, Orbit, leg cards and the Flight Builder. Apple TV and Apple Watch stay dark.
+- **Adjustable advisory thresholds.** Tower → Settings → **Flight advisories**: "complex leg due within" (3 to 30 days, default 10), "outside party holding over" (1 to 21 days, default 5), "low fuel under" (10 to 60%, default 35), and Restore defaults. Saved on this device.
+- **Rejection replies.** When a Captain rejects a built flight, they pick the reason, see what it means, add an optional note, and Avalon makes a reply file to send back the way the flight came. Approving makes a reply too. When the builder opens it, their draft shows **Rejected: <reason>** (or Approved) with the note, in the list and at the top of the builder; they fix it and send it again.
+- `RejectionReason` moved into Model (authority requests will use it in build 31). New `FlightReply`; `FlightDraft` gains `reply` and the statuses approved and rejected. Tests added.
+- Spec updated (Flight Builder replies, appearance, thresholds).
+- **Test:** switch the simulator to light mode (Settings → Developer → Dark Appearance off, or Shift-Cmd-A in the Simulator) and look around; instruments should stay dark. Change a threshold and watch Altitude's advisories change. Build a flight, send it, open it as the Captain, reject it with a note, share the reply to Files, then open the reply file: the draft shows the rejection.
+
 ## Build 29 · 2026-12-09 · Claude
 
 Documentation and versions only; no app behaviour changes.

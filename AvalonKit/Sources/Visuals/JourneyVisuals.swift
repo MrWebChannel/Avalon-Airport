@@ -72,6 +72,8 @@ public struct RouteMapView: View {
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: onSelect == nil ? .combine : .contain)
         .accessibilityLabel("Route map to \(destination)")
+        // Build 30: instruments stay dark when the app follows a light system appearance.
+        .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder private func grid(_ size: CGSize) -> some View {
@@ -391,6 +393,7 @@ public struct DeparturesBoardView: View {
         }
         .padding(20)
         .background(AvalonPalette.navy, in: RoundedRectangle(cornerRadius: 20))
+        .environment(\.colorScheme, .dark)
     }
 
     private var header: some View {

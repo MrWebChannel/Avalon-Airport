@@ -13,17 +13,33 @@ struct InboxView: View {
     @State private var importing = false
     @State private var rejecting: Proposal?
     @State private var rejectNote = ""
+    @State private var newAuthority = false
+
+    /// Build 35: a proposal that opens access needs the person, not only a tap.
+    private func approve(_ p: Proposal) {
+        guard let tower = model.tower else { return }
+        let member = model.actingMemberId
+        guard tower.needsHuman(p) else {
+            model.perform("Approved", on: tower) { t in _ = try t.approve(p.id, by: member) }
+            return
+        }
+        model.confirm(tower.accessRequest(p.actionRequests, boardingPassId: p.boardingPassId, by: member)) { proof in
+            model.perform("Approved", on: tower) { t in _ = try t.approve(p.id, by: member, proof: proof) }
+        }
+    }
 
     var body: some View {
         List {
-            Section("Waiting for you") {
+            // Build 31: authority requests first; they expire.
+            AuthorityInboxSection()
+            Section("Proposals waiting for you") {
                 if model.pending.isEmpty { Text("Nothing to review").foregroundStyle(.secondary) }
                 ForEach(model.pending) { p in
                     VStack(alignment: .leading, spacing: 6) {
                         ProposalSummary(proposal: p)
                         HStack {
                             Button("Approve") {
-                                model.perform("Approved") { t in _ = try t.approve(p.id, by: model.actingMemberId) }
+                                approve(p)
                             }
                             .buttonStyle(.borderedProminent)
                             Button("Reject", role: .destructive) { rejecting = p }
@@ -38,8 +54,11 @@ struct InboxView: View {
         }
         .navigationTitle("Inbox")
         .toolbar {
+            Button { newAuthority = true } label: { Label("Request authority", systemImage: "key") }
+                .disabled(model.journey == nil)
             Button { importing = true } label: { Label("Import .avj", systemImage: "square.and.arrow.down") }
         }
+        .sheet(isPresented: $newAuthority) { NewAuthorityRequestView() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.avalonManifest, .yaml, .plainText, .data]) { result in
             if case .success(let url) = result { model.importManifest(from: url) }
         }
@@ -226,6 +245,8 @@ struct TowerSettingsView: View {
             Section("Version") {
                 Text(SplashView.versionLine).font(.footnote.monospaced())
             }
+            AppearanceSettingsSection()
+            AdvisorySettingsSection()
             if let journey = model.journey {
                 Section("Acting as") {
                     Picker("Member", selection: $model.actingMemberId) {
@@ -256,12 +277,16 @@ struct TowerSettingsView: View {
                                 Menu("Actions") {
                                     if let bpId = c.scopeBoardingPassIds?.first, let repo = journey.repositories.first {
                                         Button("Share folder read-only") {
-                                            model.perform { t in
-                                                _ = try t.requestAction(ActionRequest(type: .shareFolderLink,
-                                                                                  params: ["credentialId": c.id, "repositoryId": repo.id,
-                                                                                           "folder": repo.path, "boardingPassId": bpId]),
-                                                                    boardingPassId: bpId, by: model.actingMemberId,
-                                                                    message: "Share \(repo.path) with \(name)")
+                                            guard let tower = model.tower else { return }
+                                            let member = model.actingMemberId
+                                            let share = ActionRequest(type: .shareFolderLink,
+                                                                      params: ["credentialId": c.id, "repositoryId": repo.id,
+                                                                               "folder": repo.path, "boardingPassId": bpId])
+                                            model.confirm(tower.accessRequest([share], boardingPassId: bpId, by: member)) { proof in
+                                                model.perform(on: tower) { t in
+                                                    _ = try t.requestAction(share, boardingPassId: bpId, by: member,
+                                                                            message: "Share \(repo.path) with \(name)", proof: proof)
+                                                }
                                             }
                                         }
                                     }
@@ -281,9 +306,17 @@ struct TowerSettingsView: View {
                             }
                         }
                         Text("Run order: security, analytics, content-behavior").font(.caption).foregroundStyle(.secondary)
+                        // Build 34: engines this journey carries that Avalon refused to load or stopped.
+                        ForEach(tower.runner.rejectedEngines.sorted { $0.key < $1.key }, id: \.key) { item in
+                            Label(item.value, systemImage: "lock.fill").font(.caption).foregroundStyle(.orange)
+                        }
+                        ForEach(tower.runner.stoppedEngines.sorted(), id: \.self) { id in
+                            Label("\(tower.runner.descriptor(id)?.name ?? id) was stopped for running too long. Restart Avalon to try it again.",
+                                  systemImage: "timer").font(.caption).foregroundStyle(.orange)
+                        }
                     }
                     Button("Import engine file (YAML)") { importingEngine = true; importing = true }
-                    Text("Enterprise engines are YAML rules plus JavaScript. Importing a newer version of an engine replaces the old one; its signature must match.")
+                    Text("Engines with rules only (Forms, stamps, badges) can be imported; a newer version replaces the old one. Engines that contain code are refused unless the code ships with Avalon.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("Ground Crew") {
@@ -437,5 +470,58 @@ struct AtlasView: View {
             }
         }
         .navigationTitle("Atlas")
+    }
+}
+
+// MARK: - Build 30: appearance and advisory thresholds (this device)
+
+/// Follow the system's light or dark appearance (default), or keep Avalon dark or light.
+/// Instruments stay dark either way.
+enum AppAppearance: String, CaseIterable, Identifiable {
+    case system = "Follow system", dark = "Dark", light = "Light"
+    var id: String { rawValue }
+    static let key = "avalon.appearance"
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .dark: return .dark
+        case .light: return .light
+        }
+    }
+}
+
+struct AppearanceSettingsSection: View {
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
+    var body: some View {
+        Section {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(AppAppearance.allCases) { Text($0.rawValue).tag($0.rawValue) }
+            }
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("The Departures board, Route map, Altitude chart and dials, Orbit, leg cards and the Flight Builder stay dark, like a cockpit display.")
+        }
+    }
+}
+
+struct AdvisorySettingsSection: View {
+    @AppStorage(AdvisoryThresholds.dueSoonKey) private var dueSoon = AdvisoryThresholds().dueSoonDays
+    @AppStorage(AdvisoryThresholds.outsideHoldingKey) private var holding = AdvisoryThresholds().outsideHoldingDays
+    @AppStorage(AdvisoryThresholds.lowFuelKey) private var fuel = AdvisoryThresholds().lowFuelPercent
+    var body: some View {
+        Section {
+            Stepper("Complex leg due within \(dueSoon) days", value: $dueSoon, in: AdvisoryThresholds.dueSoonRange)
+            Stepper("Outside party holding over \(holding) days", value: $holding, in: AdvisoryThresholds.outsideHoldingRange)
+            Stepper("Low fuel under \(fuel)% of the schedule", value: $fuel, in: AdvisoryThresholds.lowFuelRange, step: 5)
+            Button("Restore defaults") {
+                let d = AdvisoryThresholds()
+                dueSoon = d.dueSoonDays; holding = d.outsideHoldingDays; fuel = d.lowFuelPercent
+            }
+        } header: {
+            Text("Flight advisories")
+        } footer: {
+            Text("When the rule-based advisories on Altitude and the leg cards speak up. They come from these fixed rules, never from AI. Saved on this device.")
+        }
     }
 }

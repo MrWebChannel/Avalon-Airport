@@ -29,10 +29,23 @@ extension AppModel {
         let now = Date()
         var newForm: PassportForm?
         var changed = false
-        for request in towers.flatMap({ $0.passportRequests() }) {
-            let added = passport.receive(request, at: now)
-            // Arrival Forms (build 26) wait for the person to arrive; they don't pop up on their own.
-            if let form = added.form { if form.arrival == nil { newForm = newForm ?? form }; changed = true }
+        var raisedOn: [FlightTower] = []
+        for tower in towers {
+            for request in tower.passportRequests() {
+                // Build 31: a built flight's Request authorization tile is an authority request on the leg,
+                // not a Passport Form.
+                if request.authorizer != nil {
+                    if tower.raiseAuthority(from: request) != nil { raisedOn.append(tower) }
+                    continue
+                }
+                let added = passport.receive(request, at: now)
+                // Arrival Forms (build 26) wait for the person to arrive; they don't pop up on their own.
+                if let form = added.form { if form.arrival == nil { newForm = newForm ?? form }; changed = true }
+            }
+        }
+        if !raisedOn.isEmpty {
+            for tower in raisedOn { saveTower(tower) }
+            infoMessage = "\(raisedOn.count) authority request\(raisedOn.count == 1 ? "" : "s") waiting for you in the Inbox"
         }
         if awardPassport() { changed = true }
         if changed { savePassport(); refreshArrivals() }
@@ -192,13 +205,20 @@ extension AppModel {
 
 extension AppModel {
     /// Installs or updates a package engine from an engine file an enterprise customer provides.
+    /// Build 35: a person confirms it first, so no agent can install one.
+    @MainActor
     func importEngine(from url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let engine = try EngineDescriptor.fromYAML(String(contentsOf: url, encoding: .utf8))
-            perform("Engine installed: \(engine.name) \(engine.version)") { t in
-                try t.installEngine(engine, by: actingMemberId)
+            guard let tower else { errorMessage = "Start a journey first"; return }
+            if let refusal = tower.runner.trust.refusal(for: engine) { errorMessage = refusal; return }
+            let member = actingMemberId
+            confirm(.installEngine(engine, journey: tower.journey, by: member)) { proof in
+                self.perform("Engine installed: \(engine.name) \(engine.version)", on: tower) { t in
+                    try t.installEngine(engine, by: member, proof: proof)
+                }
             }
         } catch {
             errorMessage = "Could not read that engine file: \(error.localizedDescription)"

@@ -72,6 +72,8 @@ public struct ComplexityChartView: View {
                 fogCard(size)
             }
         }
+        // Build 30: instruments stay dark in light mode.
+        .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder private func grid(_ size: CGSize) -> some View {
@@ -220,9 +222,12 @@ public struct DialReading: Hashable, Sendable {
 
 public enum DialKind: String, Sendable {
     case fuel, airspeed, tachometer
+    /// Build 33: the Captain's own budget, display only.
+    case tank
 
     public var title: String {
         switch self {
+        case .tank: return "TANK · YOUR BUDGET"
         case .fuel: return "FUEL · SCHEDULE BUFFER"
         case .airspeed: return "AIRSPEED · EVERYONE ELSE"
         case .tachometer: return "TACHOMETER · YOU"
@@ -233,12 +238,13 @@ public enum DialKind: String, Sendable {
     var segments: [Color] {
         switch self {
         case .fuel: return [AvalonPalette.red, Color(red: 1, green: 0.86, blue: 0.29), Color(red: 0.18, green: 0.78, blue: 0.36)]
+        case .tank: return [AvalonPalette.red, Color(red: 1, green: 0.86, blue: 0.29), AvalonPalette.teal]
         case .airspeed: return [Color(red: 0.20, green: 0.25, blue: 0.33), Color(red: 0.39, green: 0.45, blue: 0.55), Color(red: 0.69, green: 0.69, blue: 0.69)]
         case .tachometer: return [Color(red: 1, green: 0.86, blue: 0.29), Color(red: 0.62, green: 0.75, blue: 0.96), Color(red: 0.40, green: 0.62, blue: 0.95)]
         }
     }
 
-    var ends: (String, String) { self == .fuel ? ("E", "F") : ("slow", "fast") }
+    var ends: (String, String) { self == .fuel || self == .tank ? ("E", "F") : ("slow", "fast") }
 }
 
 public struct DialView: View {
@@ -258,7 +264,9 @@ public struct DialView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
+        .background(AvalonPalette.navy, in: RoundedRectangle(cornerRadius: 22))
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)
     }
 

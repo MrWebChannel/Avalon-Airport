@@ -13,12 +13,14 @@ public extension EngineRunner {
             for rule in rules.forms ?? [] {
                 guard let when = rule.when else { continue }
                 for ref in Self.matches(when, in: journey) {
-                    out.append(PassportRequest(kind: .form, engineId: engine.id, ruleId: rule.id, title: rule.title,
-                                               prompt: rule.prompt, stampId: rule.stamp,
-                                               stampTitle: rule.stampTitle ?? rule.title, ref: ref,
-                                               media: rule.media,
-                                               questions: rule.quiz.map { $0.draw().map(\.formQuestion) } ?? rule.questions,
-                                               arrival: rule.arrival))
+                    var request = PassportRequest(kind: .form, engineId: engine.id, ruleId: rule.id, title: rule.title,
+                                                  prompt: rule.prompt, stampId: rule.stamp,
+                                                  stampTitle: rule.stampTitle ?? rule.title, ref: ref,
+                                                  media: rule.media,
+                                                  questions: rule.quiz.map { $0.draw().map(\.formQuestion) } ?? rule.questions,
+                                                  arrival: rule.arrival)
+                    request.authorizer = rule.authorizer
+                    out.append(request)
                 }
             }
             for rule in rules.stamps ?? [] {

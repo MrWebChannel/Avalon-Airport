@@ -66,11 +66,13 @@ public enum FlightPublisher {
                     rules.append(FormRule(id: id, title: "\(place): Arrive", prompt: "Did you arrive at \(address)?",
                                           stamp: id, stampTitle: "\(place): arrived", when: when, arrival: action.arrival))
                 case .authorize:
-                    // Build 24: a decision is a deliverable too. Until the authority track is in code,
-                    // the authorizer answers it as a Form.
+                    // Build 24: a decision is a deliverable too. Build 31: it becomes an authority request on
+                    // the leg (requested when the flight departs), answered by a human in that role.
                     let what = prompt?.isEmpty == false ? prompt! : "Approve the next step"
-                    rules.append(FormRule(id: id, title: "\(place): \(action.authorizer ?? "Captain") authorizes",
-                                          prompt: what, stamp: id, stampTitle: "\(place): authorized", when: when))
+                    var rule = FormRule(id: id, title: "\(place): \(action.authorizer ?? "Captain") authorizes",
+                                        prompt: what, stamp: id, stampTitle: "\(place): authorized", when: when)
+                    rule.authorizer = action.authorizer ?? "Captain"
+                    rules.append(rule)
                 }
             }
         }

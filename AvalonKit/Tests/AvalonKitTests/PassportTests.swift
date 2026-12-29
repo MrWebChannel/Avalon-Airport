@@ -151,14 +151,13 @@ extension AvalonCoreTests {
     }
 
     func testInstallingAnEngineFileUpdatesItAndAttachesItToFlights() throws {
-        let script = "function evaluate(ctx) { return []; }"
         let yaml = """
         id: ent.check-in
         name: Enterprise check-in
         type: contentBehavior
         tier: default
         version: "1.0"
-        signature: \(Hashing.sha256(script))
+        signature: \(Hashing.sha256(""))
         flights: [FL-TR]
         passport:
           forms:
@@ -166,7 +165,6 @@ extension AvalonCoreTests {
               title: Kickoff call
               stamp: ent.kickoff
               when: { event: flightDeparted, flight: FL-TR }
-        script: "\(script)"
         """
         let engine = try EngineDescriptor.fromYAML(yaml)
         XCTAssertEqual(engine.tier, .package, "An engine file can never become a default engine")
