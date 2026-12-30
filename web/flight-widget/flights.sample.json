@@ -1,0 +1,30 @@
+{
+  "format": "avalon-flights/1",
+  "airport": { "id": "AP-HCS", "name": "HCS", "summary": "Human Complex Systems Studio" },
+  "airlines": [
+    { "id": "AL-HCS-SALES", "name": "Sales Transformation" },
+    { "id": "AL-HCS-LEAD", "name": "Leadership Transformation" },
+    { "id": "AL-HCS-HUMAN", "name": "Human Transformation" }
+  ],
+  "flights": [
+    {
+      "id": "sample-anti-hustle", "airlineId": "AL-HCS-SALES", "title": "Anti-Hustle",
+      "description": "Persuasion and sales success without stress.\n\nSample details: a live workshop, followed by a practice plan you can use the same week.",
+      "start": "2027-01-21T18:30:00-08:00", "end": "2027-01-21T20:00:00-08:00", "timeZone": "America/Los_Angeles",
+      "place": "Online", "price": "$45", "seatsLeft": 8, "status": "open",
+      "video": "sample-video.mp4", "url": "https://example.com/anti-hustle", "button": "Book a seat"
+    },
+    {
+      "id": "sample-lighthouse", "airlineId": "AL-HCS-LEAD", "title": "Lighthouse Leadership",
+      "description": "Chrono-compassion for a chaotic world.\n\nSample details: a live session for people who lead a team.",
+      "start": "2027-02-06T10:00:00-08:00", "end": "2027-02-06T12:30:00-08:00", "timeZone": "America/Los_Angeles",
+      "place": "Los Angeles, address after booking", "price": "$60", "seatsLeft": 24, "status": "open",
+      "video": "sample-video.mp4", "url": "https://example.com/lighthouse"
+    },
+    {
+      "id": "sample-moonshot", "airlineId": "AL-HCS-HUMAN", "title": "Moonshot-Missions",
+      "description": "Finding your passion.\n\nSample details: a course you take at your own speed, with 1-on-1 coaching.",
+      "place": "Online course", "price": "Free", "status": "open", "url": "https://example.com/moonshot", "button": "Start"
+    }
+  ]
+}

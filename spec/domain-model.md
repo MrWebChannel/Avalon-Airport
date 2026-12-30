@@ -490,6 +490,15 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - A new device can't open messages sealed before it signed in. The database changes are `spec/supabase/build-36-device-keys.sql` and `build-43-device-receipts.sql`.
 - Enterprise may later move roles, fan-out (one package to many) and persistence to the server.
 
+## Flight widget (web, build 45)
+
+`web/flight-widget/` shows an Airport's upcoming flights on any website. It reads a **flight list** (`avalon-flights/1`, JSON), which is separate from the hub file: a hub file's Flight is the service, and a flight list entry is one public offering of it, with a date, place, price, seats, picture, video and booking link. Entries without a date can start any time.
+
+- A flight list is public. It never holds Passengers, contacts, journeys or anything from Jet-Stream. A private address is written as "address after booking".
+- Pictures and videos are https links. The widget draws a default picture when there is none.
+- The widget only reads. It has no key, sets no cookie and reports nothing.
+- Planned (P-07): the app publishes the list, after the Captain approves that exact text. Where it is hosted is not decided.
+
 ## MVP limits
 
 - **Many journeys per device** (v0.6): one FlightTower per journey (own boarding passes, crew, credentials, event log, Lounge thread), saved one file per journey. The Journey tab swipes across journeys; the Tower tab follows the selected journey. A .avj reply goes to the journey it names.

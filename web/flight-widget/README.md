@@ -1,0 +1,47 @@
+# Flight widget
+
+Shows an Airport's upcoming flights on any website.
+
+**The easy way:** open `index.html` (the adjusting page), set the look, edit your flights and press **Copy the code**. Paste it into an "HTML", "Embed" or "Custom code" block on your website.
+
+**By hand:**
+
+```html
+<avalon-flights src="https://your-site.com/flights.json" layout="cards" accent="#ffc72c"></avalon-flights>
+<script async src="https://cdn.jsdelivr.net/gh/MrWebChannel/Avalon-Airport@main/web/flight-widget/avalon-flights.js"></script>
+```
+
+That address follows `main`, and changes can take up to a day to reach websites. For paying customers, use a fixed version instead of `@main`, so an update can't change their site unannounced.
+
+## Settings
+
+| Setting | Values |
+|---|---|
+| `src` | Address of the flight list. Leave it out to keep the list inside the tag. |
+| `layout` | `cards`, `list`, `board` |
+| `size` | `small`, `medium`, `large` |
+| `image` | `wide`, `square`, `tall`, `none` |
+| `font`, `font-size` | A font your page has loaded; 12 to 28 |
+| `accent`, `card`, `text`, `background` | Any CSS color |
+| `corners` | 0 to 40 |
+| `heading`, `button` | Your words. `heading=""` hides the heading. |
+| `popup` | `off` to have no pop-up |
+| `filter` | `on` to let visitors choose an airline |
+| `airline` | Show one airline only (its id or name) |
+| `limit` | Show at most this many |
+| `badge` | `off` hides "Flight board by Avalon Airport" |
+| `lang` | Language for dates, such as `es` |
+
+Designers can also style `avalon-flights::part(heading)`, `part(flight)`, `part(flights)`, `part(button)` and `part(wrap)`.
+
+## Flight list
+
+See `flights.sample.json` (sample dates, prices and video). Only `title` is required for a flight. Pictures, videos and booking links must be https. Videos: YouTube, Vimeo, or an `.mp4`, `.m4v`, `.mov` or `.webm` file. A list on another website must allow other sites to read it (CORS).
+
+**Everything in a flight list is public.** No guest names, private addresses or contact details.
+
+## Limits
+
+- The app does not publish flights yet. The list is made on the adjusting page or by hand.
+- Seats left don't count down by themselves.
+- Some website builders allow custom code only on paid plans.

@@ -2,6 +2,17 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 45 · 2026-12-30 · Claude
+
+A flight widget for websites. Nothing changes inside the app except the build number.
+- **`web/flight-widget/`**: shows an Airport's upcoming flights on any website. Past flights leave by themselves.
+- **Adjustable:** layout (cards, list, departure board), size, picture shape, font, text size, colors, corners, heading, button. `index.html` there is a page to set these with a live preview, edit the flights and copy the code.
+- **Interactive:** a pop-up with a video (YouTube, Vimeo or a video file) and the details; an optional airline filter; a booking button.
+- **Safe on other people's sites:** text is never run as code, only https links work, no cookies, and nothing is sent to Avalon. A video site is contacted only when a visitor opens that pop-up.
+- **Not yet:** the app does not publish flights. The flight list is written on the adjusting page or by hand until "Publish flights" is built (P-07).
+- New check on GitHub: `widget`.
+- **Test:** open the adjusting page, pick a style, open a flight's video, change a flight, then copy the code into a web page.
+
 ## Build 44 · 2026-12-29 · Claude
 
 Honest completion, stamps and scores. Codex findings 14, 15, 22 and 36.
