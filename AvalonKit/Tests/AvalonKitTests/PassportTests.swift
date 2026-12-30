@@ -209,7 +209,11 @@ extension AvalonCoreTests {
     }
 
     func testSnapshotFilesFromBuild7StillLoad() throws {
-        let yaml = try tower.snapshotManifest(for: attorneyCred.id).yaml().replacingOccurrences(of: "engineIds:", with: "pluginIds:")
+        // Files from before build 41 also listed the leg's engines.
+        var sent = try tower.snapshotManifest(for: attorneyCred.id)
+        let leg = try XCTUnwrap(sent.snapshot?.boardingPasses.firstIndex { $0.id == trust.id })
+        sent.snapshot?.boardingPasses[leg].engineIds = ["hcs.decision-nudge"]
+        let yaml = try sent.yaml().replacingOccurrences(of: "engineIds:", with: "pluginIds:")
         let manifest = try Manifest.fromYAML(yaml)
         XCTAssertEqual(manifest.snapshot?.boardingPasses.first { $0.id == trust.id }?.engineIds, ["hcs.decision-nudge"])
     }
