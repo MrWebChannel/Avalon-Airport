@@ -1,4 +1,4 @@
-# Avalon Airport — Domain Model v0.14
+# Avalon Airport — Domain Model v0.15
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
@@ -6,6 +6,7 @@ v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, 
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.15 (build 44, 2026-12-29): a journey arrives only when what it promised is there, stamps say what stands behind them, neutral things leave trust scores alone.
 v0.14 (build 43, 2026-12-29): new devices wait for a yes, every device gets its own copy of a message, delivered means saved, careful storage.
 v0.13 (build 42, 2026-12-29): invitations without the member list, joining confirmed by each person's own device, names shown only once checked, pictures next to names.
 v0.12 (build 41, 2026-12-29): provider files built from allowed fields, a reply key per file, shares that need closing by hand, checks repeated at approval.
@@ -172,6 +173,14 @@ authority:
 A Flight has Waypoints (its stages; see "Waypoints deliver" for the naming); each Waypoint holds **Forms, Authority requests, Stamps and Messages**. In code today a Waypoint holds its deliverables, and its Forms are matched by title ("<waypoint>: <tile>"); Authority requests and Messages on a Waypoint wait for the authority track.
 A **Form is a guided decision-support artifact**: questions to ask, media to watch, a document to review, answers to collect, an authorization to request (see Form media and Quizzes).
 
+### What a journey owes before it arrives (build 44)
+
+A journey arrives when every leg that wasn't cancelled has landed, everything those legs promised is filed, done or waived, and no approval is still open. A filed document counts for the promised item with the same title. For anything else the Captain or Co-Captain marks the item done, or waives it with a reason (`SettledItem`, an Event). A built flight's tile settles itself when its Form is stamped or its request is approved. The Inbox lists what is left once every leg has landed.
+
+### What stands behind a Stamp (build 44)
+
+Every Stamp shows its basis (`StampBasis`), and the basis is part of its fingerprint: reported by you, confirmed when asked, quiz passed, arrival noticed by the phone, or approved by a Captain or Co-Captain. An approval, a passed quiz and an arrival can't be self-reported. Granting a request that an Engine's rule asked for places its Stamp. If the phone didn't notice an arrival, the person can still say they were there; that Stamp is marked as their report and counts toward no badge.
+
 ### Who is my person?
 
 Every waiting action shows a **named human who answers for it**, even when an agent does the work (e.g. "Pilot: AI crew, sponsored by <person>, <airline>"). On the BTS3 rings: Inner = the Captain; Middle = the Brigadier or a human pilot of the Airline; Outer = a named contact at the outside provider where one exists.
@@ -202,6 +211,7 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - Tier labels share colours with Passport Credential levels (Bronze, Silver) on purpose; keep the labels distinct.
 - **Later:** the numeric score and its formulas are published to members (as on Yelp or Meetup).
 - Each component is normalized to the same range before combining; Self-Orientation uses a neutral starting value so a new member's score cannot explode. Formulas are tuned once real data exists.
+- **Neutral (build 44):** a Captain's cancellation, a leg still ahead or under way, and a "resource conflict" rejection count toward nothing. Completion compares landed legs with counted abandonments.
 - **In code (build 32):** `TrustEngine` (Engine) computes a `TrustProfile` (Model) per airline per hub from the journeys and event logs on this device and the Passport's Stamps: completed flights; Credibility (completion, legs verified by a Stamp, experience, minus "unclear purpose" rejections), Reliability (landed within a day of plan, completion, authority granted vs rejected), Intimacy (distinct journeys and Captains), Self-Orientation (neutral start 0.2, plus "no interest" rejections and counted abandonments; shown inverted so Great means it serves the outcome), Overall = average of the first three, reduced by Self-Orientation above neutral. Tiers: New under 3 completed flights; then Training < 0.45 ≤ Fine < 0.60 ≤ Good < 0.75 ≤ Great. Abandonment = a leg cancelled by its crew (from the event log), with the grace rules (first 90 days: 5 a month free, no pool; rolling 12 months). Shown in Hub → Provider trust and as a badge on leg cards. Until co-signed flight summaries travel through Jet-Stream, it only knows this device's journeys.
 
 ### Jet-Stream: minimal traffic

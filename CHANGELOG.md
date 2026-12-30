@@ -2,6 +2,17 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 44 · 2026-12-29 · Claude
+
+Honest completion, stamps and scores. Codex findings 14, 15, 22 and 36.
+- **A journey arrives only when what it promised is there.** Each promised item is a filed document, or you mark it done, or you waive it with a reason. Open approvals count too. When every leg has landed, the Inbox lists what is left.
+- **Every stamp says what stands behind it:** reported by you, confirmed when asked, quiz passed, arrival noticed, or approved by a Captain or Co-Captain.
+- **Approvals, quizzes and arrivals can't be self-reported.** Granting a request now places its stamp. If your phone didn't notice you arrive, you can still say so; that stamp is marked as your own report and earns no badge.
+- **Trust scores leave out what isn't the provider's doing:** a Captain's cancellation, legs still ahead, and "no time or money" rejections.
+- The demo's approval is no longer dated in the future.
+- Core 0.23.0, schema 0.15. Journeys that already arrived stay arrived.
+- **Test:** land every leg of a journey. It stays open, and the Inbox shows what is left. Open a leg, mark one item done and waive another. After the last one the journey arrives.
+
 ## Build 43 · 2026-12-29 · Claude
 
 Accounts, devices and delivery. Codex findings 3, 7, 8, 9, 10 and 19.

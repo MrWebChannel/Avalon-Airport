@@ -160,7 +160,7 @@ private struct StampRow: View {
             }
             Text(stamp.at.formatted(date: .abbreviated, time: .shortened)).font(.caption)
             if let ref = stamp.ref { Text(ref.label).font(.caption).foregroundStyle(.secondary) }
-            Text(stamp.source == .person ? "Verified by you" : "Placed by an engine (before build 9)")
+            Text(stamp.source == .person ? (stamp.basis?.label ?? "Verified by you") : "Placed by an engine (before build 9)")
                 .font(.caption2).foregroundStyle(.secondary)
             if let note = stamp.note { Text(note).font(.caption).italic() }
             LinkList(links: links)
@@ -319,8 +319,13 @@ struct PassportFormSheet: View {
                     }
                     TextField("Note (optional)", text: $note, axis: .vertical)
                         .textFieldStyle(.roundedBorder)
-                    Text("Saying yes places a stamp with today's date and time: \(form.stampTitle).")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    if form.arrival != nil, form.arrivedAt == nil {
+                        Text("Your phone hasn't noticed you arrive. If you say yes now, the stamp is marked \"Reported by you\" and doesn't count toward a badge.")
+                            .font(.footnote).foregroundStyle(.orange)
+                    } else {
+                        Text("Saying yes places a stamp with today's date and time: \(form.stampTitle).")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     Button {
                         model.verifyForm(form.id, note: note, answers: answers)
                     } label: {

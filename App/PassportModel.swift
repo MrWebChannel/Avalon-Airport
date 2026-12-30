@@ -1,7 +1,7 @@
 // Map
 // Does: The person's Passport in the app: receives requests from Engines, records answers, and imports engine files.
-// Domain: Passport, PassportForm, PassportStamp, ManifestLink, EngineDescriptor
-// Interactions: I-12, I-13, I-14, I-15, I-16
+// Domain: Passport, PassportForm, PassportStamp, ManifestLink, EngineDescriptor, AuthorityRequest
+// Interactions: I-12, I-13, I-14, I-15, I-16, I-21
 
 import Foundation
 import Model
@@ -90,10 +90,31 @@ extension AppModel {
             infoMessage = "Stamped: \(stamp.title)"
             awardPassport()
             savePassport()
+            // What a built flight's tile promised is done now, unless it is only a self-report.
+            if stamp.basis != .selfReported, let form = passport.form(id), let leg = form.ref?.boardingPassId,
+               let tower = towers.first(where: { $0.journey.id == form.ref?.journeyId }), let captain = tower.captain?.id {
+                perform(on: tower) { $0.settleTile(form.ruleId, on: leg, by: captain) }
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
         presentNextForm(after: id)
+    }
+
+    /// The Captain or Co-Captain approves a request. If an Engine's rule asked for it, that approval is the Stamp (build 44).
+    /// Interaction I-21: Answer a permission request.
+    func grantAuthority(_ request: AuthorityRequest, on tower: FlightTower, leg: BoardingPass) {
+        let member = actingMemberId
+        perform("Granted", on: tower) { t in
+            try t.grantAuthority(request.id, by: member)
+            guard let ruleId = request.ruleId, let engine = t.installedEngines.first(where: { $0.passport?.form(ruleId) != nil }),
+                  let rule = engine.passport?.form(ruleId) else { return }
+            passport.recordApproval(stampId: rule.stamp, title: rule.stampTitle ?? rule.title, engineId: engine.id,
+                                    ref: EngineRunner.ref(for: leg, in: t.journey), by: t.journey.member(member)?.displayName ?? "the Captain", at: Date())
+            t.settleTile(ruleId, on: leg.id, by: member)
+            awardPassport()
+            savePassport()
+        }
     }
 
     /// The person says it didn't happen. No Stamp.

@@ -26,6 +26,8 @@ public enum EventType: String, Codable, CaseIterable, Sendable {
     case deliverableReceived = "deliverable_received"
     case deliverableReviewed = "deliverable_reviewed"
     case deliverableFiled = "deliverable_filed"
+    /// Build 44: a promised item marked done or waived.
+    case deliverableSettled = "deliverable_settled"
     case credentialIssued = "credential_issued"
     case credentialRevoked = "credential_revoked"
     case storageGranted = "storage_granted"

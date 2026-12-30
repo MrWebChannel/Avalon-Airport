@@ -1,7 +1,7 @@
 // Map
 // Does: The Tower tab: dashboard, inbox, documents, Atlas and settings, and the screen that starts a journey.
 // Domain: FlightTower, Proposal, Deliverable, Credential, StorageGrant, AtlasEntry
-// Interactions: I-06, I-10, I-12, I-22, I-37, I-38, I-39
+// Interactions: I-06, I-10, I-12, I-22, I-37, I-38, I-39, I-42
 
 import SwiftUI
 import UniformTypeIdentifiers
@@ -39,6 +39,7 @@ struct InboxView: View {
             // Build 31: authority requests first; they expire.
             AuthorityInboxSection()
             SharesToRemoveSection()
+            LeftToArriveSection()
             Section("Proposals waiting for you") {
                 if model.pending.isEmpty { Text("Nothing to review").foregroundStyle(.secondary) }
                 ForEach(model.pending) { p in
@@ -80,6 +81,30 @@ struct InboxView: View {
                 rejectNote = ""
             }
             Button("Cancel", role: .cancel) { rejecting = nil }
+        }
+    }
+}
+
+/// Build 44: every leg has landed, but something promised is still open, so the journey hasn't arrived.
+struct LeftToArriveSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let journey = model.journey, journey.status == .active, journey.allLegsLanded, !journey.leftToArrive.isEmpty {
+            Section {
+                ForEach(Array(journey.leftToArrive.enumerated()), id: \.offset) { _, left in
+                    NavigationLink { BoardingPassDetailView(boardingPassId: left.leg.id) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(left.item)
+                            Text("\(left.leg.code) \(left.leg.title)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text("Before \(journey.title) arrives")
+            } footer: {
+                Text("Every leg has landed. File, finish or waive these, and the journey is complete.")
+            }
         }
     }
 }

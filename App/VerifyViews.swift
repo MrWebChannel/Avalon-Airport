@@ -72,7 +72,7 @@ struct VerifyActionView: View {
                         TextField("Describe it, e.g. Attended the kickoff call", text: $otherTitle)
                     }
                 } footer: {
-                    Text(chosen != nil ? "This action counts toward badges." : "Other actions are recorded with the time but count toward nothing yet.")
+                    Text(chosen != nil ? "This action counts toward badges, and the stamp says you reported it yourself. Approvals, quizzes and arrivals aren't listed: those need the real thing." : "Other actions are recorded with the time but count toward nothing yet.")
                 }
                 Section {
                     DatePicker("When", selection: $happenedAt, in: ...Date())

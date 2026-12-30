@@ -116,7 +116,7 @@ public enum DemoJourneys {
                 request.requestedAt = asked
                 if a.state == .granted {
                     request.answeredBy = tower.captain?.displayName
-                    request.answeredAt = Calendar.current.date(byAdding: .hour, value: 5, to: asked)
+                    request.answeredAt = Calendar.current.date(byAdding: .hour, value: 2, to: asked)
                 }
                 bp.authority = [request]
             }

@@ -298,6 +298,7 @@ public final class EngineRunner {
                                           stampId: rule.stamp, stampTitle: rule.stampTitle ?? rule.title, ref: ref,
                                           arrival: rule.arrival)
             request.authorizer = rule.authorizer
+            request.isQuiz = rule.quiz != nil ? true : nil
             return request
         }
         if let stampId = ask.stamp, !stampId.isEmpty {

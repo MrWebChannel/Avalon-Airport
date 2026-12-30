@@ -313,6 +313,8 @@ final class AvalonCoreTests: XCTestCase {
             _ = tower.submit(Proposal(boardingPassId: bp.id, authorId: captain.id, authorType: .member,
                                       reportedAt: clock.now, message: "close", statusChange: StatusChange(status: .landed)))
         }
+        XCTAssertEqual(tower.journey.status, .active, "Landed, but what was promised isn't settled")
+        for left in tower.journey.leftToArrive { try tower.settle(left.item, on: left.leg.id, as: .done, by: captain.id) }
         XCTAssertEqual(tower.journey.status, .arrived)
         XCTAssertEqual(tower.journey.destination.status, .achieved)
     }
@@ -335,6 +337,8 @@ extension AvalonCoreTests {
             _ = tower.submit(Proposal(boardingPassId: bp.id, authorId: captain.id, authorType: .member,
                                       reportedAt: clock.now, message: "close", statusChange: StatusChange(status: .landed)))
         }
+        XCTAssertEqual(tower.journey.status, .active, "Landed, but what was promised isn't settled")
+        for left in tower.journey.leftToArrive { try tower.settle(left.item, on: left.leg.id, as: .done, by: captain.id) }
         XCTAssertEqual(tower.atlasEntries.count, 1)
         XCTAssertEqual(tower.atlasEntries.first?.destinationTitle, "Trust updated and portfolio aligned")
     }

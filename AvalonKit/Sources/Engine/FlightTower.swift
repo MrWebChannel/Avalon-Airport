@@ -1,7 +1,7 @@
 // Map
 // Does: The only place a journey can change. Everyone proposes; a Captain or Co-Captain decides; everything is recorded.
 // Domain: FlightTower, Journey, BoardingPass, Proposal, Credential, StorageGrant, Deliverable, Event, EngineDescriptor
-// Interactions: I-06, I-07, I-10, I-11, I-12, I-37, I-38, I-39
+// Interactions: I-06, I-07, I-10, I-11, I-12, I-37, I-38, I-39, I-42
 
 import Foundation
 import Model
@@ -587,6 +587,38 @@ public final class FlightTower {
         if status == .filed { checkArrival(now: now) }
     }
 
+    // MARK: Promised items without a document (build 44)
+
+    /// The Captain says a promised item is done, or waives it with a reason. Only for items the leg promised.
+    /// Interaction I-42: Settle a promised item.
+    public func settle(_ title: String, on boardingPassId: String, as outcome: SettledItem.Outcome, reason: String? = nil, by memberId: String) throws {
+        let member = try requireCommitter(memberId)
+        guard let i = index(of: boardingPassId) else { throw TowerError.notFound("No boarding pass \(boardingPassId)") }
+        guard let promised = journey.outstanding(on: state.journey.boardingPasses[i]).first(where: { $0.caseInsensitiveCompare(title) == .orderedSame }) else {
+            throw TowerError.invalid("\(title) isn't waiting on this leg")
+        }
+        let why = reason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard outcome == .done || !why.isEmpty else { throw TowerError.invalid("Say why it isn't needed") }
+        let now = clock()
+        state.journey.boardingPasses[i].settled = (state.journey.boardingPasses[i].settled ?? [])
+            + [SettledItem(title: promised, outcome: outcome, reason: why.isEmpty ? nil : why, by: member.displayName, at: now)]
+        log(.deliverableSettled, actor: EventActor(kind: .member, id: member.id), boardingPassId: boardingPassId, reportedAt: now,
+            payload: ["title": promised, "outcome": outcome.rawValue, "reason": why])
+        state.journey.updatedAt = now
+        checkArrival(now: now)
+    }
+
+    /// A tile of a built flight was stamped, passed or approved, so what it promised is done. `ruleId` is the
+    /// tile's rule ("FL-B-1234-2-1": waypoint 2, tile 1). Does nothing for other rules.
+    public func settleTile(_ ruleId: String, on boardingPassId: String, by memberId: String) {
+        guard let bp = journey.boardingPass(boardingPassId), let flightId = bp.flightId, ruleId.hasPrefix(flightId + "-") else { return }
+        let place = ruleId.dropFirst(flightId.count + 1).split(separator: "-").compactMap { Int($0) }
+        guard place.count == 2, bp.waypoints.indices.contains(place[0] - 1) else { return }
+        let waypoint = bp.waypoints[place[0] - 1]
+        guard let tiles = waypoint.deliverables, tiles.indices.contains(place[1] - 1) else { return }
+        try? settle("\(waypoint.title): \(tiles[place[1] - 1])", on: boardingPassId, as: .done, by: memberId)
+    }
+
     // MARK: Lounge (tower members only; airlines never see it)
 
     /// Adds a note to the journey's own on-device notes.
@@ -664,12 +696,12 @@ public final class FlightTower {
                       "flights": attached.joined(separator: ",")])
     }
 
-    /// Marks the journey arrived once every leg has landed and every document is filed, and writes the Atlas entry.
-    private func checkArrival(now: Date) {
+    /// Marks the journey arrived once every leg has landed, everything promised is filed, done or waived, and no
+    /// approval is still open; then writes the Atlas entry.
+    func checkArrival(now: Date) {
         guard journey.status == .active else { return }
         let counted = journey.boardingPasses.filter { $0.status != .cancelled }
-        guard !counted.isEmpty, counted.allSatisfy({ $0.status == .landed || $0.status == .closed }),
-              journey.deliverables.allSatisfy({ $0.status == .filed }) else { return }
+        guard journey.allLegsLanded, journey.leftToArrive.isEmpty else { return }
         state.journey.status = .arrived
         state.journey.destination.status = .achieved
         state.journey.destination.achievedAt = now

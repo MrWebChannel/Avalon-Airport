@@ -82,7 +82,7 @@ extension AppModel {
     func markQuizPassed(_ formId: String) {
         guard let form = passport.form(formId) else { return }
         passport.recordQuiz(formId: formId, questions: nil, usedIds: form.quizUsedIds ?? [], attempts: form.quizAttempts ?? 0,
-                            locked: false, passed: true)
+                            locked: false, passed: true, granted: true)
         releaseHold(form, message: "Quiz marked passed (granted by the Captain): \(form.title)")
         savePassport()
         infoMessage = "Quiz marked passed, granted by the Captain"

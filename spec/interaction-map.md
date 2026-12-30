@@ -1,4 +1,4 @@
-# Interaction map v0.14 (builds 1 to 43)
+# Interaction map v0.15 (builds 1 to 44)
 
 Who does what with whom, as built. **Every interaction has a number that never changes.** The same number is in the code, on the function that carries it out:
 
@@ -53,7 +53,7 @@ flowchart LR
   GEO -- I-17 you arrived --> PAS
   ENG -- I-18 grade a quiz --> PAS
   TWR -- I-19 see where it stands --> VIEW
-  TWR -- I-39 share is gone --> TWR
+  TWR -- I-39 share is gone, I-42 settle a promised item --> TWR
   AIR -- I-20 ask permission --> TWR
   TWR -- I-21 answer --> AIR
   TWR -- I-22 carry out --> GC --> EXTS
@@ -87,8 +87,8 @@ flowchart LR
 | I-11 | Run the Engines | Avalon | Engines report findings on proposals, events, opening and schedule | Engines never change a journey |
 | I-12 | Install an engine | Captain or Co-Captain | An engine file joins the journey | Needs I-24; only code that ships with Avalon runs |
 | I-13 | Ask for a Form | Engine | The Passport receives a question | An engine can ask, never stamp |
-| I-14 | Answer a Form | The person | Yes places a Stamp; no closes the Form | Only a human's yes makes a Stamp |
-| I-15 | Record something you did | The person | A Stamp without being asked | Not in the future; not twice in the same place |
+| I-14 | Answer a Form | The person | Yes places a Stamp; no closes the Form | Only a human's yes makes a Stamp; a quiz needs a pass; an arrival the phone didn't notice is only a report |
+| I-15 | Record something you did | The person | A Stamp without being asked | Marked "Reported by you"; never an approval, a quiz or an arrival; not in the future, not twice |
 | I-16 | Earn Badges and Credentials | Engine | Stamps add up to Badges and levels | Rules live in the Engine, results in the Passport |
 | I-17 | Arrive at a place | The phone | Entering the circle in the time window opens the Form | Location never leaves the phone |
 | I-18 | Grade a quiz | Engine | Pass, fail, or lock and ask the pilot | The answer key stays with the Engine |
@@ -96,7 +96,7 @@ flowchart LR
 | I-20 | Ask a human for permission | Anyone verified, or an agent | A request with a deadline waits in the Inbox | |
 | I-21 | Answer a permission request | Captain or Co-Captain | Granted, rejected with a reason, or expired | Only a person answers, and never after the deadline |
 | I-22 | Carry out an approved action | Ground Crew | Notify, calendar, share or stop sharing a folder, access | Fixed list; approval and access checked again; repeats do nothing |
-| I-23 | Score an airline's trust | Trust Engine | A tier per airline per hub | Always shown with the flight count |
+| I-23 | Score an airline's trust | Trust Engine | A tier per airline per hub | Always shown with the flight count; a Captain's cancellation and "no time or money" count toward nothing |
 | I-24 | Confirm it's you | The person | Drag, then Face ID, Touch ID or passcode signs that exact item | Good once, for two minutes |
 | I-25 | Create an account or sign in | The person | A Jet-Stream account on this device | |
 | I-26 | Seal and send a package | Avalon | One sealed copy per person | The server refuses anything readable |
@@ -115,6 +115,7 @@ flowchart LR
 | I-39 | Confirm a share is gone | Captain or Co-Captain | Says the folder was removed in the storage app | Avalon can't close that share, so it stays listed until then |
 | I-40 | Allow a person's new device | The person | Messages go to that person's new device too | Nothing goes there before the yes; both screens show the same security code |
 | I-41 | Remove one of your devices | The person | A lost phone gets no new messages | Only your own devices; not the one in your hand |
+| I-42 | Settle a promised item | Captain or Co-Captain | Marks something a leg promised as done, or waives it with a reason | The journey arrives only when nothing promised is open; a waiver needs a reason |
 
 ## Planned, not in the code
 

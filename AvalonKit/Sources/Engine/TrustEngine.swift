@@ -13,7 +13,9 @@ import Model
 //
 // Signals per component (spec: Trust Engine):
 //  Credibility      completed legs, outcomes verified by a Stamp, experience; "unclear purpose" rejections count against
-//  Reliability      on-time landings, legs completed vs assigned, authority granted vs rejected
+//  Reliability      on-time landings, legs completed vs abandoned, authority granted vs rejected
+//                   (build 44: a Captain's cancellation, a leg still ahead or under way, and a "resource conflict"
+//                   rejection count toward nothing)
 //  Intimacy         distinct journeys and Captains served
 //  Self-Orientation "no interest" rejections, abandonment (pilot cancellations, after the grace rules); lower is better
 // Overall = (Credibility + Reliability + Intimacy) / 3, reduced by Self-Orientation above its neutral start.
@@ -40,7 +42,7 @@ public enum TrustEngine {
         /// The counts behind one airline's score.
         struct Tally {
             var name = ""
-            var assigned = 0, completed = 0, onTime = 0, verified = 0
+            var completed = 0, onTime = 0, verified = 0
             var granted = 0, rejected = 0, unclear = 0, noInterest = 0
             var journeys = Set<String>(), captains = Set<String>()
             var abandonDates: [Date] = []
@@ -61,7 +63,6 @@ public enum TrustEngine {
                 t.journeys.insert(j.id)
                 t.captains.insert(captain)
                 if let d = bp.departedAt { t.firstFlight = min(t.firstFlight ?? d, d) }
-                if bp.status != .proposed { t.assigned += 1 }
                 if bp.status == .landed || bp.status == .closed {
                     t.completed += 1
                     if let landed = bp.landedAt, let planned = bp.originalEta, landed <= planned.addingTimeInterval(86_400) { t.onTime += 1 }
@@ -70,6 +71,8 @@ public enum TrustEngine {
                 for a in bp.authority ?? [] where a.requestedBy == airline.displayName || a.requestedByAgent {
                     switch a.state {
                     case .granted: t.granted += 1
+                    case .rejected where a.reason == .resourceConflict:
+                        break   // no time or money: nothing against the provider
                     case .rejected:
                         t.rejected += 1
                         if a.reason == .unclearPurpose { t.unclear += 1 }
@@ -93,7 +96,7 @@ public enum TrustEngine {
             let abandoned = countedAbandonments(t.abandonDates, firstFlight: t.firstFlight, now: now, calendar: calendar)
             /// A share between 0 and 1, or a neutral value when there is nothing to count.
             func ratio(_ a: Int, _ b: Int, neutral: Double = 0.5) -> Double { b == 0 ? neutral : Double(a) / Double(b) }
-            let completion = ratio(t.completed, t.assigned)
+            let completion = ratio(t.completed, t.completed + abandoned)
             let credibility = clamp(0.5 * completion + 0.3 * ratio(t.verified, t.completed, neutral: 0.3)
                                     + 0.2 * min(Double(t.completed) / 20, 1) - 0.15 * Double(t.unclear))
             let reliability = clamp(0.5 * ratio(t.onTime, t.completed) + 0.3 * completion

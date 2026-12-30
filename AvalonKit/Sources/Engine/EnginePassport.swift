@@ -26,6 +26,7 @@ public extension EngineRunner {
                                                   questions: rule.quiz.map { $0.draw().map(\.formQuestion) } ?? rule.questions,
                                                   arrival: rule.arrival)
                     request.authorizer = rule.authorizer
+                    request.isQuiz = rule.quiz != nil ? true : nil
                     out.append(request)
                 }
             }
@@ -127,7 +128,9 @@ public extension EngineRunner {
         for engine in engines {
             guard let rules = engine.passport else { continue }
             let rides = bp.engineIds.contains(engine.id)
-            for f in rules.forms ?? [] where applies(f.when) || (f.when == nil && rides) {
+            // Build 44: an approval, a graded quiz and an arrival come from the real thing, never from saying so.
+            for f in rules.forms ?? [] where f.authorizer == nil && f.quiz == nil && f.arrival == nil
+                && (applies(f.when) || (f.when == nil && rides)) {
                 out.append(KnownAction(engineId: engine.id, stampId: f.stamp, title: f.stampTitle ?? f.title))
             }
             for st in rules.stamps ?? [] where applies(st.when) {

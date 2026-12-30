@@ -66,6 +66,7 @@ public extension FlightTower {
         state.journey.boardingPasses[b].authority?[r].note = note
         log(.authorityGranted, actor: EventActor(kind: .member, id: memberId),
             boardingPassId: state.journey.boardingPasses[b].id, reportedAt: now, payload: ["authorityId": id])
+        checkArrival(now: now)
     }
 
     /// A human says no, with one of the three reasons. Only a Captain or Co-Captain.
@@ -86,6 +87,7 @@ public extension FlightTower {
         log(.authorityRejected, actor: EventActor(kind: .member, id: memberId),
             boardingPassId: state.journey.boardingPasses[b].id, reportedAt: now,
             payload: ["authorityId": id, "reason": reason.rawValue])
+        checkArrival(now: now)
     }
 
     /// Refuses an answer after the deadline, and marks the request expired. The schedule does that too, but it may
@@ -103,6 +105,7 @@ public extension FlightTower {
             throw TowerError.invalid("Only a request that hasn't been sent can be discarded")
         }
         state.journey.boardingPasses[b].authority?.remove(at: r)
+        checkArrival(now: clock())
     }
 
     /// The Engine's rule: requests nobody answered by their deadline expire. Returns how many.
@@ -121,6 +124,7 @@ public extension FlightTower {
                 count += 1
             }
         }
+        if count > 0 { checkArrival(now: now) }
         return count
     }
 

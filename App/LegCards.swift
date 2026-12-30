@@ -359,7 +359,7 @@ struct LegCard: View {
 
     private func waypointSection(_ wp: Waypoint, number: Int, forms: [PassportForm]) -> some View {
         let rows = (wp.deliverables ?? []).map { name in (name, receivedStatus(name, waypoint: wp.title)) }
-        let allIn = rows.allSatisfy { $0.1 == .filed || $0.1 == .reviewed }
+        let allIn = rows.allSatisfy { $0.1 == .filed || $0.1 == .reviewed || settled("\(wp.title): \($0.0)") != nil }
         let done = (!rows.isEmpty && allIn) || wp.reachedAt != nil
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -370,7 +370,7 @@ struct LegCard: View {
                     .foregroundStyle(.white.opacity(0.75)).lineLimit(1)
             }
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in deliverableRow(row.0, status: row.1) }
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in deliverableRow(row.0, status: row.1, settled: settled("\(wp.title): \(row.0)")) }
                 ForEach(forms.filter { formBelongs($0, to: wp) }) { form in formRow(form) }
             }
             .padding(.leading, 28)
@@ -404,7 +404,28 @@ struct LegCard: View {
         return received.filter { !expected.contains($0.title.lowercased()) }
     }
 
-    private func deliverableRow(_ name: String, status: DeliverableStatus?) -> some View {
+    /// Build 44: a promised item the Captain marked done or waived.
+    private func settled(_ name: String) -> SettledItem? {
+        pass.settled?.first { $0.title.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    @ViewBuilder private func deliverableRow(_ name: String, status: DeliverableStatus?, settled item: SettledItem? = nil) -> some View {
+        if status == nil, let item = item ?? settled(name) {
+            HStack(spacing: 10) {
+                Image(systemName: item.outcome == .done ? "checkmark.circle.fill" : "minus.circle").foregroundStyle(AvalonPalette.teal).frame(width: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.subheadline)
+                    if let reason = item.reason { Text(reason).font(.caption2).foregroundStyle(.white.opacity(0.6)) }
+                }
+                Spacer(minLength: 6)
+                Text(item.outcome == .done ? "Done" : "Waived").font(.caption.bold()).foregroundStyle(AvalonPalette.teal)
+            }
+        } else {
+            documentRow(name, status: status)
+        }
+    }
+
+    private func documentRow(_ name: String, status: DeliverableStatus?) -> some View {
         HStack(spacing: 10) {
             Image(systemName: status == nil ? "shippingbox" : (status == .filed ? "checkmark.circle.fill" : "tray.and.arrow.down"))
                 .foregroundStyle(status == .filed ? AvalonPalette.teal : .white.opacity(0.8))
@@ -499,7 +520,7 @@ struct ArrivalDetails: View {
 
     private func stateLine(_ spec: ArrivalSpec) -> String {
         if let arrived = form.arrivedAt { return "Your phone noticed you arrive at \(arrived.formatted(date: .omitted, time: .shortened)). Confirm with Sign." }
-        if form.arrivalMissed(legDue: legDue) { return "Arrival not confirmed: the window has closed. You can still confirm with Sign." }
+        if form.arrivalMissed(legDue: legDue) { return "Your phone didn't notice you arrive, and the window has closed. Sign records it as your own report." }
         let within = "within \(spec.radiusMeters) m"
         guard let w = form.arrivalWindow(legDue: legDue) else { return "Set the appointment time to arm the arrival check (\(within))." }
         let range = "\(w.start.formatted(date: .abbreviated, time: .shortened)) to \(w.end.formatted(date: .omitted, time: .shortened))"

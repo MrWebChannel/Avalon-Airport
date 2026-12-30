@@ -1,4 +1,4 @@
-# Domain map v0.14 (builds 1 to 43)
+# Domain map v0.15 (builds 1 to 44)
 
 The things Avalon is made of. **Each box has the same name as its Swift type**, so a box can be searched for in Xcode. The rules behind them are in [domain-model.md](domain-model.md); what happens between them is in the [interaction map](interaction-map.md); which file holds each one is in [code-map.md](code-map.md).
 
@@ -27,6 +27,7 @@ Journey "1" --> "*" TowerMember
 BoardingPass "*" --> "0..1" Flight : flies
 BoardingPass "1" --> "*" Waypoint : each delivers
 BoardingPass "1" --> "*" Deliverable
+BoardingPass "1" --> "*" SettledItem : done or waived
 BoardingPass "1" --> "*" CrewMember
 BoardingPass "1" --> "0..1" WaitingOn : held by
 Journey ..> "*" WaitingAction : worked out
@@ -50,6 +51,7 @@ PassportRules --> "*" CredentialRule
 PassportRequest ..> PassportForm : becomes
 Passport "1" --> "*" PassportForm
 Passport "1" --> "*" PassportStamp
+PassportStamp --> "0..1" StampBasis : rests on
 Passport "1" --> "*" PassportBadge
 Passport "1" --> "*" PassportCredential
 Passport "1" --> "*" ManifestLink
@@ -83,6 +85,7 @@ one leg
 }
 class Waypoint:::core
 class Deliverable:::core
+class SettledItem:::core
 class WaitingOn:::core
 class TowerMember:::core
 class CrewMember:::core
@@ -109,6 +112,7 @@ class PassportRequest:::passport
 class Passport:::passport
 class PassportForm:::passport
 class PassportStamp:::passport
+class StampBasis:::passport
 class PassportBadge:::passport
 class PassportCredential:::passport
 class ManifestLink:::passport

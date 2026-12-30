@@ -182,6 +182,8 @@ show(try tower.requestAction(ActionRequest(type: .addCalendarEvent, params: ["bo
                              boardingPassId: portfolio.id, by: captain.id, message: "Post the final date to my calendar"))
 
 section("16. Arrival and audit trail")
+print("   still open: \(tower.journey.leftToArrive.map { "\($0.leg.code) \($0.item)" }.joined(separator: "; "))")
+for left in tower.journey.leftToArrive { try tower.settle(left.item, on: left.leg.id, as: .done, by: captain.id) }
 print(tower.flightBoardText())
 print("   journey: \(tower.journey.status.rawValue), destination: \(tower.journey.destination.status.rawValue)")
 print("   events: \(tower.events.count), chain intact: \(tower.state.log.verify() == nil)")

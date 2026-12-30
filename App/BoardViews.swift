@@ -1,7 +1,7 @@
 // Map
 // Does: The flight board, one leg's details, adding crew, changing a status, and the list of stops.
-// Domain: BoardingPass, CrewMember, StatusChange, Destination
-// Interactions: I-07, I-08, I-10, I-19
+// Domain: BoardingPass, CrewMember, StatusChange, Destination, SettledItem
+// Interactions: I-07, I-08, I-10, I-19, I-42
 
 import SwiftUI
 import Model
@@ -137,6 +137,7 @@ struct BoardingPassDetailView: View {
                 }
 
                 let docs = journey.deliverables.filter { $0.boardingPassId == bp.id }
+                PromisedSection(leg: bp)
                 if !docs.isEmpty {
                     Section("Deliverables") {
                         ForEach(docs) { d in LabeledContent(d.title, value: d.status.rawValue) }
@@ -172,6 +173,53 @@ struct BoardingPassDetailView: View {
         } else {
             NoJourneyView()
         }
+    }
+}
+
+/// Build 44: what a leg promised that isn't there yet. The Captain marks it done, or waives it with a reason.
+struct PromisedSection: View {
+    @Environment(AppModel.self) private var model
+    let leg: BoardingPass
+    @State private var waiving: String?
+    @State private var reason = ""
+
+    var body: some View {
+        let left = model.journey?.outstanding(on: leg) ?? []
+        let settled = leg.settled ?? []
+        if !left.isEmpty || !settled.isEmpty {
+            Section {
+                ForEach(left, id: \.self) { item in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(item)
+                        HStack {
+                            Button("Done") { settle(item, .done, nil) }.buttonStyle(.borderedProminent)
+                            Button("Not needed") { reason = ""; waiving = item }.buttonStyle(.bordered)
+                        }
+                        .font(.caption.bold())
+                    }
+                }
+                ForEach(settled, id: \.self) { s in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(s.title, systemImage: s.outcome == .done ? "checkmark.circle.fill" : "minus.circle")
+                        NameLine(name: s.by, text: "\(s.outcome == .done ? "Done" : "Waived") by \(s.by)\(s.reason.map { ": \($0)" } ?? "")", size: 18)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("Promised")
+            } footer: {
+                if !left.isEmpty { Text("A document counts by itself once you file it under the same name. The journey arrives when nothing is left here.") }
+            }
+            .alert("Why isn't it needed?", isPresented: Binding(get: { waiving != nil }, set: { if !$0 { waiving = nil } })) {
+                TextField("Reason", text: $reason)
+                Button("Waive") { if let waiving { settle(waiving, .waived, reason) } }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
+    }
+
+    private func settle(_ item: String, _ outcome: SettledItem.Outcome, _ why: String?) {
+        model.perform { t in try t.settle(item, on: leg.id, as: outcome, reason: why, by: model.actingMemberId) }
     }
 }
 

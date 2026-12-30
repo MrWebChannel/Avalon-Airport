@@ -101,7 +101,7 @@ struct AuthorityRow: View {
         switch request.state {
         case .requested:
             HStack {
-                Button("Grant") { act("Granted") { try $0.grantAuthority(request.id, by: model.actingMemberId) } }
+                Button("Grant") { if let tower { model.grantAuthority(request, on: tower, leg: pass) } }
                     .buttonStyle(.borderedProminent).tint(AvalonPalette.teal)
                 Button("Reject", role: .destructive) { rejecting = true }
                     .buttonStyle(.bordered)

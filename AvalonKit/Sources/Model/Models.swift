@@ -1,6 +1,6 @@
 // Map
 // Does: The domain model: hubs, airports, airlines, flights, journeys, legs, people, proposals and records.
-// Domain: Hub, Airport, Airline, Flight, FlightWaypoint, HubPackage, JourneyTemplate, JourneyStep, Journey, BoardingPass, Waypoint, Deliverable, WaitingOn, Destination, TowerMember, CrewMember, BusinessContact, BusinessAddress, Credential, StorageGrant, Connector, Repository, Proposal, StatusChange, DeliverableNotice, ActionRequest, ActionRecord, Finding, AtlasEntry, EngineDescriptor
+// Domain: Hub, Airport, Airline, Flight, FlightWaypoint, HubPackage, JourneyTemplate, JourneyStep, Journey, BoardingPass, Waypoint, Deliverable, WaitingOn, Destination, TowerMember, CrewMember, BusinessContact, BusinessAddress, Credential, StorageGrant, Connector, Repository, Proposal, StatusChange, DeliverableNotice, ActionRequest, ActionRecord, Finding, AtlasEntry, EngineDescriptor, SettledItem
 // Interactions: none
 
 import Foundation
@@ -459,6 +459,8 @@ public struct BoardingPass: Codable, Identifiable, Hashable, Sendable {
     public var expectedDeliverables: [String]?
     /// Build 31: authority requests for moves on this leg (see Authority.swift).
     public var authority: [AuthorityRequest]?
+    /// Build 44: promised items the Captain marked done or waived, because no filed document stands for them.
+    public var settled: [SettledItem]?
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
     public init(id: String, code: String, title: String, kind: BoardingKind, flightId: String? = nil, airlineId: String? = nil, status: FlightStatus, originalEta: Date? = nil, eta: Date? = nil, departedAt: Date? = nil, landedAt: Date? = nil, lastContactAt: Date? = nil, dependsOn: [String], crewIds: [String], waypoints: [Waypoint], waitingOn: WaitingOn? = nil, deliverableIds: [String], engineIds: [String], expectedDeliverables: [String]? = nil) {
@@ -483,6 +485,54 @@ public extension BoardingPass {
     var outline: BoardingPass {
         BoardingPass(id: id, code: code, title: code, kind: .flight, status: status, eta: eta,
                      dependsOn: [], crewIds: [], waypoints: [], deliverableIds: [], engineIds: [])
+    }
+}
+
+/// Build 44: how a promised item was settled without a filed document.
+public struct SettledItem: Codable, Hashable, Sendable {
+    /// Done, or not needed after all.
+    public enum Outcome: String, Codable, Sendable { case done, waived }
+    public var title: String
+    public var outcome: Outcome
+    /// Why. Always there for a waiver.
+    public var reason: String?
+    /// The member who decided.
+    public var by: String
+    public var at: Date
+
+    public init(title: String, outcome: Outcome, reason: String? = nil, by: String, at: Date) {
+        self.title = title; self.outcome = outcome; self.reason = reason; self.by = by; self.at = at
+    }
+}
+
+public extension Journey {
+    /// Build 44: what a leg promised that is neither filed nor settled. A cancelled leg owes nothing.
+    func outstanding(on bp: BoardingPass) -> [String] {
+        guard bp.status != .cancelled else { return [] }
+        var have = Set((bp.settled ?? []).map { $0.title.lowercased() })
+        for d in deliverables where d.boardingPassId == bp.id && d.status == .filed { have.insert(d.title.lowercased()) }
+        return (bp.expectedDeliverables ?? []).filter { !have.contains($0.lowercased()) }
+    }
+
+    /// Build 44: what still keeps this journey from arriving, once its legs have landed, in words.
+    var leftToArrive: [(leg: BoardingPass, item: String)] {
+        var left: [(leg: BoardingPass, item: String)] = []
+        for bp in boardingPasses where bp.status != .cancelled {
+            let toFile = deliverables.filter { $0.boardingPassId == bp.id && $0.status != .filed }
+            let arriving = Set(toFile.map { $0.title.lowercased() })
+            for item in outstanding(on: bp) where !arriving.contains(item.lowercased()) { left.append((bp, item)) }
+            for document in toFile { left.append((bp, "File \(document.title)")) }
+            for request in bp.authority ?? [] where request.state == .requested || request.state == .initiated {
+                left.append((bp, "Answer: \(request.title)"))
+            }
+        }
+        return left
+    }
+
+    /// True when every leg that wasn't cancelled has landed.
+    var allLegsLanded: Bool {
+        let counted = boardingPasses.filter { $0.status != .cancelled }
+        return !counted.isEmpty && counted.allSatisfy { $0.status == .landed || $0.status == .closed }
     }
 }
 
