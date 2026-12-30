@@ -78,6 +78,9 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | I-37 | Track a document | `markDeliverable` | [AvalonKit/Sources/Engine/FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) |
 | I-38 | Take access away | `revokeCredential` | [AvalonKit/Sources/Engine/FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) |
 | I-39 | Confirm a share is gone | `confirmShareRemoved` | [AvalonKit/Sources/Engine/FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) |
+| I-40 | Allow a person's new device | `allowNew` | [AvalonKit/Sources/JetStream/DeviceTrust.swift](../AvalonKit/Sources/JetStream/DeviceTrust.swift) |
+| I-40 | Allow a person's new device | `allowDevices` | [App/JetStream.swift](../App/JetStream.swift) |
+| I-41 | Remove one of your devices | `removeDevice` | [App/JetStream.swift](../App/JetStream.swift) |
 
 ## From a domain object to the code
 
@@ -105,6 +108,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | `DeliverableNotice` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | ProviderView.swift |
 | `Destination` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | JourneyVisuals.swift, BoardViews.swift |
 | `DeviceKey` | [AvalonKit/Sources/JetStream/SealedPackage.swift](../AvalonKit/Sources/JetStream/SealedPackage.swift) | JetStream.swift |
+| `DeviceTrust` | [AvalonKit/Sources/JetStream/DeviceTrust.swift](../AvalonKit/Sources/JetStream/DeviceTrust.swift) | JetStream.swift |
 | `DraftAction` | [AvalonKit/Sources/Model/FlightDraft.swift](../AvalonKit/Sources/Model/FlightDraft.swift) | FlightBuilderEditors.swift, FlightBuilderView.swift |
 | `DraftWaypoint` | [AvalonKit/Sources/Model/FlightDraft.swift](../AvalonKit/Sources/Model/FlightDraft.swift) | FlightBuilderView.swift |
 | `EngineDescriptor` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | DefaultEngines.swift, EngineRunner.swift, EngineTrust.swift, FlightTower.swift, SampleCatalog.swift, EngineFile.swift, PassportModel.swift |
@@ -190,6 +194,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 
 | File | What it does | Interactions |
 |---|---|---|
+| [DeviceTrust.swift](../AvalonKit/Sources/JetStream/DeviceTrust.swift) | Which of a person's devices get my messages. A new one waits until I allow it. | I-26, I-40 |
 | [JetStream.swift](../AvalonKit/Sources/JetStream/JetStream.swift) | One message package: what kind it is and what it carries. | I-26, I-27 |
 | [LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | The rules of Lounges: who may invite, join, speak or remove, and what an arriving package may change. | I-27, I-28, I-29, I-30, I-32, I-33 |
 | [SealedPackage.swift](../AvalonKit/Sources/JetStream/SealedPackage.swift) | Seals each message so only the recipient's devices can open it. | I-26, I-27 |
@@ -267,10 +272,10 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | [HubViews.swift](../App/HubViews.swift) | The Hub tab: providers, hubs, airports, airlines and flights, and where hub files are managed. | I-05, I-06 |
 | [HumanCheck.swift](../App/HumanCheck.swift) | The "Confirm it's you" screen: drag the item, then Face ID, Touch ID or passcode signs it. | I-24 |
 | [InstrumentsModel.swift](../App/InstrumentsModel.swift) | The Altitude screen: how complex the journey is, its dials, and plain advisories. | I-19 |
-| [JetStream.swift](../App/JetStream.swift) | Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages. | I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33 |
+| [JetStream.swift](../App/JetStream.swift) | Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages. | I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41 |
 | [JourneyScreens.swift](../App/JourneyScreens.swift) | The different pictures of a journey, and the departures board. | I-19 |
 | [LegCards.swift](../App/LegCards.swift) | The Route picture with a card for each leg: status, who it waits on, what it delivers, and Forms to sign. | I-14, I-19 |
-| [LoungeViews.swift](../App/LoungeViews.swift) | The Lounge tab: the list of Lounges, invitations, the conversation, the people, and inviting. | I-28, I-29, I-30, I-31, I-32, I-33 |
+| [LoungeViews.swift](../App/LoungeViews.swift) | The Lounge tab: the list of Lounges, invitations, the conversation, the people, and inviting. | I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41 |
 | [NamePictures.swift](../App/NamePictures.swift) | The small picture next to every name: a photo when there is one, otherwise initials or an icon. | - |
 | [OnboardingView.swift](../App/OnboardingView.swift) | First-run setup: create an account or sign in. | I-25 |
 | [OrbitScreen.swift](../App/OrbitScreen.swift) | The Orbit screen: every waiting action, on the ring of whoever must act next. | I-19 |
@@ -279,6 +284,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | [ProviderMap.swift](../App/ProviderMap.swift) | The Stops map: a pin for each leg whose airline has a public address. | I-19 |
 | [ProviderView.swift](../App/ProviderView.swift) | Provider mode: an airline's crew reads the snapshot a Captain sent and sends an update back. | I-09, I-37 |
 | [QuizModel.swift](../App/QuizModel.swift) | Quizzes on live journeys: checks answers, holds the leg after too many fails, and lets the pilot reset. | I-18 |
+| [SavedFile.swift](../App/SavedFile.swift) | Reads and writes this app's files on the device so that a damaged or locked file is never overwritten. | - |
 | [Services.swift](../App/Services.swift) | Connects Avalon to the iPhone's Files, Calendar and Notifications. | I-22 |
 | [SplashView.swift](../App/SplashView.swift) | The opening screen, with the build number. | - |
 | [Tank.swift](../App/Tank.swift) | Tank: the Captain's private budget for a journey. Never shared or sent. | I-19 |

@@ -31,7 +31,7 @@ final class TankStore {
     private let url = URL.documentsDirectory.appending(path: "avalon-tank.json")
 
     init() {
-        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([String: TankBudget].self, from: data) {
+        if let saved = SavedFile.loadJSON([String: TankBudget].self, from: url) {
             budgets = saved
         }
     }
@@ -53,7 +53,7 @@ final class TankStore {
 
     private func persist() {
         // Complete file protection: readable only while the device is unlocked.
-        if let data = try? JSONEncoder().encode(budgets) { try? data.write(to: url, options: [.atomic, .completeFileProtection]) }
+        try? SavedFile.writeJSON(budgets, to: url, options: .completeFileProtection)
     }
 
     /// The Tank dial's reading.

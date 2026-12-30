@@ -353,12 +353,12 @@ final class AppModel {
                 added = true
             }
         }
-        if added, let data = try? JSONEncoder().encode(atlasEntries) { try? data.write(to: atlasURL, options: .atomic) }
+        if added { try? SavedFile.writeJSON(atlasEntries, to: atlasURL) }
     }
 
     /// Writes the provider-mode snapshots to disk.
     private func saveSnapshots() {
-        if let data = try? JSONEncoder().encode(providerSnapshots) { try? data.write(to: snapshotsURL, options: .atomic) }
+        try? SavedFile.writeJSON(providerSnapshots, to: snapshotsURL)
     }
 
     /// Reads everything saved on this device at launch, upgrading files from older builds.
@@ -367,12 +367,17 @@ final class AppModel {
         // Move a build 8 journey into the journeys folder.
         if let data = try? Data(contentsOf: legacyTowerURL), let t = try? FlightTower.load(data, services: services) {
             save(t)
-            try? fm.removeItem(at: legacyTowerURL)
+            // The old file goes only once the new one opens.
+            if let data = try? Data(contentsOf: towerURL(t.journey.id)), (try? FlightTower.load(data, services: services)) != nil {
+                try? fm.removeItem(at: legacyTowerURL)
+            }
         }
         let urls = (try? fm.contentsOfDirectory(at: towersFolder, includingPropertiesForKeys: nil)) ?? []
         towers = urls.filter { $0.pathExtension == "json" }
             .compactMap { url in (try? Data(contentsOf: url)).flatMap { try? FlightTower.load($0, services: services) } }
             .sorted { $0.journey.createdAt < $1.journey.createdAt }
+        let unread = urls.filter { $0.pathExtension == "json" }.count - towers.count
+        if unread > 0 { errorMessage = "\(unread) saved journey\(unread == 1 ? "" : "s") couldn't be opened. Nothing was deleted; the files are still on this device." }
         // Build 24: journeys started earlier get the deliverables their waypoints were meant to deliver.
         let packages = hubs.files.flatMap(\.packages) + SampleCatalog.packages
         for tower in towers { tower.backfillExpectedDeliverables(from: packages) }
@@ -381,13 +386,12 @@ final class AppModel {
             selectedJourneyId = t.journey.id
             actingMemberId = t.captain?.id ?? ""
         }
-        if let data = try? Data(contentsOf: atlasURL), let saved = try? JSONDecoder().decode([AtlasEntry].self, from: data) {
+        if let saved = SavedFile.loadJSON([AtlasEntry].self, from: atlasURL) {
             atlasEntries = saved
         }
         harvestAtlas()
         loadPassport()
-        if let data = try? Data(contentsOf: snapshotsURL),
-           let list = try? Manifest.savedList(from: data) {
+        if let list = SavedFile.load(snapshotsURL, Manifest.savedList(from:)) {
             providerSnapshots = list
         }
     }

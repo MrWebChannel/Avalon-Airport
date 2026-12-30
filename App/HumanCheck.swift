@@ -76,7 +76,7 @@ enum HumanKey {
                                                            [.privateKeyUsage, .userPresence], nil),
               let key = try? SecureEnclave.P256.Signing.PrivateKey(accessControl: access, authenticationContext: context)
         else { throw Problem.noPasscode }
-        Keychain.save(key.dataRepresentation, account: account)
+        try Keychain.store(key.dataRepresentation, account: account)
         return key
     }
 
@@ -84,7 +84,8 @@ enum HumanKey {
     private static func signInEnclave(_ request: HumanRequest) throws -> Signed {
         let context = LAContext()
         context.localizedReason = request.item
-        let key = try enclaveKey(context) ?? createEnclaveKey(context)
+        // A key that is there but can't be read right now isn't replaced.
+        let key = try Keychain.read(account: account) == nil ? createEnclaveKey(context) : enclaveKey(context) ?? createEnclaveKey(context)
         do {
             let proof = try HumanProof.make(for: request) { try key.signature(for: $0).derRepresentation }
             return (proof, key.publicKey.x963Representation)
@@ -109,7 +110,7 @@ enum HumanKey {
             _ = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: request.item)
         } catch { throw Problem.notConfirmed }
         let key = simulatorKey() ?? P256.Signing.PrivateKey()
-        Keychain.save(key.rawRepresentation, account: account)
+        try Keychain.store(key.rawRepresentation, account: account)
         let proof = try HumanProof.make(for: request) { try key.signature(for: $0).derRepresentation }
         return (proof, key.publicKey.x963Representation)
     }

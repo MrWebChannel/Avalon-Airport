@@ -193,12 +193,12 @@ final class HubLibrary {
     /// Writes the hub files, pins and approved flights to disk.
     private func save() {
         let store = Store(files: files, pinned: pinned, removedBuiltIns: Array(removedBuiltIns), approved: approved)
-        if let data = try? JSONEncoder().encode(store) { try? data.write(to: fileURL, options: .atomic) }
+        try? SavedFile.writeJSON(store, to: fileURL)
     }
 
     /// Reads them back at launch.
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL), let store = try? JSONDecoder().decode(Store.self, from: data) else { return }
+        guard let store = SavedFile.loadJSON(Store.self, from: fileURL) else { return }
         files = store.files
         pinned = store.pinned
         removedBuiltIns = Set(store.removedBuiltIns)

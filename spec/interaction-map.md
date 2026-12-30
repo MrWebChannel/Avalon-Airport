@@ -1,4 +1,4 @@
-# Interaction map v0.13 (builds 1 to 42)
+# Interaction map v0.14 (builds 1 to 43)
 
 Who does what with whom, as built. **Every interaction has a number that never changes.** The same number is in the code, on the function that carries it out:
 
@@ -64,6 +64,7 @@ flowchart LR
   JET -- I-27 check and open --> LNG
   LNG -- I-28 open, I-29 invite, I-31 talk, I-32 leave or remove --> OTH
   OTH -- I-30 join or decline, I-33 suggest --> LNG
+  ME -- I-40 allow a new device, I-41 remove my device --> LNG
   WATCH -. I-34 sign on the watch, pairing planned .-> PAS
   TWR -- I-35 summary --> WID
   TWR -. I-36 demo journeys until sync .-> TV
@@ -99,7 +100,7 @@ flowchart LR
 | I-24 | Confirm it's you | The person | Drag, then Face ID, Touch ID or passcode signs that exact item | Good once, for two minutes |
 | I-25 | Create an account or sign in | The person | A Jet-Stream account on this device | |
 | I-26 | Seal and send a package | Avalon | One sealed copy per person | The server refuses anything readable |
-| I-27 | Check for packages and open them | Avalon | Opens what was sealed for this device | Changed or unknown packages do nothing |
+| I-27 | Check for packages and open them | Avalon | Opens what was sealed for this device | Changed, repeated or unknown packages do nothing; each of your devices gets its own copy |
 | I-28 | Open a Lounge | Captain | A named conversation, usually for a journey | |
 | I-29 | Invite someone to a Lounge | Captain or Co-Captain | One person, by exact @username | Needs I-24 |
 | I-30 | Join, decline or block | The person invited | Until they join their device gets only who asks, for which Lounge, as what, and how many are in it | Joining needs I-24 for that exact invitation and role; the inviter's @username is checked |
@@ -112,6 +113,8 @@ flowchart LR
 | I-37 | Track a document | Airline crew; Captain | Sent, received, reviewed, filed | Avalon never holds the file |
 | I-38 | Take access away | Captain or Co-Captain | Ends a Credential and every folder under it | Never waits for a confirmation; what they sent and is still waiting is stopped |
 | I-39 | Confirm a share is gone | Captain or Co-Captain | Says the folder was removed in the storage app | Avalon can't close that share, so it stays listed until then |
+| I-40 | Allow a person's new device | The person | Messages go to that person's new device too | Nothing goes there before the yes; both screens show the same security code |
+| I-41 | Remove one of your devices | The person | A lost phone gets no new messages | Only your own devices; not the one in your hand |
 
 ## Planned, not in the code
 

@@ -205,14 +205,14 @@ extension AppModel {
 
     /// Writes the Passport to this device.
     func savePassport() {
-        do { try passport.save().write(to: passportURL, options: .atomic) } catch {
+        do { try SavedFile.write(try passport.save(), to: passportURL) } catch {
             errorMessage = "Passport save failed: \(error.localizedDescription)"
         }
     }
 
     /// Reads the Passport at launch.
     func loadPassport() {
-        if let data = try? Data(contentsOf: passportURL), let saved = try? Passport.load(data) { passport = saved }
+        if let saved = SavedFile.load(passportURL, Passport.load) { passport = saved }
     }
 }
 

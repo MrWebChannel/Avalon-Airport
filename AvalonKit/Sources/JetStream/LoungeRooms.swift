@@ -180,6 +180,8 @@ public struct LoungeBook: Codable, Hashable, Sendable {
     public private(set) var blocked: [LoungeMember] = []
     /// Build 42: what still has to be sent, for instance a removal made while offline.
     public private(set) var notices: [LoungeNotice]?
+    /// Build 43: packages already applied, so the same one can't be used twice.
+    public private(set) var applied: [String]?
 
     public static let maxMembers = 50
     static let maxPendingPerSender = 3
@@ -239,6 +241,17 @@ public struct LoungeBook: Codable, Hashable, Sendable {
             Self.end(room.member(memberId)?.key ?? memberId, in: &room)
             room.members.removeAll { $0.id == memberId }
         }
+    }
+
+    /// False when this exact package was applied before. Packages from before build 43 carry no id.
+    public func isNew(_ package: JetStreamPackage, from sender: String) -> Bool {
+        package.packageId.map { !(applied ?? []).contains("\(sender)/\($0.prefix(64))") } ?? true
+    }
+
+    /// Remembers a package as applied.
+    public mutating func remember(_ package: JetStreamPackage, from sender: String) {
+        guard let id = package.packageId else { return }
+        applied = Array(((applied ?? []) + ["\(sender)/\(id.prefix(64))"]).suffix(5_000))
     }
 
     /// Remembers something the others must be told.

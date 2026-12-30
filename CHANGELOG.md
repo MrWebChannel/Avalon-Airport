@@ -2,6 +2,20 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 43 · 2026-12-29 · Claude
+
+Accounts, devices and delivery. Codex findings 3, 7, 8, 9, 10 and 19.
+- **Needs a database change first:** `spec/supabase/build-43-device-receipts.sql`, with the owner's yes. Without it this build can't receive messages. Builds 36 to 42 keep working after it.
+- **A contact's new device gets nothing until you allow it.** The Lounge's people list shows it with a security code to compare. Messages keep going to the devices you know.
+- **Your devices** (Lounges, bottom) lists where your account is signed in. Remove a lost phone there.
+- **iPhone and iPad on one account both get every message.**
+- **"Delivered" means accepted and saved** on their device. A copied or replayed message does nothing.
+- **Signing out drops whatever was still on its way,** so nothing lands in the next account's conversation.
+- **Files and keys are handled carefully:** a file that can't be read is copied aside, never overwritten; a locked one is left alone; old conversations move only to the account that wrote them; a device key is replaced only when it is really gone.
+- The server, not the sender, sets a message's time and first status.
+- Core 0.22.0, schema 0.14.
+- **Test:** sign in to one account on two devices and send it a message from another account: both get it. Then sign in that other account on a new device: the first account sees "New device, not allowed yet" in the people list.
+
 ## Build 42 · 2026-12-29 · Claude
 
 Lounge membership, and a picture next to every name. Codex findings 2, 4, 5, 6, 31, 32 and 34.

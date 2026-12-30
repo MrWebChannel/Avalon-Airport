@@ -43,11 +43,14 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
     /// Build 37: for membership packages only.
     public var room: LoungeCard?
     public var member: LoungeMember?
+    /// Build 43: this package's own number, sealed inside it, so a copy of it is recognized.
+    public var packageId: String?
 
     public init(kind: JetStreamKind, thread: String, threadTitle: String? = nil,
                 fromName: String, text: String, sentAt: Date) {
         self.kind = kind; self.thread = thread; self.threadTitle = threadTitle
         self.fromName = fromName; self.text = text; self.sentAt = sentAt
+        packageId = UUID().uuidString
     }
 
     /// Jet-Stream rejects anything over 256 KB.

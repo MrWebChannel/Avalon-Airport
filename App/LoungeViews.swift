@@ -1,7 +1,7 @@
 // Map
 // Does: The Lounge tab: the list of Lounges, invitations, the conversation, the people, and inviting.
 // Domain: LoungeRoom, LoungeMember, LoungeSuggestion
-// Interactions: I-28, I-29, I-30, I-31, I-32, I-33
+// Interactions: I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41
 
 import SwiftUI
 import Model
@@ -186,6 +186,7 @@ struct LoungeListView: View {
                 }
                 if !jet.myKeys.isEmpty {
                     LabeledContent("Your security code", value: JetStreamSeal.securityCode(for: jet.myKeys))
+                    NavigationLink("Your devices") { MyDevicesView() }
                 }
                 if let last = jet.lastCheck {
                     LabeledContent("Last checked") { Text(last, format: .dateTime.hour().minute().second()) }
@@ -552,6 +553,42 @@ struct EarlierMessagesView: View {
     }
 }
 
+/// Build 43: the devices signed in to this account. A lost one can be removed.
+struct MyDevicesView: View {
+    @Environment(JetStream.self) private var jet
+    @State private var removing: MyDevice?
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(jet.myDevices) { device in
+                    HStack {
+                        Image(systemName: device.isThis ? "iphone" : "laptopcomputer.and.iphone").accessibilityHidden(true)
+                        VStack(alignment: .leading) {
+                            Text(device.isThis ? "This device" : "Another device").bold()
+                            Text("Code \(JetStreamSeal.securityCode(for: [device.id]))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            if let since = device.since {
+                                Text("Since \(since.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if !device.isThis { Button("Remove", role: .destructive) { removing = device }.buttonStyle(.borderless) }
+                    }
+                }
+            } footer: {
+                Text("Every device here can read messages sent to you from now on. Remove one you lost or sold, and change your password too, because it may still be signed in.")
+            }
+        }
+        .navigationTitle("Your devices")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await jet.loadMyDevices() }
+        .confirmationDialog("Remove this device? It gets no new messages.", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { device in
+            Button("Remove", role: .destructive) { Task { await jet.removeDevice(device) } }
+        }
+    }
+}
+
 // MARK: People in a Lounge
 
 /// Who is in this Lounge, their security codes, and leaving or closing it.
@@ -560,6 +597,8 @@ struct LoungePeopleView: View {
     @Environment(\.dismiss) private var dismiss
     let roomId: String
     @State private var confirmLeave = false
+    /// Whose new device is about to be allowed.
+    @State private var allowing: LoungeMember?
 
     var body: some View {
         NavigationStack {
@@ -576,9 +615,14 @@ struct LoungePeopleView: View {
                         LoungeAvatar(person, size: 38)
                         VStack(alignment: .leading, spacing: 2) {
                             LoungePersonLabel(member: person, isMe: person.id == me)
-                            if let keys = person.id == me ? jet.myKeys : jet.knownKeys[person.id], !keys.isEmpty {
+                            let keys = person.id == me ? jet.myKeys : jet.keys(of: person.id)
+                            if !keys.isEmpty {
                                 Text("Security code \(JetStreamSeal.securityCode(for: keys))")
                                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                            if person.id != me, jet.trust.waiting[person.id] != nil {
+                                Label("New device, not allowed yet", systemImage: "key.horizontal").font(.caption).foregroundStyle(.orange)
+                                Button("Allow the new device") { allowing = person }.font(.caption).buttonStyle(.bordered)
                             }
                         }
                         Spacer()
@@ -627,6 +671,12 @@ struct LoungePeopleView: View {
         .navigationTitle("People")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        .alert("Allow the new device?", isPresented: Binding(get: { allowing != nil }, set: { if !$0 { allowing = nil } }), presenting: allowing) { person in
+            Button("Allow") { Task { await jet.allowDevices(of: person) } }
+            Button("Not now", role: .cancel) {}
+        } message: { person in
+            Text("Call \(person.shownName) or ask in person. Their screen should show the same security code: \(JetStreamSeal.securityCode(for: jet.keys(of: person.id))). If it doesn't, someone may be pretending to be them.")
+        }
         .confirmationDialog(room.hostId == me ? "Close it for everyone? The conversation becomes read only." : "Leave? You keep what was said, read only.",
                             isPresented: $confirmLeave, titleVisibility: .visible) {
             Button(room.hostId == me ? "Close the Lounge" : "Leave", role: .destructive) { Task { await jet.leave(roomId); dismiss() } }

@@ -1,7 +1,7 @@
 // Map
 // Does: Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages.
-// Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, LoungeNotice, DeviceKey
-// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33
+// Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, LoungeNotice, DeviceKey, DeviceTrust
+// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41
 
 import Foundation
 import Observation
@@ -27,10 +27,13 @@ enum JetStreamConfig {
 enum JetStreamError: LocalizedError {
     case notSignedIn
     case server(String)
+    /// Build 43: someone signed out or switched accounts while this was on its way, so its result is dropped.
+    case accountChanged
     var errorDescription: String? {
         switch self {
         case .notSignedIn: return "Sign in to Jet-Stream first"
         case .server(let message): return message
+        case .accountChanged: return "You signed out before this finished, so nothing was changed."
         }
     }
 }
@@ -73,8 +76,10 @@ final class JetStream {
     private(set) var session: Session?
     /// Build 37: this account's Lounges, invitations and blocked people (rules in AvalonKit, LoungeRooms.swift).
     private(set) var book = LoungeBook()
-    /// The device keys seen per person (build 36). A change is pointed out, since it could be a swapped key.
-    private(set) var knownKeys: [String: [String]] = [:]
+    /// Which devices I accept per person (build 43). A new one gets nothing until I allow it.
+    private(set) var trust = DeviceTrust()
+    /// The devices signed in to my own account.
+    private(set) var myDevices: [MyDevice] = []
     /// The Lounge on screen, so its messages don't count as unread.
     var openRoomId: String?
     private(set) var messages: [LoungeChatMessage] = []
@@ -95,6 +100,10 @@ final class JetStream {
 
     private var checking = false
     private var sendingNotices = false
+    /// Build 43: goes up whenever the account changes. Work begun under an older number stops.
+    private var epoch = 0
+    /// One renewal of the sign-in at a time.
+    private var renewing: Task<String, Error>?
     /// Build 36: this device's sealing key for the signed-in account, and all of that account's device keys.
     private var deviceKey: DeviceKey?
     private(set) var myKeys: [String] = []
@@ -209,10 +218,18 @@ final class JetStream {
     /// Signs out. The Lounges and the sealing key stay on the device for the next sign-in.
     func signOut() {
         session = nil
-        deviceKey = nil; keyPublished = false; nameLoaded = false; myKeys = []; unopenable = []   // the key itself stays in the Keychain
-        book = LoungeBook(); messages = []; knownKeys = [:]; openRoomId = nil   // still on the device, for this account's next sign-in
+        newEpoch()
+        book = LoungeBook(); messages = []; trust = DeviceTrust(); openRoomId = nil   // still on the device, for this account's next sign-in
         Keychain.delete(account: sessionAccount)
         setProfilePhoto(nil)
+    }
+
+    /// Nothing started before this may change anything after it.
+    private func newEpoch() {
+        epoch += 1
+        checking = false; sendingNotices = false
+        renewing?.cancel(); renewing = nil
+        deviceKey = nil; keyPublished = false; nameLoaded = false; myKeys = []; myDevices = []; unopenable = []   // the key itself stays in the Keychain
     }
 
     /// Takes over a new session from the server's answer.
@@ -220,6 +237,7 @@ final class JetStream {
         guard let access = reply.access_token, let refresh = reply.refresh_token, let user = reply.user else {
             throw JetStreamError.server("Jet-Stream did not return a session")
         }
+        if session?.userId != user.id { newEpoch() }
         let name = user.user_metadata?.display_name ?? fallbackName ?? session?.displayName ?? user.email ?? "Me"
         session = Session(accessToken: access, refreshToken: refresh,
                           expiresAt: Date().addingTimeInterval(reply.expires_in ?? 3600),
@@ -246,11 +264,17 @@ final class JetStream {
     private func readyKey() async throws -> DeviceKey {
         guard let me = myId else { throw JetStreamError.notSignedIn }
         let account = "device-key-\(me)"
-        let key = deviceKey ?? Keychain.load(account: account).flatMap { try? DeviceKey(data: $0) } ?? DeviceKey()
-        if deviceKey == nil {
-            Keychain.save(key.data, account: account)
-            deviceKey = key
+        let key: DeviceKey
+        if let deviceKey { key = deviceKey }
+        else if let saved = try Keychain.read(account: account) {
+            // A failed read throws above. Only a key that is really gone is replaced, or messages waiting for it are lost.
+            key = try DeviceKey(data: saved)
+        } else {
+            key = DeviceKey()
+            try Keychain.store(key.data, account: account)
+            guard try Keychain.read(account: account) == key.data else { throw Keychain.Failure(status: errSecIO) }
         }
+        deviceKey = key
         if !keyPublished {
             let mine = try await publishedKeys(of: [me])[me] ?? []
             if !mine.contains(key.publicKey) {
@@ -272,13 +296,56 @@ final class JetStream {
             .mapValues { $0.map(\.public_key) }
     }
 
-    /// Remembers a person's keys and says so when they changed.
-    private func noteKeys(_ keys: [String], for id: String) {
-        guard !keys.isEmpty, Set(knownKeys[id] ?? []) != Set(keys) else { return }
-        if let known = knownKeys[id], !Set(keys).subtracting(known).isEmpty, let name = personName(id) {
-            noticeMessage = "\(name) is using a new device. If you didn't expect that, compare security codes in the Lounge's people list."
+    /// The devices to use for a person, out of the ones the server lists. A new one is set aside and pointed out.
+    private func usableKeys(_ listed: [String], for id: String) -> [String] {
+        let result = trust.use(listed, for: id)
+        if result.isNew, let name = personName(id) {
+            noticeMessage = "\(name) has a new device. It gets no messages until you allow it in the Lounge's people list."
         }
-        knownKeys[id] = keys
+        return result.keys
+    }
+
+    /// Every key this person has now, accepted or waiting, for comparing security codes.
+    func keys(of person: String) -> [String] { (trust.allowed[person] ?? []) + (trust.waiting[person] ?? []) }
+
+    /// Allows a person's new device. What they missed since isn't sent again.
+    /// Interaction I-40: Allow a person's new device.
+    func allowDevices(of person: LoungeMember) async {
+        do {
+            let listed = try await publishedKeys(of: [person.id])[person.id] ?? []
+            // Only what was on screen: something that appeared since needs its own yes.
+            guard Set(listed).isSubset(of: Set(keys(of: person.id))) else {
+                _ = usableKeys(listed, for: person.id)
+                errorMessage = "\(person.shownName)'s devices just changed. Compare the new security code first."
+                return
+            }
+            trust.allowNew(for: person.id, listed: listed)
+            unopenable = []   // messages from the new device can be read now
+            saveStore()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    /// Reads the devices signed in to this account.
+    func loadMyDevices() async {
+        guard let me = myId, let mine = deviceKey?.publicKey else { return }
+        guard let data = try? await send("rest/v1/device_keys", query: [
+                  URLQueryItem(name: "select", value: "public_key,created_at"), URLQueryItem(name: "user_id", value: "eq.\(me)"),
+                  URLQueryItem(name: "order", value: "created_at.asc")]),
+              let rows = try? JSONDecoder().decode([MyDeviceRow].self, from: data) else { return }
+        let dates = ISO8601DateFormatter(); dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        myDevices = rows.map { MyDevice(id: $0.public_key, since: dates.date(from: $0.created_at), isThis: $0.public_key == mine) }
+        myKeys = rows.map(\.public_key)
+    }
+
+    /// Removes one of my other devices, for instance a lost phone. Nothing more is sealed for it.
+    /// Interaction I-41: Remove one of your devices.
+    func removeDevice(_ device: MyDevice) async {
+        guard let me = myId, !device.isThis else { return }
+        do {
+            _ = try await send("rest/v1/device_keys", method: "DELETE", query: [
+                URLQueryItem(name: "user_id", value: "eq.\(me)"), URLQueryItem(name: "public_key", value: "eq.\(device.id)")], prefer: "return=minimal")
+            await loadMyDevices()
+        } catch { errorMessage = error.localizedDescription }
     }
 
     /// Someone's name and @username, if they are in one of my Lounges.
@@ -508,7 +575,8 @@ final class JetStream {
     private func sendNotices() async throws {
         guard !sendingNotices else { return }   // already on its way
         sendingNotices = true
-        defer { sendingNotices = false }
+        let started = epoch
+        defer { if epoch == started { sendingNotices = false } }
         for notice in book.notices ?? [] {
             guard let room = book.room(notice.roomId) else { book.sent(notice.id); continue }
             var package = JetStreamPackage.event(notice.kind, room: room, from: myName, member: notice.member,
@@ -573,7 +641,7 @@ final class JetStream {
             let package = try JetStreamPackage.lounge(text: text, from: myName, thread: room.id, threadTitle: room.name, at: Date())
             let sent = try await deliver(package, to: people)
             let missed = sent.missed.map { personName($0) ?? "someone" }
-            if !missed.isEmpty { errorMessage = "Not sent to \(missed.joined(separator: ", ")). They need to open the latest Avalon once first." }
+            if !missed.isEmpty { errorMessage = "Not sent to \(missed.joined(separator: ", ")). They need to open the latest Avalon once first, or you need to allow their new device in the people list." }
             guard !sent.rows.isEmpty || people.isEmpty else { return false }
             messages.append(LoungeChatMessage(id: UUID().uuidString, thread: room.id, threadTitle: room.name,
                                               fromId: me, fromName: myName, text: package.text, at: package.sentAt,
@@ -596,10 +664,11 @@ final class JetStream {
         var rows: [[String: String]] = []
         var missed: [String] = []
         for person in people {
-            guard let theirs = keys[person], !theirs.isEmpty else { missed.append(person); continue }
+            let theirs = usableKeys(keys[person] ?? [], for: person)
+            guard !theirs.isEmpty else { missed.append(person); continue }
             rows.append(["recipient_id": person,
                          "yaml_body": try JetStreamSeal.seal(package, from: key, sender: me, recipient: person, recipientKeys: theirs)])
-            noteKeys(theirs, for: person)
+            trust.meet(person, with: theirs)
         }
         guard !rows.isEmpty else { return ([], missed) }
         let data = try await send("rest/v1/messages", method: "POST", body: try JSONSerialization.data(withJSONObject: rows),
@@ -614,29 +683,34 @@ final class JetStream {
     /// Interaction I-27: Check for packages and open them.
     func check() async {
         guard let me = myId, !checking else { return }
+        if storeLocked { loadStore() }
+        guard !storeLocked else { return }   // the device was locked; nothing may be written over what is saved
         checking = true
-        defer { checking = false; lastCheck = Date() }
+        let started = epoch
+        defer { if epoch == started { checking = false; lastCheck = Date() } }
         do {
-            let data = try await send("rest/v1/messages", query: [
-                URLQueryItem(name: "select", value: "id,sender_id,yaml_body"),
-                URLQueryItem(name: "recipient_id", value: "eq.\(me)"),
-                URLQueryItem(name: "status", value: "eq.sent"),
-                URLQueryItem(name: "order", value: "created_at.asc")
-            ])
             // Sessions saved by earlier builds could lose the @username; invitations need it.
             if session?.username == nil, !nameLoaded { nameLoaded = true; await loadMyName() }
             // Build 36: also publishes this device's key, so others can write to it.
             let key = try await readyKey()
+            // Build 43: what this device hasn't dealt with, so each of an account's devices gets every message.
+            let data = try await send("rest/v1/rpc/jetstream_waiting", method: "POST",
+                                      body: try JSONSerialization.data(withJSONObject: ["p_device": key.publicKey]))
             let rows = try JSONDecoder().decode([MessageRow].self, from: data).filter { !unopenable.contains($0.id) }
             let senderKeys = try await publishedKeys(of: Array(Set(rows.map(\.sender_id))))
-            var handled: [String] = []
+            var handled: [String] = []    // dealt with on this device
+            var accepted: [String] = []   // and actually received, so the sender sees "delivered"
             for row in rows {
                 let package: JetStreamPackage
+                let listed = senderKeys[row.sender_id] ?? []
                 do {
                     package = try JetStreamSeal.open(row.yaml_body, with: key, sender: row.sender_id, recipient: me,
-                                                     senderKeys: senderKeys[row.sender_id] ?? [])
+                                                     senderKeys: usableKeys(listed, for: row.sender_id))
                 } catch {
-                    // Left on the server for the device it was sealed for (or a newer build).
+                    if error as? SealError == .notForThisDevice { handled.append(row.id); continue }
+                    // From a device I haven't allowed yet: it waits, unread. usableKeys has said so.
+                    if error as? SealError == .unknownSender, trust.waiting[row.sender_id] != nil { continue }
+                    // Left on the server, for instance for a newer build.
                     unopenable.insert(row.id)
                     // Only about people I know: a stranger can't make alerts appear here.
                     if error as? SealError == .cannotOpen || error as? SealError == .unknownSender, let name = personName(row.sender_id) {
@@ -644,19 +718,22 @@ final class JetStream {
                     }
                     continue
                 }
-                guard !messages.contains(where: { $0.id == row.id }) else { handled.append(row.id); continue }
+                guard !messages.contains(where: { $0.id == row.id }) else { handled.append(row.id); accepted.append(row.id); continue }
+                // The same sealed package under another number: someone replayed it.
+                guard book.isNew(package, from: row.sender_id) else { handled.append(row.id); continue }
                 // Without the lookups the names can't be trusted: stop here and try the rest on the next check.
                 guard let verified = try? await lookUpPeople(in: package, from: row.sender_id) else { break }
                 handled.append(row.id)
+                book.remember(package, from: row.sender_id)
                 let before = book.room(package.thread)
                 let outcome = book.receive(package, from: row.sender_id, me: me, at: Date(), verified: verified)
                 followUp(package, from: row.sender_id, before: before, me: me)
+                if outcome != .ignored { accepted.append(row.id); trust.meet(row.sender_id, with: listed) }
                 switch outcome {
                 case .message(let room):
                     messages.append(LoungeChatMessage(id: row.id, thread: room, threadTitle: package.threadTitle,
                                                       fromId: row.sender_id, fromName: book.room(room)?.member(row.sender_id)?.shownName ?? "Someone",
                                                       text: package.text, at: package.sentAt, mine: false))
-                    noteKeys(senderKeys[row.sender_id] ?? [], for: row.sender_id)
                     if room == openRoomId { book.markRead(room) }
                 case .line(let room, let text):
                     addLine(text, to: room, id: row.id, at: package.sentAt)
@@ -664,10 +741,12 @@ final class JetStream {
                     break
                 }
             }
+            guard epoch == started else { return }
             if !handled.isEmpty {
                 messages.sort { $0.at < $1.at }
-                saveStore()
-                try await markApplied(handled)
+                // Only what is safely on this device counts as received.
+                guard saveStore() else { loadStore(); return }
+                try await markReceived(handled, accepted: accepted, device: key.publicKey)
             }
             try await sendNotices()
             if !book.unchecked.isEmpty {
@@ -681,13 +760,18 @@ final class JetStream {
         }
     }
 
-    /// Tells the server these packages arrived, so they aren't sent again.
-    private func markApplied(_ ids: [String]) async throws {
+    /// Tells the server this device has dealt with these packages, and which ones were really received.
+    private func markReceived(_ ids: [String], accepted: [String], device: String) async throws {
+        _ = try await send("rest/v1/message_receipts", method: "POST",
+                           query: [URLQueryItem(name: "on_conflict", value: "message_id,device_key")],
+                           body: try JSONSerialization.data(withJSONObject: ids.map { ["message_id": $0, "device_key": device] }),
+                           prefer: "return=minimal,resolution=ignore-duplicates")
+        guard !accepted.isEmpty else { return }
         let body = try JSONSerialization.data(withJSONObject: [
             "status": "applied", "applied_at": ISO8601DateFormatter().string(from: Date())
         ])
         _ = try await send("rest/v1/messages", method: "PATCH",
-                           query: [URLQueryItem(name: "id", value: "in.(\(ids.joined(separator: ",")))")],
+                           query: [URLQueryItem(name: "id", value: "in.(\(accepted.joined(separator: ",")))")],
                            body: body, prefer: "return=minimal")
     }
 
@@ -716,15 +800,22 @@ final class JetStream {
     private func send(_ path: String, method: String = "GET", query: [URLQueryItem] = [], body: Data? = nil,
                       auth: Bool = true, prefer: String? = nil) async throws -> Data {
         var components = URLComponents(url: JetStreamConfig.url.appending(path: path), resolvingAgainstBaseURL: false)!
-        if !query.isEmpty { components.queryItems = query }
+        if !query.isEmpty {
+            components.queryItems = query
+            // A plus sign would arrive as a space; device keys contain them.
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
         var request = URLRequest(url: components.url!)
         request.httpMethod = method
         request.setValue(JetStreamConfig.publishableKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let prefer { request.setValue(prefer, forHTTPHeaderField: "Prefer") }
+        // Build 43: an answer that arrives after signing out or switching accounts belongs to nobody here.
+        let started = epoch
         if auth { request.setValue("Bearer \(try await validAccessToken())", forHTTPHeaderField: "Authorization") }
         request.httpBody = body
         let (data, response) = try await URLSession.shared.data(for: request)
+        guard !auth || epoch == started else { throw JetStreamError.accountChanged }
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
             throw JetStreamError.server(Self.serverMessage(data) ?? "Jet-Stream error \(code)")
@@ -736,13 +827,26 @@ final class JetStream {
     private func validAccessToken() async throws -> String {
         guard let current = session else { throw JetStreamError.notSignedIn }
         if current.expiresAt.timeIntervalSinceNow > 60 { return current.accessToken }
+        // Several requests can need this at once; the renewal code works only once.
+        if let renewing { return try await renewing.value }
+        let started = epoch
+        let task = Task { try await renew(current, started: started) }
+        renewing = task
+        defer { if epoch == started { renewing = nil } }
+        return try await task.value
+    }
+
+    /// Renews one sign-in. Does nothing to an account that has been switched since.
+    private func renew(_ current: Session, started: Int) async throws -> String {
         do {
             let body = try JSONSerialization.data(withJSONObject: ["refresh_token": current.refreshToken])
             let data = try await send("auth/v1/token", method: "POST",
                                       query: [URLQueryItem(name: "grant_type", value: "refresh_token")], body: body, auth: false)
+            guard epoch == started else { throw JetStreamError.accountChanged }
             try adopt(try JSONDecoder().decode(AuthReply.self, from: data), fallbackName: current.displayName)
             return session?.accessToken ?? current.accessToken
         } catch JetStreamError.server(_) {
+            guard epoch == started else { throw JetStreamError.accountChanged }
             // The refresh was refused (expired or revoked). A network blip just retries next check.
             signOut()
             throw JetStreamError.notSignedIn
@@ -763,7 +867,9 @@ final class JetStream {
     /// What is written to disk for one account.
     private struct Store: Codable {
         var book: LoungeBook
-        var keys: [String: [String]]
+        /// Before build 43.
+        var keys: [String: [String]]?
+        var trust: DeviceTrust?
         var messages: [LoungeChatMessage]
     }
 
@@ -773,30 +879,55 @@ final class JetStream {
     /// Keeps the sign-in in the Keychain.
     private func saveSession() {
         guard let session, let data = try? JSONEncoder().encode(session) else { return }
-        Keychain.save(data, account: sessionAccount)
+        try? Keychain.store(data, account: sessionAccount)   // if this fails, they sign in again next time
     }
 
-    /// Writes this account's Lounges and messages to its own protected file.
-    private func saveStore() {
-        guard let storeURL else { return }
-        if let data = try? JSONEncoder().encode(Store(book: book, keys: knownKeys, messages: messages)) {
-            try? data.write(to: storeURL, options: [.atomic, .completeFileProtection])
+    /// The saved file exists but the device is locked, so it can't be opened yet.
+    private var storeLocked: Bool { storeURL.map(SavedFile.isLocked) ?? false }
+
+    /// Writes this account's Lounges and messages to its own protected file. False, with a message, if that failed.
+    @discardableResult
+    private func saveStore() -> Bool {
+        guard let storeURL else { return false }
+        do {
+            try SavedFile.writeJSON(Store(book: book, trust: trust, messages: messages), to: storeURL, options: .completeFileProtection)
+            return true
+        } catch {
+            errorMessage = "Your Lounges couldn't be saved on this device. \(error.localizedDescription)"
+            return false
         }
     }
 
     /// Reads them back, moving messages from build 36 and earlier.
     private func loadStore() {
-        book = LoungeBook(); messages = []; knownKeys = [:]
+        book = LoungeBook(); messages = []; trust = DeviceTrust()
         guard let storeURL else { return }
-        if let data = try? Data(contentsOf: storeURL), let store = try? JSONDecoder().decode(Store.self, from: data) {
-            book = store.book; knownKeys = store.keys; messages = store.messages
-        } else if let data = try? Data(contentsOf: oldStoreURL), let old = try? JSONDecoder().decode(OldStore.self, from: data) {
-            // Build 36 and earlier: keep the messages to read. Everyone is invited afresh.
-            messages = old.messages
-            saveStore()
+        if let store = SavedFile.loadJSON(Store.self, from: storeURL) {
+            book = store.book; messages = store.messages
+            trust = store.trust ?? DeviceTrust(allowed: store.keys ?? [:])
+            return
+        }
+        guard !storeLocked, !FileManager.default.fileExists(atPath: storeURL.path) else {
+            if !storeLocked { errorMessage = "Your saved Lounges couldn't be read. A copy was kept on this device, and Avalon starts a new list." }
+            return
+        }
+        // Build 36 and earlier kept one file for whoever was signed in. It goes only to the account that wrote it.
+        guard let old = SavedFile.loadJSON(OldStore.self, from: oldStoreURL),
+              old.messages.contains(where: { $0.mine && $0.fromId == myId }) else { return }
+        messages = old.messages   // to read; everyone is invited afresh
+        // The old file goes only once the new one is written and reads back.
+        if saveStore(), SavedFile.loadJSON(Store.self, from: storeURL)?.messages.count == old.messages.count {
             try? FileManager.default.removeItem(at: oldStoreURL)
         }
     }
+}
+
+/// One device signed in to my account.
+struct MyDevice: Identifiable, Hashable {
+    /// Its public key.
+    var id: String
+    var since: Date?
+    var isThis: Bool
 }
 
 // MARK: - Wire formats (Supabase field names)
@@ -837,6 +968,12 @@ private struct DeviceKeyRow: Decodable {
     var public_key: String
 }
 
+/// One of my own devices, as the server lists it.
+private struct MyDeviceRow: Decodable {
+    var public_key: String
+    var created_at: String
+}
+
 /// The id of a stored package.
 private struct IdRow: Decodable { var id: String }
 
@@ -853,24 +990,38 @@ enum Keychain {
          kSecAttrAccount as String: account]
     }
 
-    /// Stores or replaces an item. It never leaves this device.
-    static func save(_ data: Data, account: String) {
-        SecItemDelete(base(account) as CFDictionary)
+    /// Why the Keychain couldn't be used. Not the same as an item that isn't there.
+    struct Failure: LocalizedError {
+        var status: OSStatus
+        var errorDescription: String? { "This device's protected storage couldn't be used (\(status)). Unlock the device and try again." }
+    }
+
+    /// Stores or replaces an item. It never leaves this device. If this fails, what was there stays.
+    static func store(_ data: Data, account: String) throws {
+        let status = SecItemUpdate(base(account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecSuccess { return }
+        guard status == errSecItemNotFound else { throw Failure(status: status) }
         var item = base(account)
         item[kSecValueData as String] = data
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        let added = SecItemAdd(item as CFDictionary, nil)
+        guard added == errSecSuccess else { throw Failure(status: added) }
     }
 
-    /// Reads an item back.
-    static func load(account: String) -> Data? {
+    /// Reads an item back. Nil only when there is none; anything else that goes wrong is an error.
+    static func read(account: String) throws -> Data? {
         var query = base(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
-        return result as? Data
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data else { throw Failure(status: status) }
+        return data
     }
+
+    /// Reads an item when it doesn't matter why it isn't available.
+    static func load(account: String) -> Data? { (try? read(account: account)) ?? nil }
 
     /// Removes an item.
     static func delete(account: String) {

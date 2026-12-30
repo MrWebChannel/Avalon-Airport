@@ -1,4 +1,4 @@
-# Domain map v0.13 (builds 1 to 42)
+# Domain map v0.14 (builds 1 to 43)
 
 The things Avalon is made of. **Each box has the same name as its Swift type**, so a box can be searched for in Xcode. The rules behind them are in [domain-model.md](domain-model.md); what happens between them is in the [interaction map](interaction-map.md); which file holds each one is in [code-map.md](code-map.md).
 
@@ -167,6 +167,7 @@ LoungeBook "1" --> "*" LoungeNotice : still to send
 LoungeRoom ..> LoungeCard : as it travels
 JetStreamPackage --> "0..1" LoungeCard
 DeviceKey ..> JetStreamPackage : seals and opens
+DeviceTrust ..> DeviceKey : accepts others
 HumanGate ..> LoungeRoom : inviting and joining
 
 class FlightTower:::core
@@ -197,6 +198,7 @@ class HumanGate:::safety
 class HumanRequest:::safety
 class HumanProof:::safety
 class DeviceKey:::safety
+class DeviceTrust:::safety
 class JetStreamPackage:::lounge
 class LoungeBook:::lounge
 class LoungeRoom:::lounge

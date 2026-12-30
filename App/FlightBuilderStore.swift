@@ -16,7 +16,7 @@ final class DraftStore {
     private var url: URL { URL.documentsDirectory.appending(path: "avalon-flight-drafts.json") }
 
     init() {
-        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([FlightDraft].self, from: data) {
+        if let saved = SavedFile.loadJSON([FlightDraft].self, from: url) {
             drafts = saved.sorted { $0.updatedAt > $1.updatedAt }
         }
     }
@@ -82,6 +82,6 @@ final class DraftStore {
 
     /// Writes the drafts to disk.
     private func save() {
-        if let data = try? JSONEncoder().encode(drafts) { try? data.write(to: url, options: .atomic) }
+        try? SavedFile.writeJSON(drafts, to: url)
     }
 }

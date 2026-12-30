@@ -231,6 +231,37 @@ final class LoungeRoomTests: XCTestCase {
         XCTAssertEqual(saved.notices, [])
     }
 
+    // MARK: Build 43
+
+    /// Finding 3: a device that appears later gets nothing until it is allowed.
+    func testANewDeviceWaitsForAYes() {
+        var trust = DeviceTrust()
+        XCTAssertEqual(trust.use(["one"], for: "A").keys, ["one"], "Someone I haven't met")
+        trust.meet("A", with: ["one"])
+        var result = trust.use(["one", "two"], for: "A")
+        XCTAssertEqual(result.keys, ["one"])
+        XCTAssertTrue(result.isNew)
+        result = trust.use(["one", "two"], for: "A")
+        XCTAssertFalse(result.isNew, "Pointed out once")
+        trust.meet("A", with: ["one", "two"])
+        XCTAssertEqual(trust.use(["one", "two"], for: "A").keys, ["one"], "Meeting again doesn't allow it")
+        XCTAssertEqual(trust.use(["two"], for: "A").keys, [], "Not even when it replaced the old one")
+        trust.allowNew(for: "A", listed: ["two"])
+        XCTAssertEqual(trust.use(["two"], for: "A").keys, ["two"])
+        XCTAssertNil(trust.waiting["A"])
+    }
+
+    /// Finding 8: the same package under another number does nothing.
+    func testAPackageIsAppliedOnce() throws {
+        var (_, guest, id) = try lounge(with: ana)
+        let package = try say("Pay me", in: guest.room(id)!, as: "Kole")
+        XCTAssertTrue(guest.isNew(package, from: "K"))
+        guest.remember(package, from: "K")
+        XCTAssertFalse(guest.isNew(package, from: "K"))
+        XCTAssertTrue(guest.isNew(package, from: "B"), "Another sender's own number")
+        XCTAssertTrue(guest.isNew(try say("Pay me", in: guest.room(id)!, as: "Kole"), from: "K"), "The same words sent again on purpose")
+    }
+
     func testBooksFromEarlierBuildsStillOpen() throws {
         let old = #"{"rooms":[{"id":"L","name":"Hike","hostId":"K","members":[{"id":"K","name":"Kole","username":"koldwyn","role":"captain","joined":true}],"state":"joined","since":0,"removedIds":["A"],"suggestions":[],"unread":0}],"blocked":[]}"#
         let book = try JSONDecoder().decode(LoungeBook.self, from: Data(old.utf8))

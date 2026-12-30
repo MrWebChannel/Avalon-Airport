@@ -1,4 +1,4 @@
-# Avalon Airport — Domain Model v0.13
+# Avalon Airport — Domain Model v0.14
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
@@ -6,6 +6,7 @@ v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, 
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.14 (build 43, 2026-12-29): new devices wait for a yes, every device gets its own copy of a message, delivered means saved, careful storage.
 v0.13 (build 42, 2026-12-29): invitations without the member list, joining confirmed by each person's own device, names shown only once checked, pictures next to names.
 v0.12 (build 41, 2026-12-29): provider files built from allowed fields, a reply key per file, shares that need closing by hand, checks repeated at approval.
 v0.11 (build 39, 2026-12-28): HCS becomes an airport in a generic hub; `Airport.brigadier`, `Airline.firm`.
@@ -455,7 +456,8 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - Every account is just a user. There are no crew or client roles on the server.
 - The sending app decides who receives a package (from the boarding pass, or the members of the Lounge) and sends one copy per recipient in a single request.
 - The server guarantees only the envelope: the sender cannot be faked, only the addressee (and sender) can read a package, the YAML cannot change after sending, and the server records a SHA-256 of each package.
-- The `messages` table is the queue: a package stays `sent` until the recipient's app marks it `applied`. The sender sees `applied` as delivered.
+- The `messages` table is the queue. Each device asks for what it hasn't dealt with (`jetstream_waiting`) and writes a receipt per message (`message_receipts`), so an iPhone and an iPad on one account both get everything (build 43). A package becomes `applied`, which the sender sees as delivered, only after a device accepted it and saved it. A package the app ignored stays `sent`. The server sets the time and the first status; a sender can't.
+- Every package carries its own number inside the seal, so a copy of it does nothing (build 43).
 - Every app runs an update check once a minute while open; the Lounge checks every few seconds while it is on screen. Realtime and push are not used.
 - Packages of a kind an app does not know are left `sent` for a newer build.
 - Accounts are set up on first launch: name, unique @username, email, password and an optional photo. The session is kept in the device Keychain. The photo stays on the device and is never sent through Jet-Stream.
@@ -472,8 +474,10 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - Lounge messages are stored on each device; airlines never receive them. End-to-end encrypted since build 36 (below).
 - **Sealed packages (build 36).** Each device makes its own key pair and publishes only the public half (`device_keys`). A package is sealed on the sender's device, once per recipient device (HPKE, Curve25519, authenticated by the sender's device key), and tied to both accounts. The database refuses anything that isn't sealed.
 - **What the server still sees:** account email, display name and @username (needed to sign in and be found), who sends to whom, when, and a rough size. Never the text, the thread or its title.
-- **Security codes.** People shows a 12-digit code per person. Two people who read each other the same code know nobody swapped a key on the server. A new device is pointed out.
-- A new device can't open messages sealed before it signed in. The database change is `spec/supabase/build-36-device-keys.sql`.
+- **Security codes.** People shows a 12-digit code per person. Two people who read each other the same code know nobody swapped a key on the server. A new device gets nothing until the person allows it, after comparing codes (`DeviceTrust`, build 43); messages keep going to the devices already known. Messages from it wait too. The devices someone has when you first meet them are accepted. "Your devices" lists your own and removes a lost one.
+- **Switching accounts (build 43).** Anything still on its way when someone signs out is dropped, so it can't land in the next account.
+- **Storage (build 43).** A device key is replaced only when it is really gone. A saved file that can't be read is copied aside before anything replaces it, and one that is locked is left alone (`SavedFile`).
+- A new device can't open messages sealed before it signed in. The database changes are `spec/supabase/build-36-device-keys.sql` and `build-43-device-receipts.sql`.
 - Enterprise may later move roles, fan-out (one package to many) and persistence to the server.
 
 ## MVP limits
