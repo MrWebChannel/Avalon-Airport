@@ -1,4 +1,4 @@
-# Avalon Airport — Domain Model v0.11
+# Avalon Airport — Domain Model v0.12
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
@@ -6,6 +6,7 @@ v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, 
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.12 (build 41, 2026-12-29): provider files built from allowed fields, a reply key per file, shares that need closing by hand, checks repeated at approval.
 v0.11 (build 39, 2026-12-28): HCS becomes an airport in a generic hub; `Airport.brigadier`, `Airline.firm`.
 
 v0.10 (build 37, 2026-12-28): named Lounges with invitations; new Jet-Stream package kinds.
@@ -154,7 +155,7 @@ authority:
     expiresAt: 2026-12-10T17:00:00Z
 ```
 
-**In code (build 31):** `AuthorityRequest` (Model) lives on the leg it unlocks (`BoardingPass.authority`): title, prompt, the move it unlocks (`MotionState` from → to), who asked and whether an agent, who answers (a human role, "Captain" by default), state, reason and note, who answered and when, initiated/requested/answered times, deadline (default 3 days after sending), and the Engine rule it came from. The FlightTower moves it: `initiateAuthority` (anyone) → `sendAuthority` (sets the deadline) → `grantAuthority` / `rejectAuthority` (only a Captain or Co-Captain; rejecting needs one of the three reasons) or `expireAuthority` (on every tick, past the deadline). An Initiated request can be discarded; every other change is an Event (`authority_initiated`, `_requested`, `_granted`, `_rejected`, `_expired`). A built flight's Request authorization tile raises a Requested request on its leg when the flight departs (once per rule), instead of a Passport Form. A Requested request is a waiting action on the **Inner** ring (the Captain answers), adds a hand to the leg's flight level, shows as fog when it expires unanswered or will within a day, and raises the advisory "Authority expiring". Shown in Tower → Inbox (Request authority, waiting, initiated, record) and on leg cards. The motion track itself (a flight's own Initialize → Close state) is still planned; for now `MotionState` only names what a request unlocks.
+**In code (build 31):** `AuthorityRequest` (Model) lives on the leg it unlocks (`BoardingPass.authority`): title, prompt, the move it unlocks (`MotionState` from → to), who asked and whether an agent, who answers (a human role, "Captain" by default), state, reason and note, who answered and when, initiated/requested/answered times, deadline (default 3 days after sending), and the Engine rule it came from. The FlightTower moves it: `initiateAuthority` (anyone) → `sendAuthority` (sets the deadline) → `grantAuthority` / `rejectAuthority` (only a Captain or Co-Captain, and not after the deadline; rejecting needs one of the three reasons) or `expireAuthority` (on every tick, past the deadline). An Initiated request can be discarded; every other change is an Event (`authority_initiated`, `_requested`, `_granted`, `_rejected`, `_expired`). A built flight's Request authorization tile raises a Requested request on its leg when the flight departs (once per rule), instead of a Passport Form. A Requested request is a waiting action on the **Inner** ring (the Captain answers), adds a hand to the leg's flight level, shows as fog when it expires unanswered or will within a day, and raises the advisory "Authority expiring". Shown in Tower → Inbox (Request authority, waiting, initiated, record) and on leg cards. The motion track itself (a flight's own Initialize → Close state) is still planned; for now `MotionState` only names what a request unlocks.
 
 **Rejection reasons** (the person picks one):
 
@@ -345,7 +346,7 @@ Crew `kind`: human or agent.
 
 **Derived in the app (not stored):** JourneyInstruments (flight-level legs, fuel, airspeed, tachometer), Advisory (rule-based flight advisory: rule, leg, text, rank), route legs, departure rows and Orbit dots (`Shared/`).
 
-**Governance (device only):** FlightTower (controllers, autoApproveRules, hosts the EngineRunner and GroundCrew), Credential (journey access: permissions read/propose/invite/observe, scope, keyCode, expiry), StorageGrant (read-only folder access tied to a Credential, expires at landing), Connector (storage or calendar; MVP uses the iOS Files app and the device calendar), Proposal (replaces Update), ActionRequest.
+**Governance (device only):** FlightTower (controllers, autoApproveRules, hosts the EngineRunner and GroundCrew), Credential (journey access: permissions read/propose/invite/observe, scope, expiry), ReplyKey (one per file sent to a provider, 30 days, stored only as a fingerprint), StorageGrant (read-only folder access tied to a Credential, expires at landing), Connector (storage or calendar; MVP uses the iOS Files app and the device calendar), Proposal (replaces Update), ActionRequest.
 
 **Log:** Event (immutable, hash-chained), StatusChange, ActionRecord, Finding (engineId, engineType), Manifest (`.avj`, renamed from JourneyPackage; not the Passport Manifest).
 
@@ -432,7 +433,8 @@ A deliverable that changes firms or needs the Captain's approval is a new Boardi
 
 - StorageGrants are read-only, folder-scoped, created only by GroundCrew after approval, expire when their boarding pass lands, and every grant and revocation is an Event.
 - Agents the Captain points at her own storage (Dash or others) are her choice, outside Avalon.
-- Snapshots sent to providers never include the Lounge, member contacts, credentials or grants.
+- When a grant ends, the storage app may still share the folder: iOS can't close a share in Dropbox, Google Drive, OneDrive or iCloud. Avalon says so and keeps it in the Inbox until the Captain confirms they removed it (build 41).
+- Snapshots sent to providers are built from a list of allowed fields (`BoardingPass.shared` for their own legs, `BoardingPass.outline` for the rest), so a new field stays private until it is added there. They never include the Lounge, authority requests and their notes, member contacts, where a document is filed, other firms' names or ids, or grants. They carry one key for replying to that file.
 - The Passport and the media its Manifest links to never leave the device through Jet-Stream.
 - Business cards of hubs, airports and airlines may appear in YAML and snapshots. Passenger and member contact details never do.
 - Address book: Avalon reads Contacts only to find a match for a business card (with the person's permission), and adds a card only through Apple's own New Contact screen where the person taps Save. Nothing from Contacts is sent anywhere. Other airlines' flights show code, status and ETA only, never titles.
@@ -443,7 +445,7 @@ notify, addCalendarEvent, updateEta, remindCustoms, verifyDeliverable, shareFold
 
 ## Manifest (`.avj`)
 
-YAML file traded by Messages, email or AirDrop. `snapshot` goes from the tower to a credential holder, filtered by that credential. `proposal` comes back carrying the credential id and key code; the tower takes identity from the credential, not from the file.
+YAML file traded by Messages, email or AirDrop. `snapshot` goes from the tower to a credential holder, filtered by that credential. `proposal` comes back carrying the credential id and the file's own reply key; the tower takes identity from the credential, not from the file. A key works for replies to that one file, for 30 days, and stops when the access ends. The same reply is accepted once. The checks run when a proposal arrives and again when it is approved; taking access away stops proposals still waiting. Files sent before build 41 can't be replied to: send a new one.
 
 ## Jet-Stream (transport)
 

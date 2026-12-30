@@ -36,11 +36,8 @@ struct ActionEditor: View {
             case .authorize:
                 Section("What is being authorized") { TextField("Approve the next step", text: text(\.prompt)) }
                 Section("Who must answer") {
-                    Picker("Answered by", selection: Binding(get: { action.authorizer ?? "Captain" }, set: { action.authorizer = $0 })) {
-                        ForEach(["Captain", "Co-Captain"], id: \.self) { Text($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    Text("Anyone verified may ask; only a human grants or rejects.").font(.footnote).foregroundStyle(.secondary)
+                    Text(AuthorityRequest.label(for: "Captain"))
+                    Text("Anyone verified may ask; only a person grants or rejects.").font(.footnote).foregroundStyle(.secondary)
                 }
             case .quiz:
                 QuizEditor(quiz: Binding(get: { action.quiz ?? QuizSpec() }, set: { action.quiz = $0 }))

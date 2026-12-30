@@ -56,7 +56,7 @@ let advisorCred = try tower.addCrew(advisor, to: review.id, by: captain.id)
 let advisorCred2 = try tower.addCrew(advisor, to: portfolio.id, by: captain.id)
 let attorneyCred = try tower.addCrew(attorney, to: trust.id, by: captain.id)
 let agentCred = try tower.addCrew(intakeAgent, to: trust.id, by: captain.id)
-print("   advisor key \(advisorCred.keyCode), attorney key \(attorneyCred.keyCode), agent key \(agentCred.keyCode)")
+print("   access given to the advisor, the attorney and the intake agent, each for one leg")
 
 section("3. What the attorney's snapshot shows (.avj, filtered by credential)")
 let attorneySnapshot = try tower.snapshotManifest(for: attorneyCred.id)

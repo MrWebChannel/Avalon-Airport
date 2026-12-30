@@ -90,6 +90,7 @@ final class AppModel {
     var events: [Event] { _ = version; return tower.map { Array($0.events.reversed()) } ?? [] }
     var credentials: [Credential] { _ = version; return tower?.state.credentials ?? [] }
     var grants: [StorageGrant] { _ = version; return tower?.state.storageGrants ?? [] }
+    var sharesToRemove: [StorageGrant] { _ = version; return tower?.sharesToRemove ?? [] }
     var connectors: [Connector] { _ = version; return tower?.state.connectors ?? [] }
     var actionRecords: [ActionRecord] { _ = version; return tower.map { Array($0.state.actionRecords.reversed()) } ?? [] }
     var snapshots: [Manifest] { _ = version; return providerSnapshots }
@@ -257,6 +258,7 @@ final class AppModel {
         guard let tower else { return nil }
         do {
             let manifest = try tower.snapshotManifest(for: credentialId)
+            save(tower)   // it now remembers which key this file carries
             let name = (manifest.recipient.name ?? "provider").replacingOccurrences(of: " ", with: "-")
             let url = FileManager.default.temporaryDirectory.appending(path: "Avalon-\(name).avj")
             try manifest.yaml().write(to: url, atomically: true, encoding: .utf8)

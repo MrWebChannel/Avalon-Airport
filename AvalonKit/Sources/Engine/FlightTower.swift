@@ -1,7 +1,7 @@
 // Map
 // Does: The only place a journey can change. Everyone proposes; a Captain or Co-Captain decides; everything is recorded.
 // Domain: FlightTower, Journey, BoardingPass, Proposal, Credential, StorageGrant, Deliverable, Event, EngineDescriptor
-// Interactions: I-06, I-07, I-10, I-11, I-12, I-37, I-38
+// Interactions: I-06, I-07, I-10, I-11, I-12, I-37, I-38, I-39
 
 import Foundation
 import Model
@@ -24,6 +24,8 @@ public struct TowerState: Codable {
     public var log = EventLog()
     /// Optional so towers saved before Build 2 still load.
     public var atlas: [AtlasEntry]? = nil
+    /// Build 41: which files a provider may still reply to. Optional so older towers still load.
+    public var replyKeys: [ReplyKey]? = nil
 }
 
 /// Governs one Journey. Only the FlightTower persists changes to Journey state.
@@ -203,7 +205,7 @@ public final class FlightTower {
     func makeCredential(recipientId: String, kind: RecipientKind, permissions: [Permission], scope: [String]?,
                         issuedBy: String, now: Date, expiresAt: Date? = nil) -> Credential {
         let cred = Credential(id: Ids.make("CR"), issuedBy: issuedBy, recipientId: recipientId, recipientKind: kind,
-                              permissions: permissions, scopeBoardingPassIds: scope, keyCode: Ids.keyCode(),
+                              permissions: permissions, scopeBoardingPassIds: scope, keyCode: "",
                               expiresAt: expiresAt, status: .active)
         state.credentials.append(cred)
         log(.credentialIssued, actor: EventActor(kind: .member, id: issuedBy), reportedAt: now,
@@ -228,20 +230,46 @@ public final class FlightTower {
         for g in state.storageGrants where g.credentialId == id && g.status == .active {
             _ = revokeGrant(g.id, reason: "credential revoked", now: now)
         }
+        state.replyKeys?.removeAll { $0.credentialId == id }
+        // Build 41: what they sent before losing access can't be approved any more.
+        for i in state.proposals.indices where state.proposals[i].status == .pending && state.proposals[i].credentialId == id {
+            state.proposals[i].status = .blocked
+            state.proposals[i].decidedBy = "tower"
+            state.proposals[i].decidedAt = now
+            state.proposals[i].decisionNote = "Their access was taken away before you decided"
+            log(.proposalBlocked, actor: .tower, boardingPassId: state.proposals[i].boardingPassId, reportedAt: now,
+                payload: ["proposalId": state.proposals[i].id, "reason": "access taken away"])
+        }
         return true
     }
 
-    /// Ends one shared folder.
+    /// Ends one shared folder. When the storage app can't be told to close it, the grant says so until the Captain
+    /// confirms they removed it there (`confirmShareRemoved`).
     func revokeGrant(_ grantId: String, reason: String, now: Date, newStatus: CredentialStatus = .revoked) -> Bool {
         guard let i = state.storageGrants.firstIndex(where: { $0.id == grantId && $0.status == .active }) else { return false }
         let g = state.storageGrants[i]
-        if let repo = journey.repositories.first(where: { $0.id == g.repositoryId }) {
-            try? groundCrew.services.storage.revokeFolder(repository: repo, folder: g.folderPath, link: g.link)
-        }
+        let repo = journey.repositories.first { $0.id == g.repositoryId }
+        let closed = repo.map { (try? groundCrew.services.storage.revokeFolder(repository: $0, folder: g.folderPath, link: g.link)) ?? false } ?? false
         state.storageGrants[i].status = newStatus
+        state.storageGrants[i].outsideShareOpen = !closed
         log(.storageRevoked, actor: .tower, boardingPassId: g.expiresOnLandingOf, reportedAt: now,
-            payload: ["grantId": g.id, "reason": reason])
+            payload: ["grantId": g.id, "reason": reason, "storageApp": closed ? "closed" : "Captain must remove the share"])
         return true
+    }
+
+    /// Ended grants whose folder may still be shared in the storage app.
+    public var sharesToRemove: [StorageGrant] { state.storageGrants.filter(\.needsOutsideRemoval) }
+
+    /// The Captain says they removed the share in their own storage app.
+    /// Interaction I-39: Confirm a share is gone.
+    public func confirmShareRemoved(_ grantId: String, by memberId: String) throws {
+        _ = try requireCommitter(memberId)
+        guard let i = state.storageGrants.firstIndex(where: { $0.id == grantId && $0.needsOutsideRemoval }) else {
+            throw TowerError.notFound("No open share \(grantId)")
+        }
+        state.storageGrants[i].outsideShareOpen = false
+        log(.storageRevoked, actor: EventActor(kind: .member, id: memberId), boardingPassId: state.storageGrants[i].expiresOnLandingOf,
+            reportedAt: clock(), payload: ["grantId": grantId, "reason": "removed in the storage app"])
     }
 
     /// Links the Captain's storage or calendar.
@@ -287,16 +315,13 @@ public final class FlightTower {
     private func submit(_ proposal: Proposal, credentialId: String?, humanVerified: Bool) -> Proposal {
         var p = proposal
         p.status = .pending
+        p.credentialId = credentialId
         let now = clock()
         let actor = EventActor(kind: p.authorType, id: p.authorId)
         log(.proposalSubmitted, actor: actor, boardingPassId: p.boardingPassId, reportedAt: p.reportedAt,
             payload: ["proposalId": p.id, "message": p.message])
 
         let bp = p.boardingPassId.flatMap { journey.boardingPass($0) }
-        if p.authorType == .crew, let bpId = bp?.id, let i = index(of: bpId) {
-            state.journey.boardingPasses[i].lastContactAt = now   // the tower records contact
-        }
-
         let context = EngineContext(trigger: .onProposal, now: now, journey: journey, boardingPass: bp,
                                     proposal: p, credential: credentialId.flatMap(credential))
         let result = runner.run(context)
@@ -315,6 +340,11 @@ public final class FlightTower {
             return p
         }
 
+        // The tower records contact, but only from someone allowed to write in (build 41).
+        if p.authorType == .crew, let bpId = bp?.id, let i = index(of: bpId) {
+            state.journey.boardingPasses[i].lastContactAt = now
+        }
+
         if p.authorType == .member, let m = journey.member(p.authorId), m.role.canCommit, humanVerified || !needsHuman(p) {
             p = commit(p, status: .approved, decidedBy: m.id)
         } else if isAutoApprovable(p) {
@@ -331,7 +361,22 @@ public final class FlightTower {
         return p
     }
 
-    /// A Captain says yes. Opening access also needs a person's confirmation.
+    /// Runs the checks again just before a waiting proposal is approved: access may have ended and the journey may
+    /// have moved since it arrived. Throws with the reason, and leaves the proposal waiting.
+    private func recheck(_ p: Proposal) throws {
+        // Proposals saved before build 41 don't say which access they came with; use their author's current one.
+        let access = p.credentialId.flatMap(credential) ?? (p.authorType != .crew ? nil : state.credentials.last {
+            $0.recipientId == p.authorId && $0.isActive(at: clock()) && (p.boardingPassId.map($0.covers) ?? true)
+        })
+        let result = runner.run(EngineContext(trigger: .onProposal, now: clock(), journey: journey,
+                                              boardingPass: p.boardingPassId.flatMap { journey.boardingPass($0) },
+                                              proposal: p, credential: access))
+        guard !result.blocked else {
+            throw TowerError.invalid("This can't be approved now: " + result.blockMessages.joined(separator: "; "))
+        }
+    }
+
+    /// A Captain says yes. The checks run again first (build 41). Opening access also needs a person's confirmation.
     /// Interaction I-10: Decide a proposal.
     @discardableResult
     public func approve(_ proposalId: String, by memberId: String, note: String? = nil, proof: HumanProof? = nil) throws -> Proposal {
@@ -340,6 +385,7 @@ public final class FlightTower {
             throw TowerError.notFound("No proposal \(proposalId)")
         }
         guard state.proposals[i].status == .pending else { throw TowerError.invalid("Proposal is not pending") }
+        try recheck(state.proposals[i])
         if needsHuman(state.proposals[i]) {
             try requireHuman(accessRequest(state.proposals[i].actionRequests, boardingPassId: state.proposals[i].boardingPassId, by: memberId),
                              proof: proof)

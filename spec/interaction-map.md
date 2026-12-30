@@ -1,4 +1,4 @@
-# Interaction map v0.11 (builds 1 to 39)
+# Interaction map v0.12 (builds 1 to 41)
 
 Who does what with whom, as built. **Every interaction has a number that never changes.** The same number is in the code, on the function that carries it out:
 
@@ -53,6 +53,7 @@ flowchart LR
   GEO -- I-17 you arrived --> PAS
   ENG -- I-18 grade a quiz --> PAS
   TWR -- I-19 see where it stands --> VIEW
+  TWR -- I-39 share is gone --> TWR
   AIR -- I-20 ask permission --> TWR
   TWR -- I-21 answer --> AIR
   TWR -- I-22 carry out --> GC --> EXTS
@@ -79,9 +80,9 @@ flowchart LR
 | I-05 | Add or replace a hub file | Captain | A provider's hubs, airports, airlines and flights appear | The file is checked first; needs I-24; no unknown engine code |
 | I-06 | Start a journey | Captain | A template becomes a journey with legs | |
 | I-07 | Add crew to a leg | Captain or Co-Captain | A person or agent gets access to one leg | Needs I-24; crew can only propose |
-| I-08 | Send a journey snapshot | Captain or Co-Captain | Shares an `.avj` file | Holds only what that Credential may see |
-| I-09 | Propose an update | Airline crew | Sends an `.avj` reply | The key code must match; nothing changes yet |
-| I-10 | Decide a proposal | Captain or Co-Captain | The change is committed, or rejected with a note | Engines check first; every step is an Event |
+| I-08 | Send a journey snapshot | Captain or Co-Captain | Shares an `.avj` file | Built from a list of allowed fields; other firms' legs show code, status and ETA only |
+| I-09 | Propose an update | Airline crew | Sends an `.avj` reply | Each file has its own reply key, good for 30 days; nothing changes until I-10 |
+| I-10 | Decide a proposal | Captain or Co-Captain | The change is committed, or rejected with a note | Engines check when it arrives and again when it is approved; every step is an Event |
 | I-11 | Run the Engines | Avalon | Engines report findings on proposals, events, opening and schedule | Engines never change a journey |
 | I-12 | Install an engine | Captain or Co-Captain | An engine file joins the journey | Needs I-24; only code that ships with Avalon runs |
 | I-13 | Ask for a Form | Engine | The Passport receives a question | An engine can ask, never stamp |
@@ -92,7 +93,7 @@ flowchart LR
 | I-18 | Grade a quiz | Engine | Pass, fail, or lock and ask the pilot | The answer key stays with the Engine |
 | I-19 | See where a journey stands | The person | Board, Route, Altitude, Orbit and advisories | Advisories are rules, never AI |
 | I-20 | Ask a human for permission | Anyone verified, or an agent | A request with a deadline waits in the Inbox | |
-| I-21 | Answer a permission request | Captain or Co-Captain | Granted, rejected with a reason, or expired | Only a human answers |
+| I-21 | Answer a permission request | Captain or Co-Captain | Granted, rejected with a reason, or expired | Only a person answers, and never after the deadline |
 | I-22 | Carry out an approved action | Ground Crew | Notify, calendar, share or stop sharing a folder, access | Fixed list; approval and access checked again; repeats do nothing |
 | I-23 | Score an airline's trust | Trust Engine | A tier per airline per hub | Always shown with the flight count |
 | I-24 | Confirm it's you | The person | Drag, then Face ID, Touch ID or passcode signs that exact item | Good once, for two minutes |
@@ -109,7 +110,8 @@ flowchart LR
 | I-35 | Show a summary in widgets | Avalon | Next leg and your moves | No contacts, answers or budgets |
 | I-36 | Show journeys on Apple TV | Avalon | Demo journeys, read only | The TV changes nothing |
 | I-37 | Track a document | Airline crew; Captain | Sent, received, reviewed, filed | Avalon never holds the file |
-| I-38 | Take access away | Captain or Co-Captain | Ends a Credential and every folder under it | Never waits for a confirmation |
+| I-38 | Take access away | Captain or Co-Captain | Ends a Credential and every folder under it | Never waits for a confirmation; what they sent and is still waiting is stopped |
+| I-39 | Confirm a share is gone | Captain or Co-Captain | Says the folder was removed in the storage app | Avalon can't close that share, so it stays listed until then |
 
 ## Planned, not in the code
 

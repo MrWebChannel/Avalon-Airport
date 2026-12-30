@@ -1,4 +1,4 @@
-# Domain map v0.11 (builds 1 to 39)
+# Domain map v0.12 (builds 1 to 41)
 
 The things Avalon is made of. **Each box has the same name as its Swift type**, so a box can be searched for in Xcode. The rules behind them are in [domain-model.md](domain-model.md); what happens between them is in the [interaction map](interaction-map.md); which file holds each one is in [code-map.md](code-map.md).
 
@@ -150,6 +150,9 @@ StorageGrant --> Repository
 Repository --> Connector
 Manifest ..> Credential : filtered by
 Manifest ..> Proposal : brings back
+Manifest --> "1" ReplyKey : one per file
+ReplyKey --> Credential
+Proposal ..> Credential : arrived with
 BoardingPass "1" --> "*" AuthorityRequest
 AuthorityRequest --> AuthorityState
 AuthorityRequest --> "0..1" RejectionReason
@@ -179,6 +182,7 @@ class StorageGrant:::core
 class Repository:::core
 class Connector:::core
 class Manifest:::core
+class ReplyKey:::core
 class EventLog:::core
 class Event:::core
 class EngineDescriptor:::passport

@@ -13,8 +13,9 @@ public protocol StorageService: AnyObject {
     /// Shares a folder of the Captain's storage, read-only, with a recipient. Returns a link when the
     /// connector can make one; nil means the Captain is asked to share it in the provider's app.
     func shareFolder(repository: Repository, folder: String, with recipientName: String) throws -> String?
-    /// Stops sharing a folder.
-    func revokeFolder(repository: Repository, folder: String, link: String?) throws
+    /// Stops sharing a folder. True when the storage app confirmed the share is closed; false when the Captain has
+    /// to close it there.
+    func revokeFolder(repository: Repository, folder: String, link: String?) throws -> Bool
     /// True when the file is there.
     func fileExists(repository: Repository, path: String) -> Bool
 }
@@ -56,8 +57,9 @@ public final class InMemoryStorage: StorageService {
         return "memory://\(repository.path)\(folder)"
     }
     /// Records that sharing stopped.
-    public func revokeFolder(repository: Repository, folder: String, link: String?) throws {
+    public func revokeFolder(repository: Repository, folder: String, link: String?) throws -> Bool {
         activeShares[repository.path + folder] = nil
+        return true
     }
     /// True when a test put the file there.
     public func fileExists(repository: Repository, path: String) -> Bool { files.contains(path) }
@@ -169,8 +171,9 @@ public final class GroundCrew {
 
         case .revokeFolderLink:
             guard let gId = p["grantId"] else { return record(.failed, "No grant named") }
-            return tower.revokeGrant(gId, reason: "revoked", now: now)
-                ? record(.success, "Revoked \(gId)") : record(.failed, "Grant not active")
+            guard tower.revokeGrant(gId, reason: "revoked", now: now) else { return record(.failed, "Grant not active") }
+            return record(.success, tower.sharesToRemove.contains { $0.id == gId }
+                ? "Ended \(gId) in Avalon; the Captain still has to remove the share in the storage app" : "Revoked \(gId)")
 
         case .issueCredential:
             guard let recipient = p["recipientId"] else { return record(.failed, "No recipient") }
@@ -179,7 +182,7 @@ public final class GroundCrew {
             let scope = p["scope"].map { $0.split(separator: ",").map(String.init) }
             let cred = tower.makeCredential(recipientId: recipient, kind: kind, permissions: perms, scope: scope,
                                             issuedBy: proposal.decidedBy ?? "tower", now: now)
-            return record(.success, "Issued \(cred.id) key \(cred.keyCode)")
+            return record(.success, "Issued \(cred.id)")
 
         case .revokeCredential:
             guard let credId = p["credentialId"] else { return record(.failed, "No credential named") }

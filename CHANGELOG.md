@@ -2,6 +2,18 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 41 · 2026-12-29 · Claude
+
+What providers receive, and what they may still change. First of the fixes from the Codex review of build 40 (findings 1, 11, 12, 13, 20 and 21).
+- **The file you send a provider holds only what it should.** It is now built from a list of allowed fields. Another firm's leg shows its code, status and ETA; before, it could also carry private approval notes and ids that gave the leg away. Your folder paths and approval notes stay out of every file.
+- **Each file has its own reply key,** good for 30 days. The same reply is accepted once, and keys no longer appear in the history. **Files sent before this build can't be replied to; send a new one.**
+- **Ending a shared folder is honest.** iPhone can't stop a share in Dropbox, Google Drive, OneDrive or iCloud, so the Inbox lists the folder under "Remove in your storage app" until you tap "I removed it".
+- **Approving checks again.** If the provider lost access, or the flight rules no longer allow the change, Approve refuses and says why. Taking access away stops what they had waiting.
+- A blocked update no longer counts as recent contact.
+- An approval request can't be answered after its deadline, even if Avalon stayed open. The label now says "Captain or Co-Captain".
+- Core 0.20.0, schema 0.12.
+- **Test:** open a leg with crew, tap Send .avj and look at the file: other legs show only code, status and ETA. Then share a folder with a provider (Tower, Settings, Credentials, Actions), choose Revoke, and find the folder in the Inbox.
+
 ## Build 40 · 2026-12-29 · Claude
 
 Documentation only; the app behaves exactly as in build 39.

@@ -70,6 +70,15 @@ public struct AuthorityRequest: Codable, Identifiable, Hashable, Sendable {
         self.state = state; self.initiatedAt = initiatedAt; self.expiresAt = expiresAt; self.ruleId = ruleId
     }
 
+    /// Who may answer, in words. Build 41: a Captain and a Co-Captain can both answer, so the label says so.
+    public var answererLabel: String { Self.label(for: answerer) }
+
+    /// The words for a role that answers.
+    public static func label(for answerer: String) -> String {
+        ["captain", "co-captain"].contains(answerer.lowercased()) ? "Captain or Co-Captain"
+            : "\(answerer), recorded by the Captain or Co-Captain"
+    }
+
     /// "Authorize → Execute"
     public var unlocksLine: String? {
         guard let from = unlocksFrom, let to = unlocksTo else { return nil }

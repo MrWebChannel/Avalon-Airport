@@ -39,8 +39,9 @@ final class FilesStorageService: StorageService {
     /// the Captain to share the folder read-only in her storage app; the grant is still recorded and expires.
     func shareFolder(repository: Repository, folder: String, with recipientName: String) throws -> String? { nil }
 
-    /// Nothing to do here: the Captain removes the share in their own storage app.
-    func revokeFolder(repository: Repository, folder: String, link: String?) throws {}
+    /// iOS can't close a share in Dropbox, Google Drive and the like, so this never claims it did. Avalon then
+    /// reminds the Captain until they say they removed it.
+    func revokeFolder(repository: Repository, folder: String, link: String?) throws -> Bool { false }
 
     /// True when a file is where the Captain said they filed it.
     func fileExists(repository: Repository, path: String) -> Bool {

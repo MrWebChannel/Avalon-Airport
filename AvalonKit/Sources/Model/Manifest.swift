@@ -1,6 +1,6 @@
 // Map
 // Does: The .avj file sent between a Captain and a provider.
-// Domain: Manifest
+// Domain: Manifest, ReplyKey
 // Interactions: I-08, I-09
 
 import Foundation
@@ -26,7 +26,9 @@ public struct ManifestParty: Codable, Hashable, Sendable {
 }
 
 /// What a recipient may see of the journey. Other airlines' flights are reduced to code, status and ETA
-/// so bottlenecks stay visible without revealing titles (a flight title alone can be sensitive).
+/// so bottlenecks stay visible without revealing titles (a flight title alone can be sensitive). Built from a
+/// list of allowed fields (`BoardingPass.shared` and `.outline`), so a field added later stays private until
+/// someone adds it there.
 public struct JourneySnapshot: Codable, Hashable, Sendable {
     public var journeyId: String
     public var title: String
@@ -44,6 +46,23 @@ public struct JourneySnapshot: Codable, Hashable, Sendable {
     }
 }
 
+/// Build 41: permission to reply to one file. Each file a Captain sends gets its own key, good for a limited
+/// time, so a file that is forwarded or found later doesn't work for ever. The Captain's device keeps only a
+/// fingerprint of the key. A reply still only proposes; the Captain decides.
+public struct ReplyKey: Codable, Hashable, Sendable {
+    public var credentialId: String
+    /// SHA-256 of the key.
+    public var keyHash: String
+    public var expiresAt: Date
+
+    /// How long a provider can reply to one file.
+    public static let validDays = 30
+
+    public init(credentialId: String, keyHash: String, expiresAt: Date) {
+        self.credentialId = credentialId; self.keyHash = keyHash; self.expiresAt = expiresAt
+    }
+}
+
 /// The file itself.
 public struct Manifest: Codable, Hashable, Sendable {
     public var schemaVersion: String = AvalonVersion.schema
@@ -53,7 +72,7 @@ public struct Manifest: Codable, Hashable, Sendable {
     public var recipient: ManifestParty
     public var sentAt: Date
     public var lastEventHash: String?
-    /// Lets the holder of a credential reply; the tower re-checks both on receipt.
+    /// Lets the receiver reply to this file; the tower checks both again on receipt (see ReplyKey).
     public var credentialId: String?
     public var keyCode: String?
     public var snapshot: JourneySnapshot?

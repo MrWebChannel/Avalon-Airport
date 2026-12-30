@@ -467,6 +467,25 @@ public struct BoardingPass: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+public extension BoardingPass {
+    /// Build 41: this leg as its own provider may see it. Leaves out authority requests (they hold the Captain's
+    /// notes), who exactly is being waited on, and the Engines.
+    var shared: BoardingPass {
+        BoardingPass(id: id, code: code, title: title, kind: kind, flightId: flightId, airlineId: airlineId, status: status,
+                     originalEta: originalEta, eta: eta, departedAt: departedAt, landedAt: landedAt, lastContactAt: lastContactAt,
+                     dependsOn: dependsOn, crewIds: crewIds, waypoints: waypoints,
+                     waitingOn: waitingOn.map { WaitingOn(kind: $0.kind, since: $0.since) },
+                     deliverableIds: deliverableIds, engineIds: [], expectedDeliverables: expectedDeliverables)
+    }
+
+    /// Build 41: this leg as any other provider may see it: code, status and ETA. Even its flight or airline id
+    /// would give away what it is.
+    var outline: BoardingPass {
+        BoardingPass(id: id, code: code, title: code, kind: .flight, status: status, eta: eta,
+                     dependsOn: [], crewIds: [], waypoints: [], deliverableIds: [], engineIds: [])
+    }
+}
+
 /// A document a provider owes. Avalon tracks it but never holds the file.
 public struct Deliverable: Codable, Identifiable, Hashable, Sendable {
     public var id: String
@@ -592,6 +611,7 @@ public struct Credential: Codable, Identifiable, Hashable, Sendable {
     public var permissions: [Permission]
     /// nil means the whole journey; otherwise these boarding passes only.
     public var scopeBoardingPassIds: [String]?
+    /// Before build 41, one reusable code for every reply. Not used any more (see ReplyKey); kept so saved journeys load.
     public var keyCode: String
     public var expiresAt: Date?
     public var status: CredentialStatus
@@ -623,6 +643,13 @@ public struct StorageGrant: Codable, Identifiable, Hashable, Sendable {
     public var expiresOnLandingOf: String?
     public var link: String?
     public var status: CredentialStatus
+    /// Build 41: true when Avalon ended the grant but couldn't close the share in the storage app; false once the
+    /// storage app or the Captain confirmed it is closed.
+    public var outsideShareOpen: Bool?
+
+    /// The grant has ended here, but the folder may still be shared in the storage app. Only the Captain can close
+    /// that share when Avalon never got a link for it.
+    public var needsOutsideRemoval: Bool { status != .active && (outsideShareOpen ?? (link == nil)) }
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
     public init(id: String, credentialId: String, repositoryId: String, folderPath: String, permission: String = "read", issuedBy: String, expiresOnLandingOf: String? = nil, link: String? = nil, status: CredentialStatus) {
@@ -697,6 +724,8 @@ public struct Proposal: Codable, Identifiable, Hashable, Sendable {
     public var decidedAt: Date?
     public var decisionNote: String?
     public var findingIds: [String]
+    /// Build 41: the access it arrived with, so approving it later can check that access again.
+    public var credentialId: String?
 
     public init(id: String = Ids.make("PR"), boardingPassId: String?, authorId: String, authorType: AuthorType,
                 reportedAt: Date, message: String, statusChange: StatusChange? = nil,
@@ -768,9 +797,9 @@ public enum Ids {
         counter += 1
         return "\(prefix)-\(String(UUID().uuidString.prefix(4)))\(counter)"
     }
-    /// A six-character code a provider's reply must carry.
-    public static func keyCode() -> String {
+    /// A code a provider's reply must carry.
+    public static func keyCode(length: Int = 24) -> String {
         let chars = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
-        return String((0..<6).map { _ in chars.randomElement()! })
+        return String((0..<length).map { _ in chars.randomElement()! })
     }
 }

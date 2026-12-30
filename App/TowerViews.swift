@@ -1,7 +1,7 @@
 // Map
 // Does: The Tower tab: dashboard, inbox, documents, Atlas and settings, and the screen that starts a journey.
 // Domain: FlightTower, Proposal, Deliverable, Credential, StorageGrant, AtlasEntry
-// Interactions: I-06, I-10, I-12, I-22, I-37, I-38
+// Interactions: I-06, I-10, I-12, I-22, I-37, I-38, I-39
 
 import SwiftUI
 import UniformTypeIdentifiers
@@ -38,6 +38,7 @@ struct InboxView: View {
         List {
             // Build 31: authority requests first; they expire.
             AuthorityInboxSection()
+            SharesToRemoveSection()
             Section("Proposals waiting for you") {
                 if model.pending.isEmpty { Text("Nothing to review").foregroundStyle(.secondary) }
                 ForEach(model.pending) { p in
@@ -80,6 +81,40 @@ struct InboxView: View {
             }
             Button("Cancel", role: .cancel) { rejecting = nil }
         }
+    }
+}
+
+/// Build 41: folders Avalon stopped counting as shared, but that the storage app may still share. iOS can't close
+/// those shares, so they stay listed until the Captain says it's done.
+struct SharesToRemoveSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if !model.sharesToRemove.isEmpty {
+            Section {
+                ForEach(model.sharesToRemove) { g in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("\(g.folderPath) may still be shared", systemImage: "folder.badge.person.crop")
+                            .font(.subheadline.bold()).foregroundStyle(.orange)
+                        Text("With \(who(g))").font(.caption).foregroundStyle(.secondary)
+                        Button("I removed it") {
+                            model.perform("Marked as removed") { t in try t.confirmShareRemoved(g.id, by: model.actingMemberId) }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            } header: {
+                Text("Remove in your storage app")
+            } footer: {
+                Text("Avalon can't stop sharing a folder in Dropbox, Google Drive, OneDrive or iCloud. Open that app, stop sharing the folder, then tap the button.")
+            }
+        }
+    }
+
+    /// Who the folder was shared with.
+    private func who(_ g: StorageGrant) -> String {
+        let id = model.credentials.first { $0.id == g.credentialId }?.recipientId ?? ""
+        return model.journey?.crewMember(id)?.displayName ?? model.journey?.member(id)?.displayName ?? "someone no longer on this journey"
     }
 }
 
@@ -271,16 +306,17 @@ struct TowerSettingsView: View {
                 Section("Storage grants (read-only)") {
                     if model.grants.isEmpty { Text("None").foregroundStyle(.secondary) }
                     ForEach(model.grants) { g in
-                        LabeledContent(g.folderPath, value: g.status.rawValue)
+                        LabeledContent(g.folderPath, value: g.needsOutsideRemoval ? "\(g.status.rawValue), still shared outside Avalon" : g.status.rawValue)
                     }
                 }
+                SharesToRemoveSection()
                 Section("Credentials") {
                     ForEach(model.credentials) { c in
                         let name = journey.crewMember(c.recipientId)?.displayName ?? c.recipientId
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(name)
-                                Text("key \(c.keyCode) · \(c.status.rawValue)").font(.caption).foregroundStyle(.secondary)
+                                Text(c.status.rawValue).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if c.status == .active {
@@ -301,7 +337,12 @@ struct TowerSettingsView: View {
                                         }
                                     }
                                     Button("Revoke", role: .destructive) {
-                                        model.perform("Credential revoked") { t in try t.revokeCredential(c.id, by: model.actingMemberId) }
+                                        model.perform { t in
+                                            try t.revokeCredential(c.id, by: model.actingMemberId)
+                                            model.infoMessage = t.sharesToRemove.contains { $0.credentialId == c.id }
+                                                ? "Access ended in Avalon. Now stop sharing the folder in your storage app; it's listed in the Inbox."
+                                                : "Access ended"
+                                        }
                                     }
                                 }
                             }

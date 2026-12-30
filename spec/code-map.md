@@ -77,6 +77,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | I-37 | Track a document | `recordDeliverable` | [AvalonKit/Sources/Engine/FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) |
 | I-37 | Track a document | `markDeliverable` | [AvalonKit/Sources/Engine/FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) |
 | I-38 | Take access away | `revokeCredential` | [AvalonKit/Sources/Engine/FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) |
+| I-39 | Confirm a share is gone | `confirmShareRemoved` | [AvalonKit/Sources/Engine/FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) |
 
 ## From a domain object to the code
 
@@ -148,6 +149,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | `QuizQuestion` | [AvalonKit/Sources/Model/FlightDraft.swift](../AvalonKit/Sources/Model/FlightDraft.swift) | QuizDraw.swift |
 | `QuizSpec` | [AvalonKit/Sources/Model/FlightDraft.swift](../AvalonKit/Sources/Model/FlightDraft.swift) | QuizGrader.swift, QuizDraw.swift, FlightBuilderEditors.swift, QuizModel.swift |
 | `RejectionReason` | [AvalonKit/Sources/Model/FlightDraft.swift](../AvalonKit/Sources/Model/FlightDraft.swift) | FlightReviewView.swift |
+| `ReplyKey` | [AvalonKit/Sources/Model/Manifest.swift](../AvalonKit/Sources/Model/Manifest.swift) | Manifest+Tower.swift |
 | `Repository` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | Services.swift |
 | `StampRule` | [AvalonKit/Sources/Model/PassportRules.swift](../AvalonKit/Sources/Model/PassportRules.swift) | - |
 | `StatusChange` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | BoardViews.swift |
@@ -176,7 +178,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | [FlightBoard.swift](../AvalonKit/Sources/Engine/FlightBoard.swift) | Works out each leg's line on the flight board, and what is holding it. | I-19 |
 | [FlightPublisher.swift](../AvalonKit/Sources/Engine/FlightPublisher.swift) | Turns an approved built flight into hub content, and takes it out again. | I-03 |
 | [FlightTower+Authority.swift](../AvalonKit/Sources/Engine/FlightTower+Authority.swift) | Asking for permission on a leg, and answering. Only a human answers. | I-20, I-21 |
-| [FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) | The only place a journey can change. Everyone proposes; a Captain or Co-Captain decides; everything is recorded. | I-06, I-07, I-10, I-11, I-12, I-37, I-38 |
+| [FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) | The only place a journey can change. Everyone proposes; a Captain or Co-Captain decides; everything is recorded. | I-06, I-07, I-10, I-11, I-12, I-37, I-38, I-39 |
 | [GroundCrew.swift](../AvalonKit/Sources/Engine/GroundCrew.swift) | Carries out approved actions from a fixed list, checking access again at that moment. | I-22 |
 | [HumanGate.swift](../AvalonKit/Sources/Engine/HumanGate.swift) | Checks that a person, not only a role or a program, confirmed a sensitive decision. | I-24 |
 | [Manifest+Tower.swift](../AvalonKit/Sources/Engine/Manifest+Tower.swift) | Makes the snapshot a provider may see, and takes in their reply. | I-08, I-09 |
@@ -278,7 +280,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | [Services.swift](../App/Services.swift) | Connects Avalon to the iPhone's Files, Calendar and Notifications. | I-22 |
 | [SplashView.swift](../App/SplashView.swift) | The opening screen, with the build number. | - |
 | [Tank.swift](../App/Tank.swift) | Tank: the Captain's private budget for a journey. Never shared or sent. | I-19 |
-| [TowerViews.swift](../App/TowerViews.swift) | The Tower tab: dashboard, inbox, documents, Atlas and settings, and the screen that starts a journey. | I-06, I-10, I-12, I-22, I-37, I-38 |
+| [TowerViews.swift](../App/TowerViews.swift) | The Tower tab: dashboard, inbox, documents, Atlas and settings, and the screen that starts a journey. | I-06, I-10, I-12, I-22, I-37, I-38, I-39 |
 | [TrustViews.swift](../App/TrustViews.swift) | Provider trust: each airline's tier in each hub, always with its flight count. | I-23 |
 | [VerifyViews.swift](../App/VerifyViews.swift) | "I did this": the person records something they completed without being asked. | I-15 |
 | [WidgetBridge.swift](../App/WidgetBridge.swift) | Hands a small summary to the Home Screen widgets. | I-35 |

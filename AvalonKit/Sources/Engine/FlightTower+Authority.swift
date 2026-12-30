@@ -58,6 +58,7 @@ public extension FlightTower {
         guard state.journey.boardingPasses[b].authority?[r].state == .requested else {
             throw TowerError.invalid("Only a request that is waiting for an answer can be granted")
         }
+        try requireInTime(b, r)
         let now = clock()
         state.journey.boardingPasses[b].authority?[r].state = .granted
         state.journey.boardingPasses[b].authority?[r].answeredBy = member.displayName
@@ -75,6 +76,7 @@ public extension FlightTower {
         guard state.journey.boardingPasses[b].authority?[r].state == .requested else {
             throw TowerError.invalid("Only a request that is waiting for an answer can be rejected")
         }
+        try requireInTime(b, r)
         let now = clock()
         state.journey.boardingPasses[b].authority?[r].state = .rejected
         state.journey.boardingPasses[b].authority?[r].reason = reason
@@ -84,6 +86,14 @@ public extension FlightTower {
         log(.authorityRejected, actor: EventActor(kind: .member, id: memberId),
             boardingPassId: state.journey.boardingPasses[b].id, reportedAt: now,
             payload: ["authorityId": id, "reason": reason.rawValue])
+    }
+
+    /// Refuses an answer after the deadline, and marks the request expired. The schedule does that too, but it may
+    /// not have run since the deadline passed (build 41).
+    private func requireInTime(_ b: Int, _ r: Int) throws {
+        guard let deadline = state.journey.boardingPasses[b].authority?[r].expiresAt, deadline <= clock() else { return }
+        expireAuthority()
+        throw TowerError.invalid("The deadline has passed, so this request expired. Ask again if it's still needed.")
     }
 
     /// Drops a request that was never sent (Initiated). Sent requests stay in the record.
