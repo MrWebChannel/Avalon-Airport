@@ -97,6 +97,7 @@ struct TrustRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
+                NamePicture(name: profile.subjectName, size: 30, kind: .firm)
                 Text(profile.subjectName).font(.headline)
                 Spacer()
                 TrustBadge(profile: profile)

@@ -29,10 +29,13 @@ struct ProviderView: View {
                     NavigationLink {
                         ProviderJourneyView(manifest: m)
                     } label: {
-                        VStack(alignment: .leading) {
+                        HStack(spacing: 10) {
+                            NamePicture(name: s.captainName ?? "Captain", size: 34, kind: .person)
+                            VStack(alignment: .leading) {
                             Text(s.title).font(.headline)
                             Text("Captain: \(s.captainName ?? "-") · as \(m.recipient.name ?? m.recipient.id)")
                                 .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .swipeActions { Button("Remove", role: .destructive) { model.removeSnapshot(m) } }

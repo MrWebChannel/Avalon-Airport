@@ -32,7 +32,7 @@ struct FlightReviewView: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(draft.title).font(.title2.bold())
-                    Text("Built by \(draft.author) · \(draft.waypoints.count) waypoints · \(draft.actionCount) actions")
+                    NameLine(name: draft.author, text: "Built by \(draft.author) · \(draft.waypoints.count) waypoints · \(draft.actionCount) actions")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 if draft.openDetails > 0 {

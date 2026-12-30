@@ -96,7 +96,7 @@ struct SharesToRemoveSection: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("\(g.folderPath) may still be shared", systemImage: "folder.badge.person.crop")
                             .font(.subheadline.bold()).foregroundStyle(.orange)
-                        Text("With \(who(g))").font(.caption).foregroundStyle(.secondary)
+                        NameLine(name: who(g), text: "With \(who(g))").font(.caption).foregroundStyle(.secondary)
                         Button("I removed it") {
                             model.perform("Marked as removed") { t in try t.confirmShareRemoved(g.id, by: model.actingMemberId) }
                         }
@@ -131,7 +131,7 @@ struct ProposalSummary: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text(code).font(.system(.subheadline, design: .monospaced).bold())
-                Text(author).font(.subheadline)
+                NameLine(name: author).font(.subheadline)
                 Spacer()
                 Text(proposal.status.rawValue).font(.caption.bold())
                     .foregroundStyle(proposal.status == .blocked || proposal.status == .rejected ? Color.red : Color.secondary)
@@ -235,6 +235,7 @@ struct StartJourneyView: View {
                     let airline = flight.flatMap { f in package.airlines.first { $0.id == f.airlineId } }
                     HStack {
                         Text("\(index + 1).")
+                        NamePicture(name: step.kind == .customs ? "You" : (airline?.displayName ?? flight?.title ?? "?"))
                         VStack(alignment: .leading) {
                             Text(flight?.title ?? step.title ?? "Customs")
                             Text(step.kind == .customs ? "Customs: your decision" : (airline?.displayName ?? ""))
@@ -314,6 +315,7 @@ struct TowerSettingsView: View {
                     ForEach(model.credentials) { c in
                         let name = journey.crewMember(c.recipientId)?.displayName ?? c.recipientId
                         HStack {
+                            NamePicture(name: name, size: 34)
                             VStack(alignment: .leading) {
                                 Text(name)
                                 Text(c.status.rawValue).font(.caption).foregroundStyle(.secondary)

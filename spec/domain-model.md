@@ -1,4 +1,4 @@
-# Avalon Airport — Domain Model v0.12
+# Avalon Airport — Domain Model v0.13
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
@@ -6,6 +6,7 @@ v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, 
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.13 (build 42, 2026-12-29): invitations without the member list, joining confirmed by each person's own device, names shown only once checked, pictures next to names.
 v0.12 (build 41, 2026-12-29): provider files built from allowed fields, a reply key per file, shares that need closing by hand, checks repeated at approval.
 v0.11 (build 39, 2026-12-28): HCS becomes an airport in a generic hub; `Airport.brigadier`, `Airline.firm`.
 
@@ -458,11 +459,14 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - Every app runs an update check once a minute while open; the Lounge checks every few seconds while it is on screen. Realtime and push are not used.
 - Packages of a kind an app does not know are left `sent` for a newer build.
 - Accounts are set up on first launch: name, unique @username, email, password and an optional photo. The session is kept in the device Keychain. The photo stays on the device and is never sent through Jet-Stream.
+- **Pictures next to names (build 42).** Every name in the iPhone and iPad app has one: your own photo; a firm's photo from the person's Contacts (if allowed) or the https link on its business card; otherwise initials in the person's color, or a chip for an AI agent. Nothing is sent to find a picture.
 - **Named Lounges (build 37).** A Lounge has a name, an optional journey, one Captain (whoever opened it) and a member list. A message goes to that Lounge's joined members and nobody else.
   - **Getting in.** Only the Captain and Co-Captains invite, by exact @username (no browsable directory); only the Captain names a Co-Captain. Inviting needs the verified-human check, and so does accepting. Members can suggest someone.
-  - **Before accepting** the person sees only the invitation: who, which Lounge, as what. They can join, decline or block. At most three open invitations from one sender.
-  - **Who someone is.** The account id comes from the sealed envelope. The app looks up the claimed @username: the name shown is the one on that account, and an invitation whose @username belongs to another account is dropped. Other members who can't be matched are marked.
-  - **Each device decides** (`LoungeBook`): packages from anyone who isn't a joined member do nothing, a member can't invite or remove, a Co-Captain can't outrank the Captain, and an old list can't bring back someone who was removed.
+  - **Before accepting** the person's device gets only the invitation: who asks, which Lounge, as what, and how many people are in it (build 42). The member list comes after they join. They can join, decline or block. At most three open invitations from one sender.
+  - **Who someone is.** The account id comes from the sealed envelope. The app looks up the claimed @username: the name shown is the one on that account, and an invitation whose @username belongs to another account is dropped. Everyone else shows as "Unconfirmed person", in the conversation too, until their account is checked (build 42).
+  - **Each device decides** (`LoungeBook`): packages from anyone who isn't a joined member do nothing, a member can't invite or remove, a Co-Captain can't outrank the Captain, and an old list can't bring back someone who was removed or left. Every invitation has its own id; once it has ended, only a new invitation lets the person in again (build 42).
+  - **Joined means their own device said so (build 42).** The Captain's list says who is in the Lounge, but someone counts as joined only after a package from their own device. Newcomers and members introduce themselves to each other automatically; messages sent in between are delivered once the person's device has confirmed.
+  - **Nothing is lost offline (build 42).** Removals, lists and introductions that couldn't be sent are kept (`LoungeNotice`) and tried again on every check.
   - Removing someone or leaving needs no confirmation. When the Captain leaves, the Lounge closes and becomes read only. New members don't see earlier messages.
   - Package kinds: `lounge`, `loungeInvite`, `loungeRoster`, `loungeJoin`, `loungeDecline`, `loungeLeave`, `loungeRemove`, `loungeSuggest`.
 - Lounge messages are stored on each device; airlines never receive them. End-to-end encrypted since build 36 (below).

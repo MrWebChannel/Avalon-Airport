@@ -186,11 +186,12 @@ struct BusinessCardView: View {
             AsyncImage(url: url) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
-                Monogram(text: c.displayName, size: size)
+                DefaultPicture(name: c.displayName, kind: c.name == nil ? .firm : .person, size: size)
             }
             .frame(width: size, height: size).clipShape(Circle())
         } else {
-            Monogram(text: c.displayName, size: size)
+            DefaultPicture(name: c.displayName, kind: c.name == nil ? .firm : .person, size: size)
+                .clipShape(RoundedRectangle(cornerRadius: c.name == nil ? size * 0.24 : size / 2))
         }
     }
 
@@ -210,24 +211,6 @@ struct BusinessCardView: View {
             sheet = .new(AddressBook.newContact(from: c, photo: photo))
             preparing = false
         }
-    }
-}
-
-/// Initials on a colored circle, used when a card has no photo.
-struct Monogram: View {
-    let text: String
-    var size: CGFloat = 48
-
-    private var initials: String {
-        let words = text.split(separator: " ").prefix(2)
-        return words.compactMap { $0.first.map(String.init) }.joined().uppercased()
-    }
-
-    var body: some View {
-        Circle()
-            .fill(Color.accentColor.opacity(0.35))
-            .frame(width: size, height: size)
-            .overlay(Text(initials).font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(.white))
     }
 }
 

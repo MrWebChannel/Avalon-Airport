@@ -63,7 +63,7 @@ struct AuthorityRow: View {
                 AuthorityStateChip(state: request.state)
             }
             if let prompt = request.prompt, !prompt.isEmpty { Text(prompt).font(.caption) }
-            Text(detailLine).font(.caption2).foregroundStyle(.secondary)
+            NameLine(name: request.requestedBy, text: detailLine).font(.caption2).foregroundStyle(.secondary)
             if request.state == .rejected, let reason = request.reason {
                 Text("Rejected: \(reason.rawValue)\(request.note.map { " · \($0)" } ?? "")").font(.caption).foregroundStyle(AvalonPalette.red)
             } else if let note = request.note, !note.isEmpty {

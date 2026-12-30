@@ -22,7 +22,7 @@ public enum JetStreamKind: String, Codable, Sendable {
     // Build 37: Lounge membership. `thread` is the Lounge's id. Rules in LoungeRooms.swift.
     /// To the person invited, with the Lounge's card.
     case loungeInvite
-    /// To the other members: the current list, and who was just invited.
+    /// To the people in the Lounge: the current list, and who was just invited.
     case loungeRoster
     case loungeJoin, loungeDecline, loungeLeave, loungeRemove
     /// A member asks the Captain to invite someone.
@@ -64,11 +64,18 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
     public static func fromYAML(_ text: String) throws -> JetStreamPackage {
         var package = try YAMLDecoder().decode(JetStreamPackage.self, from: text)
         // What a device worked out for itself never arrives from someone else.
-        package.member?.checked = nil; package.member?.color = nil
+        package.member?.checked = nil; package.member?.color = nil; package.member?.listedAt = nil
         if var room = package.room {
-            for i in room.members.indices { room.members[i].checked = nil; room.members[i].color = nil }
+            for i in room.members.indices { room.members[i].checked = nil; room.members[i].color = nil; room.members[i].listedAt = nil }
             package.room = room
         }
+        return package
+    }
+
+    /// An invitation (build 42): the Lounge, who asks, the invited person's own place, and how many are in it.
+    public static func invitation(to person: LoungeMember, room: LoungeRoom, by inviter: LoungeMember, at date: Date) -> JetStreamPackage {
+        var package = event(.loungeInvite, room: room, from: inviter.name, at: date)
+        package.room = room.invitationCard(for: person.id, by: inviter.id)
         return package
     }
 
@@ -77,7 +84,7 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
                              withCard: Bool = false, at date: Date) -> JetStreamPackage {
         var package = JetStreamPackage(kind: kind, thread: room.id, threadTitle: room.name, fromName: name, text: "", sentAt: date)
         package.member = member
-        package.member?.checked = nil; package.member?.color = nil
+        package.member?.checked = nil; package.member?.color = nil; package.member?.listedAt = nil
         if withCard { package.room = room.card }
         return package
     }

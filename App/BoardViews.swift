@@ -63,7 +63,7 @@ struct FlightRowView: View {
             }
             HStack {
                 Image(systemName: row.kind == .customs ? "person.badge.shield.checkmark" : "airplane")
-                Text(row.operatedBy)
+                NameLine(name: row.operatedBy, size: 18)
                 Spacer()
                 if let eta = row.eta { Text("ETA \(shortDate.string(from: eta))") }
             }
@@ -96,7 +96,9 @@ struct BoardingPassDetailView: View {
             List {
                 Section("Flight") {
                     LabeledContent("Status", value: bp.status.rawValue)
-                    LabeledContent("Operated by", value: bp.kind == .customs ? "You (customs)" : (journey.airline(bp.airlineId)?.displayName ?? "-"))
+                    LabeledContent("Operated by") {
+                        NameLine(name: bp.kind == .customs ? "You (customs)" : (journey.airline(bp.airlineId)?.displayName ?? "-"))
+                    }
                     if let eta = bp.eta { LabeledContent("ETA", value: shortDate.string(from: eta)) }
                     if let original = bp.originalEta { LabeledContent("Original ETA", value: shortDate.string(from: original)) }
                     if !bp.dependsOn.isEmpty {
@@ -117,6 +119,7 @@ struct BoardingPassDetailView: View {
                         ForEach(bp.crewIds, id: \.self) { id in
                             if let crew = journey.crewMember(id) {
                                 HStack {
+                                    NamePicture(name: crew.displayName, size: 34, kind: crew.kind == .agent ? .agent : .person)
                                     VStack(alignment: .leading) {
                                         Text(crew.displayName)
                                         Text("\(crew.role.rawValue) · \(crew.kind.rawValue)").font(.caption).foregroundStyle(.secondary)
@@ -454,7 +457,7 @@ struct JourneyStopView: View {
                     Text(row.code).font(.system(.subheadline, design: .monospaced).bold())
                     Text(row.title).font(.headline)
                 }
-                Text(row.operatedBy).font(.caption).foregroundStyle(.secondary)
+                NameLine(name: row.operatedBy, size: 18).font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     Text(row.status.rawValue.uppercased()).font(.caption.bold()).foregroundStyle(row.status.color)
                     if let eta = row.eta { Text("ETA \(shortDate.string(from: eta))").font(.caption).foregroundStyle(.secondary) }

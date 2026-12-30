@@ -134,10 +134,7 @@ struct HubView: View {
 struct IdentityBadge: View {
     let name: String
     var body: some View {
-        Text(String(name.prefix(1)).uppercased())
-            .font(.headline)
-            .frame(width: 36, height: 36)
-            .background(Circle().fill(Color.accentColor.opacity(0.25)))
+        NamePicture(name: name, size: 36, kind: .firm)
     }
 }
 
@@ -207,8 +204,11 @@ struct HubDetailView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(airport.name).font(.headline)
                             if let summary = airport.summary { Text(summary).font(.caption).foregroundStyle(.secondary) }
-                            Text("\(airport.airlineIds.count) airline\(airport.airlineIds.count == 1 ? "" : "s")\(airport.brigadier.map { " · Brigadier: \($0)" } ?? "")")
+                            Text("\(airport.airlineIds.count) airline\(airport.airlineIds.count == 1 ? "" : "s")")
                                 .font(.caption2).foregroundStyle(.tertiary)
+                            if let brigadier = airport.brigadier {
+                                NameLine(name: brigadier, text: "Brigadier: \(brigadier)", size: 18).font(.caption2).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -236,7 +236,7 @@ struct AirportDetailView: View {
             let airlines = file.airlines(in: airport)
             if let brigadier = airport.brigadier {
                 Section {
-                    LabeledContent("Brigadier", value: brigadier)
+                    LabeledContent("Brigadier") { NameLine(name: brigadier) }
                 } footer: {
                     Text("Owns this airport and answers for the whole journey, across its airlines.")
                 }
@@ -260,7 +260,7 @@ struct AirportDetailView: View {
                     }
                     if let card = airline.contact, !card.isEmpty { BusinessCardView(card: card, caption: airline.displayName) }
                 } header: {
-                    Text("\(airline.displayName) · \(airline.type)")
+                    NameLine(name: airline.displayName, text: "\(airline.displayName) · \(airline.type)")
                 }
             }
         }

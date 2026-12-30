@@ -124,12 +124,117 @@ final class LoungeRoomTests: XCTestCase {
         var (host, guest, id) = try lounge(with: ana)
         let listed = try host.inviting(ben, as: .passenger, to: id, by: "K")
         host.addInvited(listed, to: id)
-        XCTAssertEqual(guest.receive(try event(.loungeRoster, host.room(id)!, kole, member: listed, card: true), from: "K", me: "A", at: now),
+        XCTAssertEqual(guest.receive(try event(.loungeRoster, host.room(id)!, kole, member: listed, card: true), from: "K", me: "A", at: now, verified: ["B": "Ben"]),
                        .line(room: id, text: "Kole Koldwyn (@koldwyn) invited Ben (@ben)"))
         XCTAssertEqual(guest.room(id)?.member("B")?.joined, false)
         XCTAssertEqual(guest.receive(try event(.loungeJoin, host.room(id)!, ben), from: "B", me: "A", at: now),
                        .line(room: id, text: "Ben (@ben) joined, invited by Kole Koldwyn (@koldwyn)"))
         XCTAssertEqual(guest.receive(try say("Hi all", in: host.room(id)!, as: "Ben"), from: "B", me: "A", at: now), .message(room: id))
+    }
+
+    // MARK: Build 42
+
+    /// Finding 4: only the inviter, the invited person and a number.
+    func testAnInvitationHoldsNoOtherNames() throws {
+        var (host, _, id) = try lounge(with: ana)
+        let listed = try host.inviting(ben, as: .passenger, to: id, by: "K")
+        host.addInvited(listed, to: id)
+        let sent = JetStreamPackage.invitation(to: listed, room: host.room(id)!, by: host.room(id)!.member("K")!, at: now)
+        XCTAssertFalse(try sent.yaml().contains("Ana"))
+        XCTAssertEqual(sent.room?.members.map(\.id), ["K", "B"])
+        XCTAssertEqual(sent.room?.count, 2)
+        // A sender who puts the whole list in anyway doesn't get it stored.
+        var guest = LoungeBook()
+        _ = guest.receive(try event(.loungeInvite, host.room(id)!, kole, card: true), from: "K", me: "B", at: now)
+        XCTAssertEqual(guest.room(id)?.members.map(\.id), ["K", "B"])
+        XCTAssertEqual(guest.room(id)?.count, 2)
+        // Nor does a list that arrives before they accept.
+        XCTAssertEqual(guest.receive(try event(.loungeRoster, host.room(id)!, kole, card: true), from: "K", me: "B", at: now), .ignored)
+        XCTAssertNil(guest.room(id)?.member("A"))
+    }
+
+    /// Ana is in; Ben accepts. Everyone ends up knowing everyone, each from the person's own device.
+    func testNewcomersAndMembersIntroduceThemselves() throws {
+        var (host, first, id) = try lounge(with: ana)
+        let listed = try host.inviting(ben, as: .passenger, to: id, by: "K")
+        host.addInvited(listed, to: id)
+        var second = LoungeBook()
+        _ = second.receive(try over(.invitation(to: listed, room: host.room(id)!, by: host.room(id)!.member("K")!, at: now)), from: "K", me: "B", at: now, verified: ["K": "Kole Koldwyn"])
+        try second.join(id, me: "B", at: now)
+        _ = host.receive(try event(.loungeJoin, second.room(id)!, ben, member: second.room(id)!.member("B")), from: "B", me: "K", at: now)
+        let names: [String: String?] = ["A": "Ana Ruiz", "B": "Ben"]
+        _ = second.receive(try event(.loungeRoster, host.room(id)!, kole, card: true), from: "K", me: "B", at: now, verified: names)
+        _ = first.receive(try event(.loungeRoster, host.room(id)!, kole, card: true), from: "K", me: "A", at: now, verified: names)
+        // Finding 5: the Captain's list alone doesn't make someone joined.
+        XCTAssertEqual(second.room(id)?.member("A")?.joined, false)
+        XCTAssertEqual(second.room(id)?.presentMembers.count, 3)
+        XCTAssertTrue(second.greetings(me: "B")[0].people.contains("A"))
+        XCTAssertEqual(first.receive(try event(.loungeJoin, second.room(id)!, ben, member: second.room(id)!.member("B")), from: "B", me: "A", at: now), .updated(room: id))
+        XCTAssertEqual(second.receive(try event(.loungeJoin, first.room(id)!, ana, member: first.room(id)!.member("A")), from: "A", me: "B", at: now), .updated(room: id))
+        XCTAssertEqual(first.room(id)?.joinedMembers.count, 3)
+        XCTAssertEqual(second.room(id)?.joinedMembers.count, 3)
+        second.markGreeted(["K", "A"], in: id)
+        XCTAssertTrue(second.greetings(me: "B").isEmpty)
+    }
+
+    /// Finding 2: a list from before someone left, arriving late.
+    func testAnOldListCantBringBackSomeoneWhoLeft() throws {
+        var (host, first, id) = try lounge(with: ana)
+        let listed = try host.inviting(ben, as: .passenger, to: id, by: "K")
+        host.addInvited(listed, to: id)
+        _ = host.receive(try event(.loungeJoin, host.room(id)!, ben, member: listed), from: "B", me: "K", at: now)
+        let old = host.room(id)!
+        let names: [String: String?] = ["B": "Ben"]
+        _ = first.receive(try event(.loungeRoster, old, kole, card: true), from: "K", me: "A", at: now, verified: names)
+        _ = first.receive(try event(.loungeLeave, old, ben, member: listed), from: "B", me: "A", at: now)
+        XCTAssertNil(first.room(id)?.member("B"))
+        _ = first.receive(try event(.loungeRoster, old, kole, card: true), from: "K", me: "A", at: now, verified: names)
+        XCTAssertNil(first.room(id)?.member("B"), "The old list must not bring Ben back")
+
+        // Even when the news that he left comes first.
+        var late = try lounge(with: ana).guest
+        let lateId = late.rooms[0].id
+        var room = late.room(lateId)!; room.members.append(listed)
+        _ = late.receive(try event(.loungeLeave, room, ben, member: listed), from: "B", me: "A", at: now)
+        _ = late.receive(try event(.loungeRoster, room, kole, card: true), from: "K", me: "A", at: now)
+        XCTAssertNil(late.room(lateId)?.member("B"))
+
+        // A new invitation does.
+        _ = host.receive(try event(.loungeLeave, old, ben, member: listed), from: "B", me: "K", at: now)
+        let again = try host.inviting(ben, as: .passenger, to: id, by: "K")
+        host.addInvited(again, to: id)
+        _ = first.receive(try event(.loungeRoster, host.room(id)!, kole, member: again, card: true), from: "K", me: "A", at: now, verified: names)
+        XCTAssertEqual(first.room(id)?.member("B")?.joined, false)
+        // And an acceptance of the first invitation doesn't answer the second.
+        XCTAssertEqual(first.receive(try event(.loungeJoin, old, ben, member: listed), from: "B", me: "A", at: now), .ignored)
+    }
+
+    /// Finding 5: a name isn't shown until the account behind it is checked.
+    func testAnUncheckedNameIsNotShown() throws {
+        XCTAssertEqual(ana.shownName, "Unconfirmed person")
+        XCTAssertFalse(ana.label.contains("Ana"))
+        let (host, guest, id) = try lounge(with: ana)
+        var room = host.room(id)!; room.members.append(eve)
+        var checked = guest
+        let line = checked.receive(try event(.loungeRoster, room, kole, member: eve, card: true), from: "K", me: "A", at: now, verified: ["E": nil])
+        XCTAssertEqual(line, .line(room: id, text: "Kole Koldwyn (@koldwyn) invited Unconfirmed person"))
+        XCTAssertEqual(checked.room(id)?.member("E")?.checked, false)
+    }
+
+    /// Finding 2: what couldn't be sent is kept, also after a restart.
+    func testNoticesAreKeptUntilSent() throws {
+        var (host, _, id) = try lounge(with: ana)
+        host.add(LoungeNotice(id: "N", roomId: id, kind: .loungeRemove, member: ana, to: ["A"]))
+        var saved = try JSONDecoder().decode(LoungeBook.self, from: JSONEncoder().encode(host))
+        XCTAssertEqual(saved.notices?.map(\.id), ["N"])
+        saved.sent("N")
+        XCTAssertEqual(saved.notices, [])
+    }
+
+    func testBooksFromEarlierBuildsStillOpen() throws {
+        let old = #"{"rooms":[{"id":"L","name":"Hike","hostId":"K","members":[{"id":"K","name":"Kole","username":"koldwyn","role":"captain","joined":true}],"state":"joined","since":0,"removedIds":["A"],"suggestions":[],"unread":0}],"blocked":[]}"#
+        let book = try JSONDecoder().decode(LoungeBook.self, from: Data(old.utf8))
+        XCTAssertEqual(book.room("L")?.removedIds, ["A"])
     }
 
     func testRemoveLeaveAndClose() throws {

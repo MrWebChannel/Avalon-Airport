@@ -1,4 +1,4 @@
-# Interaction map v0.12 (builds 1 to 41)
+# Interaction map v0.13 (builds 1 to 42)
 
 Who does what with whom, as built. **Every interaction has a number that never changes.** The same number is in the code, on the function that carries it out:
 
@@ -102,9 +102,9 @@ flowchart LR
 | I-27 | Check for packages and open them | Avalon | Opens what was sealed for this device | Changed or unknown packages do nothing |
 | I-28 | Open a Lounge | Captain | A named conversation, usually for a journey | |
 | I-29 | Invite someone to a Lounge | Captain or Co-Captain | One person, by exact @username | Needs I-24 |
-| I-30 | Join, decline or block | The person invited | Until they join they see only the invitation | Joining needs I-24; the inviter's @username is checked |
-| I-31 | Talk in a Lounge | Members | A message to that Lounge's members only | Sealed; strangers' messages show nothing |
-| I-32 | Leave, remove or close | Members; Captain or Co-Captain | Leaving, removing someone, or closing it | Nobody removes the Captain |
+| I-30 | Join, decline or block | The person invited | Until they join their device gets only who asks, for which Lounge, as what, and how many are in it | Joining needs I-24 for that exact invitation and role; the inviter's @username is checked |
+| I-31 | Talk in a Lounge | Members | A message to that Lounge's members only | Sealed; strangers' messages show nothing; the text stays until it is sent |
+| I-32 | Leave, remove or close | Members; Captain or Co-Captain | Leaving, removing someone, or closing it | Nobody removes the Captain; an old list can't bring anyone back; the others are told again until they know |
 | I-33 | Suggest someone | Members | The Captain sees a suggestion | |
 | I-34 | Sign a Form on the watch | The person | A yes kept on the watch | Becomes a Stamp once pairing is built |
 | I-35 | Show a summary in widgets | Avalon | Next leg and your moves | No contacts, answers or budgets |

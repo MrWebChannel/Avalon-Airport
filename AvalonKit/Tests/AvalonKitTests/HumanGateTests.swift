@@ -117,10 +117,20 @@ extension AvalonCoreTests {
         XCTAssertEqual(request().item, "Invite Ana (@ana) to the Lounge Sunday hike as Passenger")
         let yes = try proof(for: request(), key: key)
         for other in [request("E"), request(role: .coCaptain), request(room: "L2"),
-                      .joinLounge("L1", room: "Sunday hike", inviterId: "A", inviter: "Ana (@ana)", by: "K")] {
+                      .joinLounge("L1", room: "Sunday hike", as: .passenger, invitation: "1", inviterId: "A", inviter: "Ana (@ana)", by: "K")] {
             XCTAssertThrowsError(try tower.human.check(yes, for: other, now: clock.now))
         }
         XCTAssertNoThrow(try tower.human.check(yes, for: request(), now: clock.now))
+
+        // Build 42, finding 6: joining covers the exact invitation and role.
+        func join(_ role: TowerRole = .passenger, _ invitation: String = "1") -> HumanRequest {
+            .joinLounge("L1", room: "Sunday hike", as: role, invitation: invitation, inviterId: "K", inviter: "Kole (@koldwyn)", by: "A")
+        }
+        let joining = try proof(for: join(), key: key)
+        for other in [join(.coCaptain), join(.passenger, "2")] {
+            XCTAssertThrowsError(try tower.human.check(joining, for: other, now: clock.now))
+        }
+        XCTAssertNoThrow(try tower.human.check(joining, for: join(), now: clock.now))
     }
 
     func testEverydayStepsDontAskForAPerson() throws {

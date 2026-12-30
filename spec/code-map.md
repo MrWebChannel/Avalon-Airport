@@ -86,7 +86,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | `ActionRecord` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | GroundCrew.swift |
 | `ActionRequest` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | GroundCrew.swift |
 | `Advisory` | [Shared/JourneyAdvisories.swift](../Shared/JourneyAdvisories.swift) | InstrumentsModel.swift |
-| `Airline` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | SampleCatalog.swift, AddressBook.swift, FindViews.swift, HubViews.swift |
+| `Airline` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | SampleCatalog.swift, AddressBook.swift, FindViews.swift, HubViews.swift, NamePictures.swift |
 | `Airport` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | SampleCatalog.swift, FindViews.swift, HubViews.swift |
 | `ArrivalSpec` | [AvalonKit/Sources/Model/FormContent.swift](../AvalonKit/Sources/Model/FormContent.swift) | ArrivalMonitor.swift, FlightBuilderEditors.swift, ProviderMap.swift |
 | `AtlasEntry` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | AppModel.swift, TowerViews.swift |
@@ -96,11 +96,11 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | `BoardingPass` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | DemoJourneys.swift, FlightBoard.swift, FlightTower.swift, JourneyVisuals.swift, BoardViews.swift, JourneyScreens.swift, LegCards.swift, ProviderMap.swift, JourneyAdapters.swift |
 | `BTS3Ring` | [AvalonKit/Sources/Model/Orbit.swift](../AvalonKit/Sources/Model/Orbit.swift) | OrbitView.swift, OrbitScreen.swift |
 | `BusinessAddress` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | ProviderMap.swift |
-| `BusinessContact` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | AddressBook.swift |
+| `BusinessContact` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | AddressBook.swift, NamePictures.swift |
 | `Connector` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | GroundCrew.swift, Services.swift |
 | `Credential` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | FlightTower.swift, Manifest+Tower.swift, TowerViews.swift |
 | `CredentialRule` | [AvalonKit/Sources/Model/PassportRules.swift](../AvalonKit/Sources/Model/PassportRules.swift) | - |
-| `CrewMember` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | BoardViews.swift |
+| `CrewMember` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | BoardViews.swift, NamePictures.swift |
 | `Deliverable` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | FlightTower.swift, LegCards.swift, TowerViews.swift |
 | `DeliverableNotice` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | ProviderView.swift |
 | `Destination` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | JourneyVisuals.swift, BoardViews.swift |
@@ -134,6 +134,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | `LoungeBook` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | JetStream.swift |
 | `LoungeCard` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | - |
 | `LoungeMember` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | JetStream.swift, LoungeViews.swift |
+| `LoungeNotice` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | JetStream.swift |
 | `LoungeRoom` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | JetStream.swift, LoungeViews.swift |
 | `LoungeSuggestion` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | LoungeViews.swift |
 | `Manifest` | [AvalonKit/Sources/Model/Manifest.swift](../AvalonKit/Sources/Model/Manifest.swift) | Manifest+Tower.swift, Manifest+YAML.swift, AppModel.swift, ProviderView.swift |
@@ -270,6 +271,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | [JourneyScreens.swift](../App/JourneyScreens.swift) | The different pictures of a journey, and the departures board. | I-19 |
 | [LegCards.swift](../App/LegCards.swift) | The Route picture with a card for each leg: status, who it waits on, what it delivers, and Forms to sign. | I-14, I-19 |
 | [LoungeViews.swift](../App/LoungeViews.swift) | The Lounge tab: the list of Lounges, invitations, the conversation, the people, and inviting. | I-28, I-29, I-30, I-31, I-32, I-33 |
+| [NamePictures.swift](../App/NamePictures.swift) | The small picture next to every name: a photo when there is one, otherwise initials or an icon. | - |
 | [OnboardingView.swift](../App/OnboardingView.swift) | First-run setup: create an account or sign in. | I-25 |
 | [OrbitScreen.swift](../App/OrbitScreen.swift) | The Orbit screen: every waiting action, on the ring of whoever must act next. | I-19 |
 | [PassportModel.swift](../App/PassportModel.swift) | The person's Passport in the app: receives requests from Engines, records answers, and imports engine files. | I-12, I-13, I-14, I-15, I-16 |

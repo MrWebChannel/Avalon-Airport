@@ -2,6 +2,21 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 42 · 2026-12-29 · Claude
+
+Lounge membership, and a picture next to every name. Codex findings 2, 4, 5, 6, 31, 32 and 34.
+- **An invitation holds only the invitation:** who asks, for which Lounge, as what, and how many people are in it. The member list arrives after joining.
+- **Someone who left stays out.** An old member list can't bring them back; only a new invitation can. A removal made offline is sent to the others as soon as you're online.
+- **"Joined" means their own device said so,** not only the Captain's list. Members and newcomers introduce themselves automatically, and messages sent in between follow.
+- **No unchecked names.** Until an account is checked it shows "Unconfirmed person", with the warning beside the message too.
+- Joining confirms the exact invitation and role. If the invitation changes while you confirm, Avalon refuses.
+- **Your text stays in the box until it is sent.** If one person couldn't get it, the message says who.
+- Finding someone by @username ignores an answer for text you have since changed.
+- VoiceOver reads the @username, role, warnings, time and delivery of a message.
+- **Pictures next to names:** your own photo; a firm's photo from your Contacts (if you allow it) or its business card; otherwise initials, or a chip for an AI agent. Nothing is sent to find one.
+- Core 0.21.0, schema 0.13. **Everyone in a Lounge needs this build** for introductions to work.
+- **Test:** with three accounts, invite two people, one after the other. Before the second accepts, the invitation shows a number and no other names. After they accept, all three see each other and can talk.
+
 ## Build 41 · 2026-12-29 · Claude
 
 What providers receive, and what they may still change. First of the fixes from the Codex review of build 40 (findings 1, 11, 12, 13, 20 and 21).

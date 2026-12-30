@@ -181,9 +181,9 @@ struct CollapsedLegCard: View {
             HStack(spacing: 6) {
                 if let waiting {
                     Circle().fill(OrbitColors.ring(waiting.ring)).frame(width: 8, height: 8)
-                    Text("Waiting on \(waiting.who)").font(.caption).foregroundStyle(OrbitColors.ring(waiting.ring))
+                    NameLine(name: waiting.who, text: "Waiting on \(waiting.who)", size: 18).font(.caption).foregroundStyle(OrbitColors.ring(waiting.ring))
                 } else {
-                    Text(pass.kind == .customs ? "Your decision" : (airline ?? "")).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    NameLine(name: pass.kind == .customs ? "You" : (airline ?? ""), text: pass.kind == .customs ? "Your decision" : (airline ?? ""), size: 18).font(.caption).foregroundStyle(.white.opacity(0.6))
                 }
                 Spacer(minLength: 4)
                 if let trust { TrustBadge(profile: trust, compact: true) }
@@ -312,7 +312,7 @@ struct LegCard: View {
             Text(pass.title).font(.headline)
             if let airline = journey.airline(pass.airlineId) {
                 HStack(spacing: 8) {
-                    Text(airline.displayName).font(.caption).foregroundStyle(.white.opacity(0.7))
+                    NameLine(name: airline.displayName, size: 20).font(.caption).foregroundStyle(.white.opacity(0.7))
                     if let trust = model.trust(airlineId: pass.airlineId, hubId: journey.hubId) { TrustBadge(profile: trust) }
                 }
             }
@@ -331,7 +331,7 @@ struct LegCard: View {
             if let waiting {
                 HStack(spacing: 6) {
                     Circle().fill(OrbitColors.ring(waiting.ring)).frame(width: 9, height: 9)
-                    Text("Waiting on \(waiting.who) · \(waiting.ring.title)").font(.caption)
+                    NameLine(name: waiting.who, text: "Waiting on \(waiting.who) · \(waiting.ring.title)", size: 20).font(.caption)
                         .foregroundStyle(OrbitColors.ring(waiting.ring))
                 }
             }

@@ -134,10 +134,11 @@ public extension HumanRequest {
                      content: [personId, role.rawValue, roomId], memberId: memberId)
     }
 
-    /// Confirm joining a Lounge.
-    static func joinLounge(_ roomId: String, room: String, inviterId: String, inviter: String, by memberId: String) -> HumanRequest {
-        HumanRequest(action: .joinLounge, item: "Join the Lounge \(room), invited by \(inviter)",
-                     content: [roomId, inviterId], memberId: memberId)
+    /// Confirm joining a Lounge. Build 42: covers the exact invitation and role, so neither can change meanwhile.
+    static func joinLounge(_ roomId: String, room: String, as role: TowerRole, invitation: String, inviterId: String,
+                           inviter: String, by memberId: String) -> HumanRequest {
+        HumanRequest(action: .joinLounge, item: "Join the Lounge \(room) as \(role.title), invited by \(inviter)",
+                     content: [roomId, inviterId, role.rawValue, invitation], memberId: memberId)
     }
 
     /// Confirm installing an engine on a journey.

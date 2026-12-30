@@ -77,27 +77,37 @@ enum LoungeColors {
     static func color(_ index: Int?) -> Color { index.map { all[$0 % all.count] } ?? .gray }
 }
 
-/// A person's initials on their color.
+/// A person's picture: your own photo, or their initials on their color. A question mark until their account is checked.
 struct LoungeAvatar: View {
+    @Environment(JetStream.self) private var jet
+    let id: String
     let initials: String
     let color: Color
     var size: CGFloat = 34
 
     var body: some View {
-        Text(initials)
-            .font(.system(size: size * 0.4, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(color, in: Circle())
-            .accessibilityHidden(true)
+        Group {
+            if !id.isEmpty, id == jet.myId, let data = jet.profilePhoto, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Text(initials)
+                    .font(.system(size: size * 0.4, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(color)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
     }
 
     init(_ member: LoungeMember, size: CGFloat = 34) {
-        initials = member.initials; color = LoungeColors.color(member.color); self.size = size
+        id = member.id; initials = member.checked == true ? member.initials : "?"; color = LoungeColors.color(member.color); self.size = size
     }
 
     init(name: String, size: CGFloat = 34) {
-        initials = LoungeMember(id: "", name: name, username: nil, role: .observer).initials; color = .gray; self.size = size
+        id = ""; initials = LoungeMember.initials(of: name); color = .gray; self.size = size
     }
 }
 
@@ -109,13 +119,14 @@ struct LoungePersonLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(member.name).bold()
+                Text(member.shownName).bold()
                 if isMe { Text("You").font(.caption).foregroundStyle(.secondary) }
             }
-            Text([member.username.map { "@\($0)" }, member.role.title, member.joined ? nil : "invited"].compactMap { $0 }.joined(separator: " · "))
+            Text([member.checked == true ? member.username.map { "@\($0)" } : nil, member.role.title, member.joined ? nil : member.isPresent ? "joined, not confirmed by their device yet" : "invited"].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption).foregroundStyle(.secondary)
-            if member.checked == false {
-                Label("This name couldn't be matched to an account", systemImage: "exclamationmark.triangle")
+            if member.checked != true {
+                Label(member.checked == false ? "This name couldn't be matched to an account" : "Checking their account",
+                      systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(.orange)
             }
         }
@@ -185,6 +196,7 @@ struct LoungeListView: View {
                 Section("Blocked") {
                     ForEach(jet.book.blocked) { person in
                         HStack {
+                            LoungeAvatar(person, size: 28)
                             Text(person.label)
                             Spacer()
                             Button("Unblock") { jet.unblock(person.id) }.buttonStyle(.borderless)
@@ -210,7 +222,7 @@ struct LoungeRow: View {
                 Text(status).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            HStack(spacing: -8) { ForEach(room.joinedMembers.prefix(4)) { LoungeAvatar($0, size: 26) } }
+            HStack(spacing: -8) { ForEach(room.presentMembers.prefix(4)) { LoungeAvatar($0, size: 26) } }
             if room.unread > 0 {
                 Text("\(room.unread)").font(.caption.bold()).foregroundStyle(.white)
                     .padding(.horizontal, 8).padding(.vertical, 3).background(.red, in: Capsule())
@@ -222,8 +234,8 @@ struct LoungeRow: View {
     private var status: String {
         switch room.state {
         case .joined, .invited:
-            let waiting = room.members.count - room.joinedMembers.count
-            return "\(room.joinedMembers.count) in the Lounge" + (waiting > 0 ? ", \(waiting) invited" : "")
+            let waiting = room.members.count - room.presentMembers.count
+            return "\(room.presentMembers.count) in the Lounge" + (waiting > 0 ? ", \(waiting) invited" : "")
         case .left: return "You left"
         case .removed: return "You were removed"
         case .closed: return "Closed by the Captain"
@@ -249,7 +261,7 @@ struct LoungeInvitationCard: View {
                 }
             }
             if let me = jet.myId.flatMap(room.member) {
-                Text("You would join as \(me.role.title). \(room.joinedMembers.count) in the Lounge now.")
+                Text("You would join as \(me.role.title). \(room.count ?? room.joinedMembers.count) in the Lounge now. You'll see who once you join.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             HStack {
@@ -371,12 +383,12 @@ struct LoungeRoomView: View {
         VStack(spacing: 6) {
             Button { showingPeople = true } label: {
                 HStack(spacing: 10) {
-                    HStack(spacing: -8) { ForEach(room.joinedMembers.prefix(5)) { LoungeAvatar($0, size: 28) } }
+                    HStack(spacing: -8) { ForEach(room.presentMembers.prefix(5)) { LoungeAvatar($0, size: 28) } }
                     VStack(alignment: .leading, spacing: 1) {
                         if let journey = room.journeyTitle, journey != room.name {
                             Text("Journey: \(journey)").font(.caption).foregroundStyle(.secondary)
                         }
-                        Text(room.joinedMembers.map { $0.id == jet.myId ? "You" : $0.name }.joined(separator: ", "))
+                        Text(room.presentMembers.map { $0.id == jet.myId ? "You" : $0.shownName }.joined(separator: ", "))
                             .font(.footnote).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
                     }
                     Spacer()
@@ -400,7 +412,7 @@ struct LoungeRoomView: View {
         Group {
             if room.state != .joined {
                 Text("This Lounge is read only for you now.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
-            } else if room.joinedMembers.count < 2 {
+            } else if room.presentMembers.count < 2 {
                 VStack(spacing: 8) {
                     Text(room.members.count > 1 ? "Waiting for someone to accept." : "Nobody else is here yet.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -412,9 +424,12 @@ struct LoungeRoomView: View {
                     TextField("Message \(room.name)", text: $draft, axis: .vertical).textFieldStyle(.roundedBorder)
                     Button {
                         let text = draft
-                        draft = ""
                         sending = true
-                        Task { await jet.sendLounge(text, to: roomId); sending = false }
+                        // The text stays until it is sent, so a lost connection doesn't lose the message.
+                        Task {
+                            if await jet.sendLounge(text, to: roomId), draft == text { draft = "" }
+                            sending = false
+                        }
                     } label: {
                         Label("Send", systemImage: "paperplane.fill").labelStyle(.iconOnly)
                     }
@@ -454,9 +469,10 @@ struct LoungeEntry: View {
                 VStack(alignment: message.mine ? .trailing : .leading, spacing: 3) {
                     if startsGroup {
                         HStack(spacing: 5) {
-                            Text(message.mine ? "You" : sender?.name ?? message.fromName).font(.subheadline.bold())
+                            Text(who).font(.subheadline.bold())
                             Text(detail).font(.caption).foregroundStyle(.secondary)
                         }
+                        if let warning { Label(warning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange) }
                     }
                     Text(message.text)
                         .textSelection(.enabled)
@@ -472,8 +488,8 @@ struct LoungeEntry: View {
                 if message.mine { avatar } else { Spacer(minLength: 32) }
             }
             .padding(.top, startsGroup ? 8 : 0)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(message.mine ? "You" : sender?.name ?? message.fromName): \(message.text)")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken)
         }
     }
 
@@ -483,14 +499,35 @@ struct LoungeEntry: View {
         else { LoungeAvatar(name: message.fromName) }
     }
 
+    private var who: String { message.mine ? "You" : sender?.shownName ?? message.fromName }
+
+    /// Said beside the message, not only in the people list.
+    private var warning: String? {
+        guard !message.mine, let sender, sender.checked != true else { return nil }
+        return sender.checked == false ? "This name couldn't be matched to an account" : "Checking their account"
+    }
+
+    /// Everything the message shows, for VoiceOver: who, their @username and role, any warning, the text, when, and delivery.
+    private var spoken: String {
+        ["\(who)\(detail.isEmpty ? "" : ", \(detail)")", warning, message.text,
+         message.at.formatted(date: .abbreviated, time: .shortened),
+         message.mine ? deliveryText.replacingOccurrences(of: "· ", with: "").replacingOccurrences(of: "/", with: " of ") : nil]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
+    }
+
     private var detail: String {
         guard let sender else { return room == nil ? "" : "no longer here" }
-        return [sender.username.map { "@\($0)" }, sender.role.title].compactMap { $0 }.joined(separator: " · ")
+        return [sender.checked == true ? sender.username.map { "@\($0)" } : nil, sender.role.title].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var deliveryText: String {
+        let missed = message.missed.map { " · not sent to \($0.joined(separator: ", "))" } ?? ""
+        return state + missed
+    }
+
+    private var state: String {
         let total = message.rowIds.count
-        guard total > 0 else { return "" }
+        guard total > 0 else { return room == nil ? "" : "· waiting for their device" }
         if message.deliveredCount == 0 { return "· sent" }
         if message.deliveredCount == total { return "· delivered" }
         return "· delivered \(message.deliveredCount)/\(total)"
@@ -564,9 +601,12 @@ struct LoungePeopleView: View {
                     Section("Suggested") {
                         ForEach(room.suggestions) { s in
                             NavigationLink { InviteView(roomId: roomId, username: s.username, close: { dismiss() }) } label: {
-                                VStack(alignment: .leading) {
-                                    Text("@\(s.username)")
-                                    Text("by \(s.by)").font(.caption).foregroundStyle(.secondary)
+                                HStack(spacing: 10) {
+                                    LoungeAvatar(name: s.username, size: 32)
+                                    VStack(alignment: .leading) {
+                                        Text("@\(s.username)")
+                                        Text("by \(s.by)").font(.caption).foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
@@ -618,7 +658,13 @@ struct InviteView: View {
                     .onChange(of: username) { found = nil }
                 Button(working ? "Looking up..." : "Find") {
                     working = true
-                    Task { found = await jet.findPerson(username: username); working = false }
+                    let asked = username
+                    Task {
+                        let person = await jet.findPerson(username: asked)
+                        // They may have typed another name since; then this answer is for the wrong one.
+                        if asked == username { found = person }
+                        working = false
+                    }
                 }
                 .disabled(working || !JetStream.isValidUsername(username))
             } footer: {

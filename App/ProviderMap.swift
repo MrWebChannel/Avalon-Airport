@@ -102,7 +102,7 @@ struct ProviderMapView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 if let id = selectedId, let pin = pins.first(where: { $0.legIds.contains(id) }) {
                     HStack(spacing: 8) {
-                        Image(systemName: "mappin.circle.fill").foregroundStyle(color(pin.status))
+                        NamePicture(name: pin.name, size: 30)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(pin.name).font(.caption.bold())
                             Text(pin.street).font(.caption2).foregroundStyle(.secondary)
