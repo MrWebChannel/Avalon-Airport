@@ -6,7 +6,7 @@ const BASE = 'https://site.example/flights.json';
 const read = (...flights) => readList({ format: FORMAT, flights }, BASE).flights;
 
 test('only https addresses are used', () => {
-  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'http://a.com', 'file:///etc', '', null, {}]) same(safeURL(bad, BASE), '');
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'http://a.com', 'http://localhost.evil.com', 'http://notlocalhost', 'file:///etc', '', null, {}]) same(safeURL(bad, BASE), '');
   same(safeURL('a.jpg', BASE), 'https://site.example/a.jpg');
 });
 test('videos come only from YouTube, Vimeo or a video file', () => {

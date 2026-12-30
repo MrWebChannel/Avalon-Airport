@@ -23,7 +23,7 @@
     if (!text) return '';
     try {
       const url = new URL(text, base);
-      const local = ['localhost', '127.0.0.1'].includes(url.hostname);
+      const local = url.hostname === '127.0.0.1' || /(^|\.)localhost$/.test(url.hostname);
       return url.protocol === 'https:' || (url.protocol === 'http:' && local) ? url.href : '';
     } catch { return ''; }
   }
