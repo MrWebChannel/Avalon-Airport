@@ -2,6 +2,69 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 44 · 2026-12-29 · Claude
+
+Honest completion, stamps and scores. Codex findings 14, 15, 22 and 36.
+- **A journey arrives only when what it promised is there.** Each promised item is a filed document, or you mark it done, or you waive it with a reason. Open approvals count too. When every leg has landed, the Inbox lists what is left.
+- **Every stamp says what stands behind it:** reported by you, confirmed when asked, quiz passed, arrival noticed, or approved by a Captain or Co-Captain.
+- **Approvals, quizzes and arrivals can't be self-reported.** Granting a request now places its stamp. If your phone didn't notice you arrive, you can still say so; that stamp is marked as your own report and earns no badge.
+- **Trust scores leave out what isn't the provider's doing:** a Captain's cancellation, legs still ahead, and "no time or money" rejections.
+- The demo's approval is no longer dated in the future.
+- Core 0.23.0, schema 0.15. Journeys that already arrived stay arrived.
+- **Test:** land every leg of a journey. It stays open, and the Inbox shows what is left. Open a leg, mark one item done and waive another. After the last one the journey arrives.
+
+## Build 43 · 2026-12-29 · Claude
+
+Accounts, devices and delivery. Codex findings 3, 7, 8, 9, 10 and 19.
+- **Needs a database change first:** `spec/supabase/build-43-device-receipts.sql`, with the owner's yes. Without it this build can't receive messages. Builds 36 to 42 keep working after it.
+- **A contact's new device gets nothing until you allow it.** The Lounge's people list shows it with a security code to compare. Messages keep going to the devices you know.
+- **Your devices** (Lounges, bottom) lists where your account is signed in. Remove a lost phone there.
+- **iPhone and iPad on one account both get every message.**
+- **"Delivered" means accepted and saved** on their device. A copied or replayed message does nothing.
+- **Signing out drops whatever was still on its way,** so nothing lands in the next account's conversation.
+- **Files and keys are handled carefully:** a file that can't be read is copied aside, never overwritten; a locked one is left alone; old conversations move only to the account that wrote them; a device key is replaced only when it is really gone.
+- The server, not the sender, sets a message's time and first status.
+- Core 0.22.0, schema 0.14.
+- **Test:** sign in to one account on two devices and send it a message from another account: both get it. Then sign in that other account on a new device: the first account sees "New device, not allowed yet" in the people list.
+
+## Build 42 · 2026-12-29 · Claude
+
+Lounge membership, and a picture next to every name. Codex findings 2, 4, 5, 6, 31, 32 and 34.
+- **An invitation holds only the invitation:** who asks, for which Lounge, as what, and how many people are in it. The member list arrives after joining.
+- **Someone who left stays out.** An old member list can't bring them back; only a new invitation can. A removal made offline is sent to the others as soon as you're online.
+- **"Joined" means their own device said so,** not only the Captain's list. Members and newcomers introduce themselves automatically, and messages sent in between follow.
+- **No unchecked names.** Until an account is checked it shows "Unconfirmed person", with the warning beside the message too.
+- Joining confirms the exact invitation and role. If the invitation changes while you confirm, Avalon refuses.
+- **Your text stays in the box until it is sent.** If one person couldn't get it, the message says who.
+- Finding someone by @username ignores an answer for text you have since changed.
+- VoiceOver reads the @username, role, warnings, time and delivery of a message.
+- **Pictures next to names:** your own photo; a firm's photo from your Contacts (if you allow it) or its business card; otherwise initials, or a chip for an AI agent. Nothing is sent to find one.
+- Core 0.21.0, schema 0.13. **Everyone in a Lounge needs this build** for introductions to work.
+- **Test:** with three accounts, invite two people, one after the other. Before the second accepts, the invitation shows a number and no other names. After they accept, all three see each other and can talk.
+
+## Build 41 · 2026-12-29 · Claude
+
+What providers receive, and what they may still change. First of the fixes from the Codex review of build 40 (findings 1, 11, 12, 13, 20 and 21).
+- **The file you send a provider holds only what it should.** It is now built from a list of allowed fields. Another firm's leg shows its code, status and ETA; before, it could also carry private approval notes and ids that gave the leg away. Your folder paths and approval notes stay out of every file.
+- **Each file has its own reply key,** good for 30 days. The same reply is accepted once, and keys no longer appear in the history. **Files sent before this build can't be replied to; send a new one.**
+- **Ending a shared folder is honest.** iPhone can't stop a share in Dropbox, Google Drive, OneDrive or iCloud, so the Inbox lists the folder under "Remove in your storage app" until you tap "I removed it".
+- **Approving checks again.** If the provider lost access, or the flight rules no longer allow the change, Approve refuses and says why. Taking access away stops what they had waiting.
+- A blocked update no longer counts as recent contact.
+- An approval request can't be answered after its deadline, even if Avalon stayed open. The label now says "Captain or Co-Captain".
+- Core 0.20.0, schema 0.12.
+- **Test:** open a leg with crew, tap Send .avj and look at the file: other legs show only code, status and ETA. Then share a folder with a provider (Tower, Settings, Credentials, Actions), choose Revoke, and find the folder in the Inbox.
+
+## Build 40 · 2026-12-29 · Claude
+
+Documentation only; the app behaves exactly as in build 39.
+- **Every Swift file says what it does**, in plain language, at the top: what it's for, which domain objects it holds and which interactions it carries out. Every type, and every function other files can call, has a one-line description.
+- **Interaction map** (`spec/interaction-map.md`), brought up from build 29: 38 interactions, each with a number that never changes, who does it, what happens and the rule that protects it. The same number is in the code on the function that does it.
+- **Domain map** (`spec/domain-map.md`), brought up from build 29: every box is named like its Swift type.
+- **Code map** (`spec/code-map.md`), made from the code: from an interaction to the function, from a domain object to the file, and from a file to the maps.
+- **They can't drift apart unnoticed:** `scripts/maps.py` compares them, and GitHub runs it on every pull request (new `maps` check). AGENTS.md tells every AI to keep them in step.
+- `core` and `schema` unchanged: only comments and the build number changed in Swift.
+- **Test:** open `spec/interaction-map.md` on GitHub, pick a number such as I-07, and search for it in Xcode (Shift-Command-F). It leads to `addCrew`.
+
 ## Build 39 · 2026-12-28 · Claude
 
 The HCS file in its new shape.

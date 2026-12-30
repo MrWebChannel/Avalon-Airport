@@ -1,3 +1,8 @@
+// Map
+// Does: The Apple TV app: read-only boards, showing demo journeys for now.
+// Domain: Journey, WaitingAction, JourneyInstruments
+// Interactions: I-36
+
 import SwiftUI
 import Model
 import Engine
@@ -8,6 +13,7 @@ import Visuals
 // views, no media playback. Until sync exists (see "Device roles" in spec/domain-model.md) it shows the
 // demo journeys, built by the same Engine code the iPhone/iPad app uses.
 
+/// Where the TV app starts.
 @main
 struct AvalonTVApp: App {
     @State private var model = TVModel()
@@ -21,6 +27,7 @@ struct AvalonTVApp: App {
     }
 }
 
+/// The demo journeys on the TV. The TV can't change anything.
 @Observable
 final class TVModel {
     private(set) var towers: [FlightTower]
@@ -31,10 +38,12 @@ final class TVModel {
 
     var journeys: [Journey] { towers.map(\.journey) }
 
+    /// One journey's flight board.
     func board(for journeyId: String) -> [FlightBoardRow] {
         towers.first { $0.journey.id == journeyId }?.flightBoard() ?? []
     }
 
+    /// A journey's legs, ready to draw.
     func legs(for journeyId: String) -> [JourneyLeg] {
         let rows = board(for: journeyId)
         let currentId = rows.first { !$0.status.isTerminal }?.id
@@ -54,13 +63,17 @@ final class TVModel {
         return open.sorted { $0.0 < $1.0 }.map(\.1) + done
     }
 
+    /// A journey's dials.
     func instruments(for journeyId: String) -> JourneyInstruments? {
         journeys.first { $0.id == journeyId }.map { JourneyInstruments.make(journey: $0, forms: []) }
     }
 
+    /// Loads fresh demo journeys. Real journeys wait for syncing.
+    /// Interaction I-36: Show journeys on Apple TV.
     func reload() { towers = DemoJourneys.make(captainName: "Captain") }
 }
 
+/// The TV's tabs.
 struct TVRootView: View {
     var body: some View {
         TabView {
@@ -120,6 +133,7 @@ struct TVDeparturesView: View {
 
 // MARK: - Orbit
 
+/// Orbit on the TV.
 struct TVOrbitView: View {
     @Environment(TVModel.self) private var model
     /// Empty = all journeys.
@@ -261,11 +275,13 @@ struct TVOrbitView: View {
 
 // MARK: - Journeys: Route and Altitude
 
+/// Route or Altitude.
 enum TVJourneyStyle: String, CaseIterable, Identifiable {
     case route = "Route", altitude = "Altitude"
     var id: String { rawValue }
 }
 
+/// One journey, large.
 struct TVJourneyView: View {
     @Environment(TVModel.self) private var model
     @State private var journeyId: String?
@@ -374,6 +390,7 @@ struct TVJourneyView: View {
 
 // MARK: - About
 
+/// The build number, and the hubs that ship with the app.
 struct TVAboutView: View {
     @Environment(TVModel.self) private var model
     private let files = SampleCatalog.hubFiles

@@ -1,8 +1,14 @@
+// Map
+// Does: Reads and writes an .avj file.
+// Domain: Manifest
+// Interactions: I-08, I-09
+
 import Foundation
 import Yams
 import Model
 
 public extension Manifest {
+    /// The file as YAML.
     func yaml() throws -> String { try YAMLEncoder().encode(self) }
     /// Also reads files written before build 8 (when engines were called plugins).
     static func fromYAML(_ text: String) throws -> Manifest {

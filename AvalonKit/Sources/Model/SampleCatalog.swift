@@ -1,3 +1,8 @@
+// Map
+// Does: The hub files that ship with the app: HCS, and three fictional firms for the demo.
+// Domain: HubFile, HubPackage, Hub, Airport, Airline, Flight, JourneyTemplate, EngineDescriptor
+// Interactions: I-05
+
 import Foundation
 
 /// Hub files that ship with the app. HCS is the default identity. The other
@@ -234,6 +239,7 @@ public enum SampleCatalog {
 
     // MARK: - Meetup organizer with three exploring meetups (demo identity, unsigned)
 
+    /// A made-up business card for the demo organizer.
     static func explorerCard(_ group: String) -> BusinessContact {
         BusinessContact(name: "Riley Organizer", jobTitle: "Organizer", organization: group, phone: "+1 555 0130",
                         email: "riley@socalexplorers.example.com", website: "https://socalexplorers.example.com")
@@ -249,6 +255,7 @@ public enum SampleCatalog {
         address: BusinessAddress(street: "4701 Admiralty Way, Marina del Rey, CA", latitude: 33.98, longitude: -118.4486))
 
     public static var explorerPassport: EngineDescriptor {
+        /// A Form that asks whether the person attended an outing.
         func attend(_ id: String, _ title: String, _ flight: String) -> FormRule {
             FormRule(id: id, title: title, prompt: "Did you attend \(title)?", stamp: id, stampTitle: "Attended \(title)",
                      when: PassportWhen(event: .flightLanded, flight: flight))

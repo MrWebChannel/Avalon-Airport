@@ -1,3 +1,8 @@
+// Map
+// Does: The Route picture with a card for each leg: status, who it waits on, what it delivers, and Forms to sign.
+// Domain: BoardingPass, Waypoint, Deliverable, PassportForm, WaitingAction
+// Interactions: I-14, I-19
+
 import SwiftUI
 import Model
 import Visuals
@@ -47,6 +52,7 @@ struct RouteWithCardsView: View {
     }
 }
 
+/// The cards one at a time, for narrow screens.
 struct LegCardStack: View {
     @Environment(AppModel.self) private var model
     let journey: Journey
@@ -153,6 +159,7 @@ struct LegCardColumn: View {
     }
 }
 
+/// A leg's card when it isn't the selected one.
 struct CollapsedLegCard: View {
     let pass: BoardingPass
     let waiting: WaitingAction?
@@ -174,9 +181,9 @@ struct CollapsedLegCard: View {
             HStack(spacing: 6) {
                 if let waiting {
                     Circle().fill(OrbitColors.ring(waiting.ring)).frame(width: 8, height: 8)
-                    Text("Waiting on \(waiting.who)").font(.caption).foregroundStyle(OrbitColors.ring(waiting.ring))
+                    NameLine(name: waiting.who, text: "Waiting on \(waiting.who)", size: 18).font(.caption).foregroundStyle(OrbitColors.ring(waiting.ring))
                 } else {
-                    Text(pass.kind == .customs ? "Your decision" : (airline ?? "")).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    NameLine(name: pass.kind == .customs ? "You" : (airline ?? ""), text: pass.kind == .customs ? "Your decision" : (airline ?? ""), size: 18).font(.caption).foregroundStyle(.white.opacity(0.6))
                 }
                 Spacer(minLength: 4)
                 if let trust { TrustBadge(profile: trust, compact: true) }
@@ -194,6 +201,7 @@ struct CollapsedLegCard: View {
     }
 }
 
+/// A small label with the leg's status.
 struct LegStatusChip: View {
     let status: FlightStatus
     var body: some View {
@@ -304,7 +312,7 @@ struct LegCard: View {
             Text(pass.title).font(.headline)
             if let airline = journey.airline(pass.airlineId) {
                 HStack(spacing: 8) {
-                    Text(airline.displayName).font(.caption).foregroundStyle(.white.opacity(0.7))
+                    NameLine(name: airline.displayName, size: 20).font(.caption).foregroundStyle(.white.opacity(0.7))
                     if let trust = model.trust(airlineId: pass.airlineId, hubId: journey.hubId) { TrustBadge(profile: trust) }
                 }
             }
@@ -323,7 +331,7 @@ struct LegCard: View {
             if let waiting {
                 HStack(spacing: 6) {
                     Circle().fill(OrbitColors.ring(waiting.ring)).frame(width: 9, height: 9)
-                    Text("Waiting on \(waiting.who) · \(waiting.ring.title)").font(.caption)
+                    NameLine(name: waiting.who, text: "Waiting on \(waiting.who) · \(waiting.ring.title)", size: 20).font(.caption)
                         .foregroundStyle(OrbitColors.ring(waiting.ring))
                 }
             }
@@ -351,7 +359,7 @@ struct LegCard: View {
 
     private func waypointSection(_ wp: Waypoint, number: Int, forms: [PassportForm]) -> some View {
         let rows = (wp.deliverables ?? []).map { name in (name, receivedStatus(name, waypoint: wp.title)) }
-        let allIn = rows.allSatisfy { $0.1 == .filed || $0.1 == .reviewed }
+        let allIn = rows.allSatisfy { $0.1 == .filed || $0.1 == .reviewed || settled("\(wp.title): \($0.0)") != nil }
         let done = (!rows.isEmpty && allIn) || wp.reachedAt != nil
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -362,7 +370,7 @@ struct LegCard: View {
                     .foregroundStyle(.white.opacity(0.75)).lineLimit(1)
             }
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in deliverableRow(row.0, status: row.1) }
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in deliverableRow(row.0, status: row.1, settled: settled("\(wp.title): \(row.0)")) }
                 ForEach(forms.filter { formBelongs($0, to: wp) }) { form in formRow(form) }
             }
             .padding(.leading, 28)
@@ -396,7 +404,28 @@ struct LegCard: View {
         return received.filter { !expected.contains($0.title.lowercased()) }
     }
 
-    private func deliverableRow(_ name: String, status: DeliverableStatus?) -> some View {
+    /// Build 44: a promised item the Captain marked done or waived.
+    private func settled(_ name: String) -> SettledItem? {
+        pass.settled?.first { $0.title.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    @ViewBuilder private func deliverableRow(_ name: String, status: DeliverableStatus?, settled item: SettledItem? = nil) -> some View {
+        if status == nil, let item = item ?? settled(name) {
+            HStack(spacing: 10) {
+                Image(systemName: item.outcome == .done ? "checkmark.circle.fill" : "minus.circle").foregroundStyle(AvalonPalette.teal).frame(width: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.subheadline)
+                    if let reason = item.reason { Text(reason).font(.caption2).foregroundStyle(.white.opacity(0.6)) }
+                }
+                Spacer(minLength: 6)
+                Text(item.outcome == .done ? "Done" : "Waived").font(.caption.bold()).foregroundStyle(AvalonPalette.teal)
+            }
+        } else {
+            documentRow(name, status: status)
+        }
+    }
+
+    private func documentRow(_ name: String, status: DeliverableStatus?) -> some View {
         HStack(spacing: 10) {
             Image(systemName: status == nil ? "shippingbox" : (status == .filed ? "checkmark.circle.fill" : "tray.and.arrow.down"))
                 .foregroundStyle(status == .filed ? AvalonPalette.teal : .white.opacity(0.8))
@@ -491,7 +520,7 @@ struct ArrivalDetails: View {
 
     private func stateLine(_ spec: ArrivalSpec) -> String {
         if let arrived = form.arrivedAt { return "Your phone noticed you arrive at \(arrived.formatted(date: .omitted, time: .shortened)). Confirm with Sign." }
-        if form.arrivalMissed(legDue: legDue) { return "Arrival not confirmed: the window has closed. You can still confirm with Sign." }
+        if form.arrivalMissed(legDue: legDue) { return "Your phone didn't notice you arrive, and the window has closed. Sign records it as your own report." }
         let within = "within \(spec.radiusMeters) m"
         guard let w = form.arrivalWindow(legDue: legDue) else { return "Set the appointment time to arm the arrival check (\(within))." }
         let range = "\(w.start.formatted(date: .abbreviated, time: .shortened)) to \(w.end.formatted(date: .omitted, time: .shortened))"

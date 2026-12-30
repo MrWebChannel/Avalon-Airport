@@ -1,3 +1,8 @@
+// Map
+// Does: Provider trust: each airline's tier in each hub, always with its flight count.
+// Domain: TrustProfile, TrustTier
+// Interactions: I-23
+
 import SwiftUI
 import Model
 import Engine
@@ -86,11 +91,13 @@ struct TrustView: View {
     }
 }
 
+/// One airline's tier and its four parts.
 struct TrustRow: View {
     let profile: TrustProfile
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
+                NamePicture(name: profile.subjectName, size: 30, kind: .firm)
                 Text(profile.subjectName).font(.headline)
                 Spacer()
                 TrustBadge(profile: profile)

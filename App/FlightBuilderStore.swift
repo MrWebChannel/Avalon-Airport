@@ -1,3 +1,8 @@
+// Map
+// Does: Keeps the flights someone is building, sends one to a Captain, and records the reply.
+// Domain: FlightDraft, FlightReply
+// Interactions: I-01, I-02, I-04
+
 import Foundation
 import Observation
 import Model
@@ -11,13 +16,15 @@ final class DraftStore {
     private var url: URL { URL.documentsDirectory.appending(path: "avalon-flight-drafts.json") }
 
     init() {
-        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([FlightDraft].self, from: data) {
+        if let saved = SavedFile.loadJSON([FlightDraft].self, from: url) {
             drafts = saved.sorted { $0.updatedAt > $1.updatedAt }
         }
     }
 
+    /// One flight being built, by id.
     func draft(_ id: String) -> FlightDraft? { drafts.first { $0.id == id } }
 
+    /// Starts a new flight with one empty waypoint.
     @discardableResult
     func create(author: String) -> FlightDraft {
         let now = Date()
@@ -27,6 +34,8 @@ final class DraftStore {
         return d
     }
 
+    /// Saves an edit to a flight being built.
+    /// Interaction I-01: Build a flight.
     func update(_ d: FlightDraft) {
         guard let i = drafts.firstIndex(where: { $0.id == d.id }), drafts[i] != d else { return }
         var copy = d
@@ -35,12 +44,14 @@ final class DraftStore {
         save()
     }
 
+    /// Deletes a flight being built.
     func delete(_ id: String) {
         drafts.removeAll { $0.id == id }
         save()
     }
 
     /// Writes the flight to a YAML file for the share sheet and marks it sent.
+    /// Interaction I-02: Send a built flight to a Captain.
     func exportForCaptain(_ id: String) throws -> URL {
         guard var d = draft(id) else { throw TowerError.notFound("No draft") }
         guard d.emptyWaypoints.isEmpty else {
@@ -55,6 +66,7 @@ final class DraftStore {
     }
 
     /// Build 30: the Captain's reply file was opened here. Marks the draft and says what happened.
+    /// Interaction I-04: Read the Captain's reply.
     func apply(_ reply: FlightReply) -> String {
         guard var d = draft(reply.draftId) else {
             return "A reply about \(reply.flightTitle), but that flight isn't on this device."
@@ -68,7 +80,8 @@ final class DraftStore {
         }
     }
 
+    /// Writes the drafts to disk.
     private func save() {
-        if let data = try? JSONEncoder().encode(drafts) { try? data.write(to: url, options: .atomic) }
+        try? SavedFile.writeJSON(drafts, to: url)
     }
 }

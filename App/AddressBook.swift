@@ -1,3 +1,8 @@
+// Map
+// Does: Business cards: show a firm's public card and, if the person wants, save it to their own contacts.
+// Domain: BusinessContact, Airline
+// Interactions: none
+
 import SwiftUI
 import Contacts
 import ContactsUI
@@ -24,11 +29,13 @@ final class AddressBook {
     }
     var canAsk: Bool { status == .notDetermined }
 
+    /// Asks the person for access to their contacts.
     func requestAccess() async {
         _ = try? await store.requestAccess(for: .contacts)
         status = CNContactStore.authorizationStatus(for: .contacts)
     }
 
+    /// Re-reads whether contacts access was given.
     func refreshStatus() { status = CNContactStore.authorizationStatus(for: .contacts) }
 
     private static let matchKeys: [CNKeyDescriptor] = [
@@ -94,6 +101,7 @@ struct BusinessCardView: View {
     @State private var sheet: CardSheet?
     @State private var preparing = false
 
+    /// Which contact screen to open: a new card, or the one already saved.
     enum CardSheet: Identifiable {
         case new(CNMutableContact)
         case existing(CNContact)
@@ -178,11 +186,12 @@ struct BusinessCardView: View {
             AsyncImage(url: url) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
-                Monogram(text: c.displayName, size: size)
+                DefaultPicture(name: c.displayName, kind: c.name == nil ? .firm : .person, size: size)
             }
             .frame(width: size, height: size).clipShape(Circle())
         } else {
-            Monogram(text: c.displayName, size: size)
+            DefaultPicture(name: c.displayName, kind: c.name == nil ? .firm : .person, size: size)
+                .clipShape(RoundedRectangle(cornerRadius: c.name == nil ? size * 0.24 : size / 2))
         }
     }
 
@@ -205,26 +214,9 @@ struct BusinessCardView: View {
     }
 }
 
-/// Initials on a colored circle, used when a card has no photo.
-struct Monogram: View {
-    let text: String
-    var size: CGFloat = 48
-
-    private var initials: String {
-        let words = text.split(separator: " ").prefix(2)
-        return words.compactMap { $0.first.map(String.init) }.joined().uppercased()
-    }
-
-    var body: some View {
-        Circle()
-            .fill(Color.accentColor.opacity(0.35))
-            .frame(width: size, height: size)
-            .overlay(Text(initials).font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(.white))
-    }
-}
-
 /// Apple's contact screen: "New Contact" (the person checks it and taps Done to save) or an existing card.
 struct ContactScreen: UIViewControllerRepresentable {
+    /// Whether Apple's contact screen shows a new card or an existing one.
     enum Mode {
         case new(CNMutableContact)
         case existing(CNContact)
@@ -251,6 +243,7 @@ struct ContactScreen: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: UINavigationController, context: Context) {}
 
+    /// Hears when the person closes Apple's contact screen.
     @MainActor
     final class Coordinator: NSObject, CNContactViewControllerDelegate {
         let onDone: () -> Void

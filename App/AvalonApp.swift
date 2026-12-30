@@ -1,3 +1,8 @@
+// Map
+// Does: Where the app starts: the splash, first-run setup, the five tabs and app-wide alerts.
+// Domain: none
+// Interactions: none
+
 import SwiftUI
 import Model
 import YAML
@@ -5,6 +10,7 @@ import Engine
 import JetStream
 import Passport
 
+/// The app itself. Creates the two long-lived objects: AppModel (journeys) and JetStream (messages).
 @main
 struct AvalonApp: App {
     @State private var model = AppModel()
@@ -87,6 +93,7 @@ struct AppShell: View {
     }
 }
 
+/// The five tabs: Hub, Tower, Journey, Lounge and Passport.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(JetStream.self) private var jet
@@ -185,6 +192,7 @@ extension FindingSeverity {
     }
 }
 
+/// Shown where a journey is needed and there isn't one yet.
 struct NoJourneyView: View {
     @Environment(AppModel.self) private var model
 

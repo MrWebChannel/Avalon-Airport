@@ -1,8 +1,14 @@
+// Map
+// Does: Works out who has to act next on every leg, using the BTS3 rings.
+// Domain: WaitingAction, BTS3Ring
+// Interactions: I-19
+
 import Foundation
 
 // Build 14: BTS3 (Backward Triple Spiral) rings for the Orbit view. Each waiting action sits on the ring of
 // who has to act next. A journey can have several waiting actions in different rings at once.
 
+/// Who acts next: inner is you, middle is the airlines, outer is everyone else.
 public enum BTS3Ring: String, Codable, CaseIterable, Sendable {
     /// Captains, Co-Captains and Passengers.
     case inner

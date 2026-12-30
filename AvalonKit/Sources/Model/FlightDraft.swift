@@ -1,9 +1,15 @@
+// Map
+// Does: A flight while it is being built, and the Captain's reply to it.
+// Domain: FlightDraft, DraftWaypoint, DraftAction, QuizSpec, QuizQuestion, FlightReply, RejectionReason
+// Interactions: I-01, I-03, I-04
+
 import Foundation
 
 // Build 16: flights built in the Flight Builder. A Brigadier or Pilot builds a draft from Waypoints and
 // Form actions (no YAML typing). In the MVP a draft stays on their device until they send it to a Captain;
 // the Captain approves it into a Hub (the HCS hub for now).
 
+/// The tiles in the Flight Builder. Each one is something delivered.
 public enum DraftActionKind: String, Codable, CaseIterable, Sendable {
     case ask, media, document, answers, quiz, authorize, verify, arrive
 
@@ -34,6 +40,7 @@ public enum DraftActionKind: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// What a second attempt at a quiz looks like.
 public enum QuizRetry: String, Codable, CaseIterable, Sendable {
     /// Draw other questions from the bank; reshuffles when the bank runs out.
     case newQuestions
@@ -71,6 +78,7 @@ public struct QuizSpec: Codable, Hashable, Sendable {
     }
 }
 
+/// One tile on a waypoint, with its details.
 public struct DraftAction: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var kind: DraftActionKind
@@ -117,6 +125,7 @@ public struct DraftAction: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// One stage of a flight being built.
 public struct DraftWaypoint: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var title: String
@@ -127,6 +136,7 @@ public struct DraftWaypoint: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// Where a built flight is with the Captain.
 public enum FlightDraftStatus: String, Codable, Sendable { case draft, sent, approved, rejected }
 
 /// Why a Captain turned something down. Used for built flights (build 30 replies) and, from build 31,
@@ -150,6 +160,7 @@ public enum RejectionReason: String, Codable, CaseIterable, Identifiable, Sendab
 /// Build 30: the Captain's answer to a flight a Pilot or Brigadier sent, sent back as a small YAML file
 /// (`*.avreply.yaml`) the same way the flight came. Opening it on the builder's device marks the draft.
 public struct FlightReply: Codable, Hashable, Sendable {
+    /// The Captain's answer.
     public enum Decision: String, Codable, Sendable { case approved, rejected }
     public var schemaVersion: String = AvalonVersion.schema
     public var kind: String = "flightReply"
@@ -168,6 +179,7 @@ public struct FlightReply: Codable, Hashable, Sendable {
     }
 }
 
+/// A flight someone is building. It becomes a Flight only when a Captain approves it.
 public struct FlightDraft: Codable, Hashable, Identifiable, Sendable {
     public var schemaVersion: String = AvalonVersion.schema
     public var id: String

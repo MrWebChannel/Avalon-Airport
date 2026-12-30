@@ -1,3 +1,8 @@
+// Map
+// Does: Connects Avalon to the iPhone's Files, Calendar and Notifications.
+// Domain: Connector, Repository
+// Interactions: I-22
+
 import Foundation
 import EventKit
 import UserNotifications
@@ -15,6 +20,7 @@ final class FilesStorageService: StorageService {
 
     init() { bookmarks = UserDefaults.standard.dictionary(forKey: key) as? [String: Data] ?? [:] }
 
+    /// Remembers the folder the Captain picked, so it can be opened again later.
     func storeBookmark(for url: URL, connectorId: String) throws {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -22,6 +28,7 @@ final class FilesStorageService: StorageService {
         UserDefaults.standard.set(bookmarks, forKey: key)
     }
 
+    /// Opens a remembered folder.
     func resolve(_ connectorId: String) -> URL? {
         guard let data = bookmarks[connectorId] else { return nil }
         var stale = false
@@ -32,8 +39,11 @@ final class FilesStorageService: StorageService {
     /// the Captain to share the folder read-only in her storage app; the grant is still recorded and expires.
     func shareFolder(repository: Repository, folder: String, with recipientName: String) throws -> String? { nil }
 
-    func revokeFolder(repository: Repository, folder: String, link: String?) throws {}
+    /// iOS can't close a share in Dropbox, Google Drive and the like, so this never claims it did. Avalon then
+    /// reminds the Captain until they say they removed it.
+    func revokeFolder(repository: Repository, folder: String, link: String?) throws -> Bool { false }
 
+    /// True when a file is where the Captain said they filed it.
     func fileExists(repository: Repository, path: String) -> Bool {
         let root = resolve(repository.connectorId)
         let scoped = root?.startAccessingSecurityScopedResource() ?? false
@@ -49,11 +59,13 @@ final class EventKitCalendarService: CalendarService {
     private let key = "avalon.calendarIds"
     private(set) var granted = false
 
+    /// Asks for access to the calendar.
     func requestAccess() async -> Bool {
         granted = (try? await store.requestFullAccessToEvents()) ?? false
         return granted
     }
 
+    /// Adds a calendar event, or moves the one already there.
     func upsertEvent(key eventKey: String, title: String, date: Date) throws {
         guard granted else { throw TowerError.notAuthorized("Calendar access has not been granted") }
         var ids = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
@@ -71,9 +83,11 @@ final class EventKitCalendarService: CalendarService {
 
 /// Local notifications on the Captain's device: proposals to review, deliverables to file, customs reminders.
 final class LocalNotificationService: NotificationService {
+    /// Asks to send notifications.
     func requestAuthorization() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
+    /// Shows a notification on this device.
     func notify(recipientId: String, title: String, body: String) {
         let content = UNMutableNotificationContent()
         content.title = title

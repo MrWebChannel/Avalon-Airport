@@ -1,3 +1,8 @@
+// Map
+// Does: The Orbit screen: every waiting action, on the ring of whoever must act next.
+// Domain: WaitingAction, BTS3Ring
+// Interactions: I-19
+
 import SwiftUI
 import Model
 import Visuals
@@ -5,11 +10,13 @@ import Visuals
 // Build 14: the Orbit view (BTS3). Pick All journeys, the ones you choose, or One; see which ring holds
 // most of the waiting, and tap a dot for who has to act.
 
+/// Which journeys to show: all, some or one.
 enum OrbitScope: String, CaseIterable, Identifiable {
     case all = "All", chosen = "Chosen", one = "One"
     var id: String { rawValue }
 }
 
+/// The screen.
 struct OrbitScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -75,7 +82,7 @@ struct OrbitScreen: View {
                 .font(.caption.bold())
                 .foregroundStyle(OrbitColors.ring(entry.action.ring))
             Text(entry.action.title).font(.headline)
-            Text("Waiting on \(entry.action.who)").font(.subheadline)
+            NameLine(name: entry.action.who, text: "Waiting on \(entry.action.who)").font(.subheadline)
             Text(entry.action.waitingLine).font(.caption).foregroundStyle(.secondary)
         }
         .padding(12)
@@ -129,7 +136,7 @@ struct OrbitScreen: View {
                                     .background(OrbitColors.journey(entry.dot.journeyIndex), in: Circle())
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(entry.action.title).font(.subheadline.bold())
-                                    Text("\(entry.action.who) · \(ring.title)").font(.caption)
+                                    NameLine(name: entry.action.who, text: "\(entry.action.who) · \(ring.title)", size: 20).font(.caption)
                                         .foregroundStyle(OrbitColors.ring(ring))
                                 }
                                 Spacer(minLength: 0)

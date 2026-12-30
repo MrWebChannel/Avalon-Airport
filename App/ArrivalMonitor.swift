@@ -1,3 +1,8 @@
+// Map
+// Does: Notices when the person arrives at a place a Form names, within its time window, and opens that Form.
+// Domain: ArrivalSpec, PassportForm
+// Interactions: I-17
+
 import Foundation
 import CoreLocation
 import UserNotifications
@@ -64,6 +69,7 @@ final class ArrivalMonitor: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {}
 
+    /// The phone says the person is inside a watched circle: passes the Form's id on.
     private func entered(_ identifier: String) {
         guard identifier.hasPrefix(Self.prefix) else { return }
         onEnter?(String(identifier.dropFirst(Self.prefix.count)))
@@ -100,6 +106,7 @@ extension AppModel {
     }
 
     /// The phone says the person is inside a Form's circle. Inside its window: note it, notify, open the Form.
+    /// Interaction I-17: Arrive at a place.
     func arrived(formId: String, now: Date = Date()) {
         guard let form = passport.form(formId), form.status == .pending, form.arrivedAt == nil,
               let w = form.arrivalWindow(legDue: legDue(for: form)), w.contains(now) else { return }

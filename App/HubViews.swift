@@ -1,3 +1,8 @@
+// Map
+// Does: The Hub tab: providers, hubs, airports, airlines and flights, and where hub files are managed.
+// Domain: HubIdentity, Hub, Airport, Airline, Flight
+// Interactions: I-05, I-06
+
 import SwiftUI
 import UniformTypeIdentifiers
 import Model
@@ -11,6 +16,7 @@ import Passport
 // Hub = content with domains of expertise. Airport = one domain. Airline = a service provider.
 // Flight = a service. Each identity (HCS, a firm, or "shared") comes from one hub file.
 
+/// The Hub tab's first screen: providers, shared hubs and provider mode.
 struct HubView: View {
     @Environment(AppModel.self) private var model
     @State private var expanded: Set<String> = []
@@ -128,10 +134,7 @@ struct HubView: View {
 struct IdentityBadge: View {
     let name: String
     var body: some View {
-        Text(String(name.prefix(1)).uppercased())
-            .font(.headline)
-            .frame(width: 36, height: 36)
-            .background(Circle().fill(Color.accentColor.opacity(0.25)))
+        NamePicture(name: name, size: 36, kind: .firm)
     }
 }
 
@@ -171,6 +174,7 @@ struct WingShape: Shape {
 
 // MARK: - One hub: airports → airlines → flights, and journeys to start
 
+/// One hub: journeys to start and its airports.
 struct HubDetailView: View {
     let file: HubFile
     let hub: Hub
@@ -200,8 +204,11 @@ struct HubDetailView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(airport.name).font(.headline)
                             if let summary = airport.summary { Text(summary).font(.caption).foregroundStyle(.secondary) }
-                            Text("\(airport.airlineIds.count) airline\(airport.airlineIds.count == 1 ? "" : "s")\(airport.brigadier.map { " · Brigadier: \($0)" } ?? "")")
+                            Text("\(airport.airlineIds.count) airline\(airport.airlineIds.count == 1 ? "" : "s")")
                                 .font(.caption2).foregroundStyle(.tertiary)
+                            if let brigadier = airport.brigadier {
+                                NameLine(name: brigadier, text: "Brigadier: \(brigadier)", size: 18).font(.caption2).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -219,6 +226,7 @@ struct HubDetailView: View {
     }
 }
 
+/// One airport: its Brigadier, its airlines and their flights.
 struct AirportDetailView: View {
     let file: HubFile
     let airport: Airport
@@ -228,7 +236,7 @@ struct AirportDetailView: View {
             let airlines = file.airlines(in: airport)
             if let brigadier = airport.brigadier {
                 Section {
-                    LabeledContent("Brigadier", value: brigadier)
+                    LabeledContent("Brigadier") { NameLine(name: brigadier) }
                 } footer: {
                     Text("Owns this airport and answers for the whole journey, across its airlines.")
                 }
@@ -252,7 +260,7 @@ struct AirportDetailView: View {
                     }
                     if let card = airline.contact, !card.isEmpty { BusinessCardView(card: card, caption: airline.displayName) }
                 } header: {
-                    Text("\(airline.displayName) · \(airline.type)")
+                    NameLine(name: airline.displayName, text: "\(airline.displayName) · \(airline.type)")
                 }
             }
         }
@@ -262,6 +270,7 @@ struct AirportDetailView: View {
 
 // MARK: - Manage hubs: import, export, remove, restore, demo reset
 
+/// Import, export, remove and restore hub files, and load or reset the demo.
 struct ManageHubsView: View {
     @Environment(AppModel.self) private var model
     @State private var importing = false

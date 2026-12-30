@@ -1,3 +1,8 @@
+// Map
+// Does: The flight board, one leg's details, adding crew, changing a status, and the list of stops.
+// Domain: BoardingPass, CrewMember, StatusChange, Destination, SettledItem
+// Interactions: I-07, I-08, I-10, I-19, I-42
+
 import SwiftUI
 import Model
 import YAML
@@ -8,6 +13,7 @@ import Visuals
 
 // MARK: - Flight board
 
+/// Every leg of the selected journey, with what is holding each one.
 struct FlightBoardView: View {
     @Environment(AppModel.self) private var model
 
@@ -41,6 +47,7 @@ struct FlightBoardView: View {
     }
 }
 
+/// One line of the flight board.
 struct FlightRowView: View {
     let row: FlightBoardRow
 
@@ -56,7 +63,7 @@ struct FlightRowView: View {
             }
             HStack {
                 Image(systemName: row.kind == .customs ? "person.badge.shield.checkmark" : "airplane")
-                Text(row.operatedBy)
+                NameLine(name: row.operatedBy, size: 18)
                 Spacer()
                 if let eta = row.eta { Text("ETA \(shortDate.string(from: eta))") }
             }
@@ -75,6 +82,7 @@ struct FlightRowView: View {
 
 // MARK: - Boarding pass detail
 
+/// One leg: status, crew, business card, deliverables and findings.
 struct BoardingPassDetailView: View {
     @Environment(AppModel.self) private var model
     let boardingPassId: String
@@ -88,7 +96,9 @@ struct BoardingPassDetailView: View {
             List {
                 Section("Flight") {
                     LabeledContent("Status", value: bp.status.rawValue)
-                    LabeledContent("Operated by", value: bp.kind == .customs ? "You (customs)" : (journey.airline(bp.airlineId)?.displayName ?? "-"))
+                    LabeledContent("Operated by") {
+                        NameLine(name: bp.kind == .customs ? "You (customs)" : (journey.airline(bp.airlineId)?.displayName ?? "-"))
+                    }
                     if let eta = bp.eta { LabeledContent("ETA", value: shortDate.string(from: eta)) }
                     if let original = bp.originalEta { LabeledContent("Original ETA", value: shortDate.string(from: original)) }
                     if !bp.dependsOn.isEmpty {
@@ -109,6 +119,7 @@ struct BoardingPassDetailView: View {
                         ForEach(bp.crewIds, id: \.self) { id in
                             if let crew = journey.crewMember(id) {
                                 HStack {
+                                    NamePicture(name: crew.displayName, size: 34, kind: crew.kind == .agent ? .agent : .person)
                                     VStack(alignment: .leading) {
                                         Text(crew.displayName)
                                         Text("\(crew.role.rawValue) · \(crew.kind.rawValue)").font(.caption).foregroundStyle(.secondary)
@@ -126,6 +137,7 @@ struct BoardingPassDetailView: View {
                 }
 
                 let docs = journey.deliverables.filter { $0.boardingPassId == bp.id }
+                PromisedSection(leg: bp)
                 if !docs.isEmpty {
                     Section("Deliverables") {
                         ForEach(docs) { d in LabeledContent(d.title, value: d.status.rawValue) }
@@ -164,11 +176,60 @@ struct BoardingPassDetailView: View {
     }
 }
 
+/// Build 44: what a leg promised that isn't there yet. The Captain marks it done, or waives it with a reason.
+struct PromisedSection: View {
+    @Environment(AppModel.self) private var model
+    let leg: BoardingPass
+    @State private var waiving: String?
+    @State private var reason = ""
+
+    var body: some View {
+        let left = model.journey?.outstanding(on: leg) ?? []
+        let settled = leg.settled ?? []
+        if !left.isEmpty || !settled.isEmpty {
+            Section {
+                ForEach(left, id: \.self) { item in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(item)
+                        HStack {
+                            Button("Done") { settle(item, .done, nil) }.buttonStyle(.borderedProminent)
+                            Button("Not needed") { reason = ""; waiving = item }.buttonStyle(.bordered)
+                        }
+                        .font(.caption.bold())
+                    }
+                }
+                ForEach(settled, id: \.self) { s in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(s.title, systemImage: s.outcome == .done ? "checkmark.circle.fill" : "minus.circle")
+                        NameLine(name: s.by, text: "\(s.outcome == .done ? "Done" : "Waived") by \(s.by)\(s.reason.map { ": \($0)" } ?? "")", size: 18)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("Promised")
+            } footer: {
+                if !left.isEmpty { Text("A document counts by itself once you file it under the same name. The journey arrives when nothing is left here.") }
+            }
+            .alert("Why isn't it needed?", isPresented: Binding(get: { waiving != nil }, set: { if !$0 { waiving = nil } })) {
+                TextField("Reason", text: $reason)
+                Button("Waive") { if let waiving { settle(waiving, .waived, reason) } }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
+    }
+
+    private func settle(_ item: String, _ outcome: SettledItem.Outcome, _ why: String?) {
+        model.perform { t in try t.settle(item, on: leg.id, as: outcome, reason: why, by: model.actingMemberId) }
+    }
+}
+
+/// A file ready for the share sheet.
 struct ShareItem: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
 }
 
+/// Shares a file by Messages, email or AirDrop.
 struct ShareSheetView: View {
     let url: URL
     var note = "Send this file by Messages, email or AirDrop. It only contains what this credential may see."
@@ -186,6 +247,7 @@ struct ShareSheetView: View {
     }
 }
 
+/// Adds a Pilot, Co-Pilot or Crew member, or an AI agent, to one leg. Asks the person to confirm it's them.
 struct AddCrewView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -230,6 +292,7 @@ struct AddCrewView: View {
     }
 }
 
+/// Changes a leg's status or ETA, with the reason and what it waits on.
 struct StatusChangeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -338,6 +401,7 @@ struct JourneysView: View {
 
 // MARK: - Journey map: are we getting closer, and what's holding us up?
 
+/// The journey as a list of stops with the provider map beside or below it.
 struct JourneyMapView: View {
     @Environment(AppModel.self) private var model
     let journeyId: String
@@ -415,6 +479,7 @@ struct JourneyMapView: View {
     }
 }
 
+/// One stop in the list.
 struct JourneyStopView: View {
     let row: FlightBoardRow
     let isCurrent: Bool
@@ -440,7 +505,7 @@ struct JourneyStopView: View {
                     Text(row.code).font(.system(.subheadline, design: .monospaced).bold())
                     Text(row.title).font(.headline)
                 }
-                Text(row.operatedBy).font(.caption).foregroundStyle(.secondary)
+                NameLine(name: row.operatedBy, size: 18).font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     Text(row.status.rawValue.uppercased()).font(.caption.bold()).foregroundStyle(row.status.color)
                     if let eta = row.eta { Text("ETA \(shortDate.string(from: eta))").font(.caption).foregroundStyle(.secondary) }
@@ -455,6 +520,7 @@ struct JourneyStopView: View {
     }
 }
 
+/// The last stop: where the journey is headed and how success is judged.
 struct DestinationStopView: View {
     let destination: Destination
 

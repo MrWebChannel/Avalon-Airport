@@ -1,12 +1,17 @@
+// Map
+// Does: The domain model: hubs, airports, airlines, flights, journeys, legs, people, proposals and records.
+// Domain: Hub, Airport, Airline, Flight, FlightWaypoint, HubPackage, JourneyTemplate, JourneyStep, Journey, BoardingPass, Waypoint, Deliverable, WaitingOn, Destination, TowerMember, CrewMember, BusinessContact, BusinessAddress, Credential, StorageGrant, Connector, Repository, Proposal, StatusChange, DeliverableNotice, ActionRequest, ActionRecord, Finding, AtlasEntry, EngineDescriptor, SettledItem
+// Interactions: none
+
 import Foundation
 
-// Avalon Airport domain model v0.6.
-// Source of truth: spec/domain-model.md and the "Domain Model v0.3" area of the Miro board.
+// Source of truth: spec/domain-model.md. Drawn in spec/domain-map.md.
 // The client owns the airport, one device writes, nothing is overwritten,
 // every delay names its bottleneck, and a human reviews every document.
 
 // MARK: - Enumerations
 
+/// Where a leg is, from proposed to closed.
 public enum FlightStatus: String, Codable, CaseIterable, Sendable {
     case proposed, scheduled, boarding, departed
     case inFlight = "in-flight"
@@ -16,18 +21,23 @@ public enum FlightStatus: String, Codable, CaseIterable, Sendable {
     public var isTerminal: Bool { self == .landed || self == .closed || self == .cancelled }
 }
 
+/// Who or what is holding a leg.
 public enum WaitingCause: String, Codable, CaseIterable, Sendable {
     case passenger, document, flight, airline, external
 }
 
+/// A leg is either a flight or a Customs step.
 public enum BoardingKind: String, Codable, Sendable {
     case flight     // operated by an Airline
     case customs    // a decision step held by the Captain (review, sign, approve)
 }
 
+/// Where the whole journey is.
 public enum JourneyStatus: String, Codable, Sendable { case active, paused, arrived, abandoned }
+/// Whether the journey's goal was reached.
 public enum DestinationStatus: String, Codable, Sendable { case active, achieved }
 
+/// What someone may do on the client's side. Only a Captain or Co-Captain commits changes.
 public enum TowerRole: String, Codable, CaseIterable, Sendable {
     case captain, coCaptain, passenger, observer
     /// Only Captains and Co-Captains may commit changes to Journey state.
@@ -43,18 +53,26 @@ public enum TowerRole: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// An airline person's role on a leg.
 public enum CrewRole: String, Codable, CaseIterable, Sendable { case pilot, coPilot, crew }
+/// A person or an AI agent. Both can only propose.
 public enum CrewKind: String, Codable, Sendable { case human, agent }
 
+/// What a Credential allows.
 public enum Permission: String, Codable, CaseIterable, Sendable { case read, propose, invite, observe }
+/// Whether a Credential belongs to a member or to crew.
 public enum RecipientKind: String, Codable, Sendable { case member, crew }
+/// Whether access still works.
 public enum CredentialStatus: String, Codable, Sendable { case active, revoked, expired }
 
+/// A document's path: sent, received, reviewed, filed.
 public enum DeliverableStatus: String, Codable, CaseIterable, Sendable { case sent, received, reviewed, filed }
 
+/// What became of a proposal.
 public enum ProposalStatus: String, Codable, Sendable {
     case pending, approved, rejected, autoApproved, blocked
 }
+/// Who wrote a proposal or caused an event.
 public enum AuthorType: String, Codable, Sendable {
     case crew, member, engine, concierge, tower
 
@@ -72,12 +90,15 @@ public enum AuthorType: String, Codable, Sendable {
     var hashName: String { self == .engine ? "plugin" : rawValue }
 }
 
+/// The only actions Ground Crew can carry out. Nothing outside this list can run.
 public enum ActionType: String, Codable, CaseIterable, Sendable {
     case notify, addCalendarEvent, verifyDeliverable, shareFolderLink, revokeFolderLink
     case issueCredential, revokeCredential, remindCustoms, updateEta
 }
+/// How an action ended.
 public enum ActionResult: String, Codable, Sendable { case success, failed, skipped }
 
+/// How serious a finding is. Only a block stops something.
 public enum FindingSeverity: String, Codable, CaseIterable, Comparable, Sendable {
     case info, warning, block
     private var rank: Int {
@@ -115,13 +136,17 @@ public enum EngineType: String, Codable, CaseIterable, Sendable {
     public var mayRaiseProposal: Bool { self == .analytics }
 }
 
+/// Default engines ship in the app; package engines arrive in a file.
 public enum EngineTier: String, Codable, Sendable { case `default`, package }
 
+/// What is linked: storage or a calendar.
 public enum ConnectorType: String, Codable, Sendable { case storage, calendar }
+/// Whether the link still works.
 public enum ConnectorStatus: String, Codable, Sendable { case linked, expired, revoked }
 
 // MARK: - People and providers
 
+/// Someone on the client's side of a journey.
 public struct TowerMember: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var displayName: String
@@ -233,6 +258,7 @@ public struct BusinessContact: Codable, Hashable, Sendable {
 
     /// Trimmed, empty fields removed, and the photo kept only if it is an https link.
     public func sanitized() -> BusinessContact {
+        /// Trims a field, and drops it when empty.
         func clean(_ value: String?) -> String? {
             guard let t = value?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
             return t
@@ -364,6 +390,7 @@ public struct HubPackage: Codable, Identifiable, Hashable, Sendable {
 
 // MARK: - Journey and its parts
 
+/// Where a journey is headed, and how success is judged.
 public struct Destination: Codable, Hashable, Sendable {
     public var id: String
     public var title: String
@@ -377,6 +404,7 @@ public struct Destination: Codable, Hashable, Sendable {
     }
 }
 
+/// What holds a leg, and since when.
 public struct WaitingOn: Codable, Hashable, Sendable {
     public var kind: WaitingCause
     public var ref: String?
@@ -431,6 +459,8 @@ public struct BoardingPass: Codable, Identifiable, Hashable, Sendable {
     public var expectedDeliverables: [String]?
     /// Build 31: authority requests for moves on this leg (see Authority.swift).
     public var authority: [AuthorityRequest]?
+    /// Build 44: promised items the Captain marked done or waived, because no filed document stands for them.
+    public var settled: [SettledItem]?
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
     public init(id: String, code: String, title: String, kind: BoardingKind, flightId: String? = nil, airlineId: String? = nil, status: FlightStatus, originalEta: Date? = nil, eta: Date? = nil, departedAt: Date? = nil, landedAt: Date? = nil, lastContactAt: Date? = nil, dependsOn: [String], crewIds: [String], waypoints: [Waypoint], waitingOn: WaitingOn? = nil, deliverableIds: [String], engineIds: [String], expectedDeliverables: [String]? = nil) {
@@ -439,6 +469,74 @@ public struct BoardingPass: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+public extension BoardingPass {
+    /// Build 41: this leg as its own provider may see it. Leaves out authority requests (they hold the Captain's
+    /// notes), who exactly is being waited on, and the Engines.
+    var shared: BoardingPass {
+        BoardingPass(id: id, code: code, title: title, kind: kind, flightId: flightId, airlineId: airlineId, status: status,
+                     originalEta: originalEta, eta: eta, departedAt: departedAt, landedAt: landedAt, lastContactAt: lastContactAt,
+                     dependsOn: dependsOn, crewIds: crewIds, waypoints: waypoints,
+                     waitingOn: waitingOn.map { WaitingOn(kind: $0.kind, since: $0.since) },
+                     deliverableIds: deliverableIds, engineIds: [], expectedDeliverables: expectedDeliverables)
+    }
+
+    /// Build 41: this leg as any other provider may see it: code, status and ETA. Even its flight or airline id
+    /// would give away what it is.
+    var outline: BoardingPass {
+        BoardingPass(id: id, code: code, title: code, kind: .flight, status: status, eta: eta,
+                     dependsOn: [], crewIds: [], waypoints: [], deliverableIds: [], engineIds: [])
+    }
+}
+
+/// Build 44: how a promised item was settled without a filed document.
+public struct SettledItem: Codable, Hashable, Sendable {
+    /// Done, or not needed after all.
+    public enum Outcome: String, Codable, Sendable { case done, waived }
+    public var title: String
+    public var outcome: Outcome
+    /// Why. Always there for a waiver.
+    public var reason: String?
+    /// The member who decided.
+    public var by: String
+    public var at: Date
+
+    public init(title: String, outcome: Outcome, reason: String? = nil, by: String, at: Date) {
+        self.title = title; self.outcome = outcome; self.reason = reason; self.by = by; self.at = at
+    }
+}
+
+public extension Journey {
+    /// Build 44: what a leg promised that is neither filed nor settled. A cancelled leg owes nothing.
+    func outstanding(on bp: BoardingPass) -> [String] {
+        guard bp.status != .cancelled else { return [] }
+        var have = Set((bp.settled ?? []).map { $0.title.lowercased() })
+        for d in deliverables where d.boardingPassId == bp.id && d.status == .filed { have.insert(d.title.lowercased()) }
+        return (bp.expectedDeliverables ?? []).filter { !have.contains($0.lowercased()) }
+    }
+
+    /// Build 44: what still keeps this journey from arriving, once its legs have landed, in words.
+    var leftToArrive: [(leg: BoardingPass, item: String)] {
+        var left: [(leg: BoardingPass, item: String)] = []
+        for bp in boardingPasses where bp.status != .cancelled {
+            let toFile = deliverables.filter { $0.boardingPassId == bp.id && $0.status != .filed }
+            let arriving = Set(toFile.map { $0.title.lowercased() })
+            for item in outstanding(on: bp) where !arriving.contains(item.lowercased()) { left.append((bp, item)) }
+            for document in toFile { left.append((bp, "File \(document.title)")) }
+            for request in bp.authority ?? [] where request.state == .requested || request.state == .initiated {
+                left.append((bp, "Answer: \(request.title)"))
+            }
+        }
+        return left
+    }
+
+    /// True when every leg that wasn't cancelled has landed.
+    var allLegsLanded: Bool {
+        let counted = boardingPasses.filter { $0.status != .cancelled }
+        return !counted.isEmpty && counted.allSatisfy { $0.status == .landed || $0.status == .closed }
+    }
+}
+
+/// A document a provider owes. Avalon tracks it but never holds the file.
 public struct Deliverable: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var boardingPassId: String
@@ -470,6 +568,7 @@ public struct Repository: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// A note in a journey's own on-device notes. The shared Lounges are in LoungeRooms.swift.
 public struct LoungeMessage: Codable, Hashable, Sendable {
     public var authorId: String
     public var text: String
@@ -509,6 +608,7 @@ public struct AtlasEntry: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// One client's whole trip, made of legs. Belongs to the client, never to a firm.
 public struct Journey: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var title: String
@@ -535,9 +635,13 @@ public struct Journey: Codable, Identifiable, Hashable, Sendable {
         return Double(done) / Double(counted.count)
     }
 
+    /// A leg, by id.
     public func boardingPass(_ id: String) -> BoardingPass? { boardingPasses.first { $0.id == id } }
+    /// Someone on the client's side, by id.
     public func member(_ id: String) -> TowerMember? { members.first { $0.id == id } }
+    /// An airline person, by id.
     public func crewMember(_ id: String) -> CrewMember? { crew.first { $0.id == id } }
+    /// An airline on this journey, by id.
     public func airline(_ id: String?) -> Airline? { airlines.first { $0.id == id } }
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
@@ -548,6 +652,7 @@ public struct Journey: Codable, Identifiable, Hashable, Sendable {
 
 // MARK: - Governance objects (device only)
 
+/// Access to a journey for one person: what they may do, on which legs, until when.
 public struct Credential: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var issuedBy: String
@@ -556,13 +661,16 @@ public struct Credential: Codable, Identifiable, Hashable, Sendable {
     public var permissions: [Permission]
     /// nil means the whole journey; otherwise these boarding passes only.
     public var scopeBoardingPassIds: [String]?
+    /// Before build 41, one reusable code for every reply. Not used any more (see ReplyKey); kept so saved journeys load.
     public var keyCode: String
     public var expiresAt: Date?
     public var status: CredentialStatus
 
+    /// True when this access includes the leg.
     public func covers(_ boardingPassId: String) -> Bool {
         scopeBoardingPassIds?.contains(boardingPassId) ?? true
     }
+    /// True when access hasn't been revoked and hasn't expired.
     public func isActive(at now: Date) -> Bool {
         status == .active && (expiresAt.map { now < $0 } ?? true)
     }
@@ -585,6 +693,13 @@ public struct StorageGrant: Codable, Identifiable, Hashable, Sendable {
     public var expiresOnLandingOf: String?
     public var link: String?
     public var status: CredentialStatus
+    /// Build 41: true when Avalon ended the grant but couldn't close the share in the storage app; false once the
+    /// storage app or the Captain confirmed it is closed.
+    public var outsideShareOpen: Bool?
+
+    /// The grant has ended here, but the folder may still be shared in the storage app. Only the Captain can close
+    /// that share when Avalon never got a link for it.
+    public var needsOutsideRemoval: Bool { status != .active && (outsideShareOpen ?? (link == nil)) }
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
     public init(id: String, credentialId: String, repositoryId: String, folderPath: String, permission: String = "read", issuedBy: String, expiresOnLandingOf: String? = nil, link: String? = nil, status: CredentialStatus) {
@@ -592,6 +707,7 @@ public struct StorageGrant: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// A link to the Captain's own storage or calendar.
 public struct Connector: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var type: ConnectorType
@@ -607,6 +723,7 @@ public struct Connector: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// What a proposal would change on a leg.
 public struct StatusChange: Codable, Hashable, Sendable {
     public var status: FlightStatus?
     public var eta: Date?
@@ -630,6 +747,7 @@ public struct DeliverableNotice: Codable, Hashable, Sendable {
     public init(title: String, sentVia: String) { self.title = title; self.sentVia = sentVia }
 }
 
+/// One action from the fixed list, waiting for approval.
 public struct ActionRequest: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var type: ActionType
@@ -656,6 +774,8 @@ public struct Proposal: Codable, Identifiable, Hashable, Sendable {
     public var decidedAt: Date?
     public var decisionNote: String?
     public var findingIds: [String]
+    /// Build 41: the access it arrived with, so approving it later can check that access again.
+    public var credentialId: String?
 
     public init(id: String = Ids.make("PR"), boardingPassId: String?, authorId: String, authorType: AuthorType,
                 reportedAt: Date, message: String, statusChange: StatusChange? = nil,
@@ -673,6 +793,7 @@ public struct Proposal: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// Proof that an action ran, and how it ended.
 public struct ActionRecord: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var proposalId: String?
@@ -688,6 +809,7 @@ public struct ActionRecord: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// What an Engine noticed. It never changes anything by itself.
 public struct Finding: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var engineId: String
@@ -705,6 +827,7 @@ public struct Finding: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// What the Captain lets Avalon approve without asking.
 public enum AutoApproveRule: String, Codable, CaseIterable, Sendable {
     /// Delay engine proposals that mark an overdue flight delayed.
     case delayRule
@@ -714,16 +837,19 @@ public enum AutoApproveRule: String, Codable, CaseIterable, Sendable {
 
 // MARK: - IDs
 
+/// Makes unique ids and access key codes.
 public enum Ids {
     private static var counter = 0
     private static let lock = NSLock()
+    /// A new id with a readable prefix.
     public static func make(_ prefix: String) -> String {
         lock.lock(); defer { lock.unlock() }
         counter += 1
         return "\(prefix)-\(String(UUID().uuidString.prefix(4)))\(counter)"
     }
-    public static func keyCode() -> String {
+    /// A code a provider's reply must carry.
+    public static func keyCode(length: Int = 24) -> String {
         let chars = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
-        return String((0..<6).map { _ in chars.randomElement()! })
+        return String((0..<length).map { _ in chars.randomElement()! })
     }
 }

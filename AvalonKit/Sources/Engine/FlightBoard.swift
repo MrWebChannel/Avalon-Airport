@@ -1,3 +1,8 @@
+// Map
+// Does: Works out each leg's line on the flight board, and what is holding it.
+// Domain: BoardingPass, WaitingOn
+// Interactions: I-19
+
 import Foundation
 import Model
 
@@ -20,6 +25,8 @@ public struct FlightBoardRow: Identifiable, Hashable, Sendable {
 }
 
 public extension FlightTower {
+    /// Every leg with its status and its bottleneck.
+    /// Interaction I-19: See where a journey stands.
     func flightBoard() -> [FlightBoardRow] {
         let j = journey
         let now = now()

@@ -1,3 +1,8 @@
+// Map
+// Does: A command-line tour of the engine: one journey from start to finish, with no app.
+// Domain: Journey, FlightTower
+// Interactions: none
+
 import Foundation
 import Model
 import YAML
@@ -9,13 +14,16 @@ import Passport
 //   swift run avalon-demo
 
 var clockNow = ISO8601DateFormatter().date(from: "2026-12-01T09:00:00Z")!
+/// Moves the demo's clock forward.
 func advance(days: Int) { clockNow = clockNow.addingTimeInterval(TimeInterval(days * 86_400)) }
 
 let services = GroundServices.inMemory()
 let storage = services.storage as! InMemoryStorage
 let notifier = services.notifier as! InMemoryNotifier
 
+/// Prints a heading.
 func section(_ title: String) { print("\n== \(title) " + String(repeating: "=", count: max(0, 60 - title.count))) }
+/// Prints what became of a proposal.
 func show(_ p: Proposal) {
     var line = "   proposal \(p.status.rawValue.uppercased()): \(p.message)"
     if let note = p.decisionNote { line += "\n      reason: \(note)" }
@@ -48,7 +56,7 @@ let advisorCred = try tower.addCrew(advisor, to: review.id, by: captain.id)
 let advisorCred2 = try tower.addCrew(advisor, to: portfolio.id, by: captain.id)
 let attorneyCred = try tower.addCrew(attorney, to: trust.id, by: captain.id)
 let agentCred = try tower.addCrew(intakeAgent, to: trust.id, by: captain.id)
-print("   advisor key \(advisorCred.keyCode), attorney key \(attorneyCred.keyCode), agent key \(agentCred.keyCode)")
+print("   access given to the advisor, the attorney and the intake agent, each for one leg")
 
 section("3. What the attorney's snapshot shows (.avj, filtered by credential)")
 let attorneySnapshot = try tower.snapshotManifest(for: attorneyCred.id)
@@ -174,6 +182,8 @@ show(try tower.requestAction(ActionRequest(type: .addCalendarEvent, params: ["bo
                              boardingPassId: portfolio.id, by: captain.id, message: "Post the final date to my calendar"))
 
 section("16. Arrival and audit trail")
+print("   still open: \(tower.journey.leftToArrive.map { "\($0.leg.code) \($0.item)" }.joined(separator: "; "))")
+for left in tower.journey.leftToArrive { try tower.settle(left.item, on: left.leg.id, as: .done, by: captain.id) }
 print(tower.flightBoardText())
 print("   journey: \(tower.journey.status.rawValue), destination: \(tower.journey.destination.status.rawValue)")
 print("   events: \(tower.events.count), chain intact: \(tower.state.log.verify() == nil)")

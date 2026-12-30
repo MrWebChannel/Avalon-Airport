@@ -1,3 +1,8 @@
+// Map
+// Does: One message package: what kind it is and what it carries.
+// Domain: JetStreamPackage
+// Interactions: I-26, I-27
+
 import Foundation
 import Yams
 import Model
@@ -10,13 +15,14 @@ import Model
 //
 // Avalon carries status and conversation, never documents. A package is one small YAML file.
 
+/// The kinds of package this build understands.
 public enum JetStreamKind: String, Codable, Sendable {
     /// A Lounge chat message. Airlines never receive these.
     case lounge
     // Build 37: Lounge membership. `thread` is the Lounge's id. Rules in LoungeRooms.swift.
     /// To the person invited, with the Lounge's card.
     case loungeInvite
-    /// To the other members: the current list, and who was just invited.
+    /// To the people in the Lounge: the current list, and who was just invited.
     case loungeRoster
     case loungeJoin, loungeDecline, loungeLeave, loungeRemove
     /// A member asks the Captain to invite someone.
@@ -37,30 +43,42 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
     /// Build 37: for membership packages only.
     public var room: LoungeCard?
     public var member: LoungeMember?
+    /// Build 43: this package's own number, sealed inside it, so a copy of it is recognized.
+    public var packageId: String?
 
     public init(kind: JetStreamKind, thread: String, threadTitle: String? = nil,
                 fromName: String, text: String, sentAt: Date) {
         self.kind = kind; self.thread = thread; self.threadTitle = threadTitle
         self.fromName = fromName; self.text = text; self.sentAt = sentAt
+        packageId = UUID().uuidString
     }
 
     /// Jet-Stream rejects anything over 256 KB.
     public static let maxBytes = 262_144
 
+    /// The package as YAML, before it is sealed.
     public func yaml() throws -> String {
         let text = try YAMLEncoder().encode(self)
         guard text.utf8.count <= Self.maxBytes else { throw TowerError.invalid("Message is too long for Jet-Stream") }
         return text
     }
 
+    /// Reads a package that was opened. Drops anything a sender may not decide for us.
     public static func fromYAML(_ text: String) throws -> JetStreamPackage {
         var package = try YAMLDecoder().decode(JetStreamPackage.self, from: text)
         // What a device worked out for itself never arrives from someone else.
-        package.member?.checked = nil; package.member?.color = nil
+        package.member?.checked = nil; package.member?.color = nil; package.member?.listedAt = nil
         if var room = package.room {
-            for i in room.members.indices { room.members[i].checked = nil; room.members[i].color = nil }
+            for i in room.members.indices { room.members[i].checked = nil; room.members[i].color = nil; room.members[i].listedAt = nil }
             package.room = room
         }
+        return package
+    }
+
+    /// An invitation (build 42): the Lounge, who asks, the invited person's own place, and how many are in it.
+    public static func invitation(to person: LoungeMember, room: LoungeRoom, by inviter: LoungeMember, at date: Date) -> JetStreamPackage {
+        var package = event(.loungeInvite, room: room, from: inviter.name, at: date)
+        package.room = room.invitationCard(for: person.id, by: inviter.id)
         return package
     }
 
@@ -69,7 +87,7 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
                              withCard: Bool = false, at date: Date) -> JetStreamPackage {
         var package = JetStreamPackage(kind: kind, thread: room.id, threadTitle: room.name, fromName: name, text: "", sentAt: date)
         package.member = member
-        package.member?.checked = nil; package.member?.color = nil
+        package.member?.checked = nil; package.member?.color = nil; package.member?.listedAt = nil
         if withCard { package.room = room.card }
         return package
     }

@@ -1,6 +1,12 @@
+// Map
+// Does: The permanent record of a journey. Each entry seals the one before it, so changes show.
+// Domain: Event, EventLog
+// Interactions: none
+
 import Foundation
 import CryptoKit
 
+/// Everything that gets recorded.
 public enum EventType: String, Codable, CaseIterable, Sendable {
     case journeyCreated = "journey_created"
     case boardingPassCreated = "boarding_pass_created"
@@ -20,6 +26,8 @@ public enum EventType: String, Codable, CaseIterable, Sendable {
     case deliverableReceived = "deliverable_received"
     case deliverableReviewed = "deliverable_reviewed"
     case deliverableFiled = "deliverable_filed"
+    /// Build 44: a promised item marked done or waived.
+    case deliverableSettled = "deliverable_settled"
     case credentialIssued = "credential_issued"
     case credentialRevoked = "credential_revoked"
     case storageGranted = "storage_granted"
@@ -38,6 +46,7 @@ public enum EventType: String, Codable, CaseIterable, Sendable {
     case humanVerified = "human_verified"
 }
 
+/// Who or what caused an event.
 public struct EventActor: Codable, Hashable, Sendable {
     public var kind: AuthorType
     public var id: String
@@ -68,6 +77,7 @@ public struct EventLog: Codable, Hashable, Sendable {
 
     public var lastHash: String? { events.last?.eventHash }
 
+    /// Adds an event to the end. Nothing is ever edited or removed.
     @discardableResult
     public mutating func append(_ type: EventType, actor: EventActor, boardingPassId: String? = nil,
                                 reportedAt: Date, receivedAt: Date, payload: [String: String] = [:]) -> Event {
@@ -95,6 +105,7 @@ public struct EventLog: Codable, Hashable, Sendable {
         return nil
     }
 
+    /// The fingerprint of an event, which includes the fingerprint before it.
     static func hash(id: String, type: EventType, actor: EventActor, boardingPassId: String?,
                      reportedAt: Date, receivedAt: Date, payload: [String: String], previous: String?) -> String {
         let payloadText = payload.keys.sorted().map { "\($0)=\(payload[$0]!)" }.joined(separator: "&")
@@ -106,6 +117,7 @@ public struct EventLog: Codable, Hashable, Sendable {
     }
 }
 
+/// SHA-256 fingerprints.
 public enum Hashing {
     /// Hex SHA-256, used as the stand-in signature for package engine scripts.
     public static func sha256(_ text: String) -> String {

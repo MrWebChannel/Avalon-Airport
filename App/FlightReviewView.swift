@@ -1,3 +1,8 @@
+// Map
+// Does: The Captain reads a flight someone built, then approves it into a hub or rejects it with a reason.
+// Domain: FlightDraft, FlightReply, RejectionReason
+// Interactions: I-03
+
 import SwiftUI
 import Model
 import YAML
@@ -7,6 +12,7 @@ import Engine
 // hub in the MVP) or rejects it with a reason. Nothing joins a hub without the Captain's yes.
 
 
+/// The review screen.
 struct FlightReviewView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -26,7 +32,7 @@ struct FlightReviewView: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(draft.title).font(.title2.bold())
-                    Text("Built by \(draft.author) · \(draft.waypoints.count) waypoints · \(draft.actionCount) actions")
+                    NameLine(name: draft.author, text: "Built by \(draft.author) · \(draft.waypoints.count) waypoints · \(draft.actionCount) actions")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 if draft.openDetails > 0 {
@@ -64,7 +70,7 @@ struct FlightReviewView: View {
                 } header: {
                     Text("Approve into \(file.identity.name)")
                 } footer: {
-                    Text("The flight becomes bookable in this hub, operated by \(draft.author) as a pilot airline. Every tile becomes a deliverable on the flight; a Request authorization tile becomes a Form its authorizer answers.")
+                    Text("The flight becomes bookable in this hub, operated by \(draft.author) as a pilot airline. Every tile becomes a deliverable on the flight; a Request authorization tile becomes a request the Captain or Co-Captain answers.")
                 }
             }
         }
@@ -171,7 +177,7 @@ struct FlightReviewView: View {
         case .quiz:
             guard let q = a.quiz else { return "" }
             return "\(q.askCount) of \(q.bank.count) questions · pass \(q.passCount) · \(q.retry == .newQuestions ? "new questions" : "reshuffle") on retry · notify after \(q.notifyAfterFails) fails"
-        case .authorize: return "\(a.prompt ?? "") · answered by \(a.authorizer ?? "Captain")"
+        case .authorize: return "\(a.prompt ?? "") · answered by the \(AuthorityRequest.label(for: a.authorizer ?? "Captain"))"
         case .arrive:
             guard let p = a.arrival else { return "No place yet" }
             return "\(p.address.isEmpty ? "No address yet" : p.address) · within \(p.radiusMeters) m · \(ArrivalSpec.windowLabel(p.windowMinutes)) either side of the appointment"

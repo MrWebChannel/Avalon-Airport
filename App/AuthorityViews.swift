@@ -1,3 +1,8 @@
+// Map
+// Does: Screens for asking a human for permission, and for answering.
+// Domain: AuthorityRequest
+// Interactions: I-20, I-21
+
 import SwiftUI
 import Model
 import Engine
@@ -27,6 +32,7 @@ extension AuthorityState {
     }
 }
 
+/// A small label with a request's state, such as Requested or Granted.
 struct AuthorityStateChip: View {
     let state: AuthorityState
     var body: some View {
@@ -57,7 +63,7 @@ struct AuthorityRow: View {
                 AuthorityStateChip(state: request.state)
             }
             if let prompt = request.prompt, !prompt.isEmpty { Text(prompt).font(.caption) }
-            Text(detailLine).font(.caption2).foregroundStyle(.secondary)
+            NameLine(name: request.requestedBy, text: detailLine).font(.caption2).foregroundStyle(.secondary)
             if request.state == .rejected, let reason = request.reason {
                 Text("Rejected: \(reason.rawValue)\(request.note.map { " · \($0)" } ?? "")").font(.caption).foregroundStyle(AvalonPalette.red)
             } else if let note = request.note, !note.isEmpty {
@@ -74,7 +80,7 @@ struct AuthorityRow: View {
 
     private var detailLine: String {
         var parts = ["Asked by \(request.requestedBy)\(request.requestedByAgent ? " (agent)" : "")",
-                     "answered by a human \(request.answerer)"]
+                     "answered by: \(request.answererLabel)"]
         if let unlocks = request.unlocksLine { parts.append("unlocks \(unlocks)") }
         switch request.state {
         case .requested:
@@ -95,7 +101,7 @@ struct AuthorityRow: View {
         switch request.state {
         case .requested:
             HStack {
-                Button("Grant") { act("Granted") { try $0.grantAuthority(request.id, by: model.actingMemberId) } }
+                Button("Grant") { if let tower { model.grantAuthority(request, on: tower, leg: pass) } }
                     .buttonStyle(.borderedProminent).tint(AvalonPalette.teal)
                 Button("Reject", role: .destructive) { rejecting = true }
                     .buttonStyle(.bordered)
@@ -171,7 +177,6 @@ struct NewAuthorityRequestView: View {
     @State private var unlock = true
     @State private var from: MotionState = .authorize
     @State private var to: MotionState = .execute
-    @State private var answerer = "Captain"
     @State private var days = AuthorityRequest.defaultDaysToAnswer
 
     var body: some View {
@@ -195,10 +200,10 @@ struct NewAuthorityRequestView: View {
                         }
                     }
                     Section {
-                        TextField("Who answers", text: $answerer)
+                        LabeledContent("Who answers", value: AuthorityRequest.label(for: "Captain"))
                         Stepper("Answer within \(days) day\(days == 1 ? "" : "s")", value: $days, in: 1...14)
                     } footer: {
-                        Text("Only a human answers: a Captain or Co-Captain. If nobody does by the deadline, the request expires.")
+                        Text("Only a person answers. If nobody does by the deadline, the request expires.")
                     }
                 }
             }
@@ -223,12 +228,11 @@ struct NewAuthorityRequestView: View {
 
     private func save(send: Bool) {
         let who = model.journey?.member(model.actingMemberId)?.displayName ?? "Captain"
-        let days = days, legId = legId, title = title, prompt = prompt, answerer = answerer
+        let days = days, legId = legId, title = title, prompt = prompt
         let unlocks: (MotionState, MotionState)? = unlock ? (from, to) : nil
         model.perform(send ? "Request sent" : "Request saved") { t in
             let r = try t.initiateAuthority(on: legId, title: title, prompt: prompt.isEmpty ? nil : prompt,
-                                            unlocks: unlocks, requestedBy: who,
-                                            answerer: answerer.isEmpty ? "Captain" : answerer)
+                                            unlocks: unlocks, requestedBy: who)
             if send { try t.sendAuthority(r.id, expiresInDays: days) }
         }
         dismiss()

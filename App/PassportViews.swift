@@ -1,3 +1,8 @@
+// Map
+// Does: The Passport tab: Forms, Stamps, Badges, Credentials and links.
+// Domain: Passport, PassportForm, PassportStamp, PassportBadge, PassportCredential, ManifestLink
+// Interactions: I-14
+
 import SwiftUI
 import UniformTypeIdentifiers
 import Model
@@ -125,6 +130,7 @@ struct PassportView: View {
     }
 }
 
+/// A number with its label at the top of the tab.
 private struct PassportCount: View {
     let value: Int
     let label: String
@@ -140,6 +146,7 @@ private struct PassportCount: View {
     }
 }
 
+/// One Stamp with its evidence.
 private struct StampRow: View {
     let stamp: PassportStamp
     let links: [ManifestLink]
@@ -153,7 +160,7 @@ private struct StampRow: View {
             }
             Text(stamp.at.formatted(date: .abbreviated, time: .shortened)).font(.caption)
             if let ref = stamp.ref { Text(ref.label).font(.caption).foregroundStyle(.secondary) }
-            Text(stamp.source == .person ? "Verified by you" : "Placed by an engine (before build 9)")
+            Text(stamp.source == .person ? (stamp.basis?.label ?? "Verified by you") : "Placed by an engine (before build 9)")
                 .font(.caption2).foregroundStyle(.secondary)
             if let note = stamp.note { Text(note).font(.caption).italic() }
             LinkList(links: links)
@@ -161,6 +168,7 @@ private struct StampRow: View {
     }
 }
 
+/// The links attached to something.
 private struct LinkList: View {
     let links: [ManifestLink]
     var body: some View {
@@ -178,6 +186,7 @@ extension ManifestVisibility {
     }
 }
 
+/// One link.
 private struct ManifestLinkRow: View {
     @Environment(AppModel.self) private var model
     let link: ManifestLink
@@ -204,6 +213,7 @@ private struct ManifestLinkRow: View {
 
 // MARK: - Add to the Manifest
 
+/// Adds a link or a file as evidence.
 struct AddManifestLinkView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -269,8 +279,10 @@ struct AddManifestLinkView: View {
 
 // MARK: - Form pop-up (one-step verification)
 
+/// Which Form's pop-up is open.
 struct FormSheetID: Identifiable, Hashable { let id: String }
 
+/// The pop-up for one Form: yes, it didn't happen, or later.
 struct PassportFormSheet: View {
     @Environment(AppModel.self) private var model
     let formId: String
@@ -307,8 +319,13 @@ struct PassportFormSheet: View {
                     }
                     TextField("Note (optional)", text: $note, axis: .vertical)
                         .textFieldStyle(.roundedBorder)
-                    Text("Saying yes places a stamp with today's date and time: \(form.stampTitle).")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    if form.arrival != nil, form.arrivedAt == nil {
+                        Text("Your phone hasn't noticed you arrive. If you say yes now, the stamp is marked \"Reported by you\" and doesn't count toward a badge.")
+                            .font(.footnote).foregroundStyle(.orange)
+                    } else {
+                        Text("Saying yes places a stamp with today's date and time: \(form.stampTitle).")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     Button {
                         model.verifyForm(form.id, note: note, answers: answers)
                     } label: {

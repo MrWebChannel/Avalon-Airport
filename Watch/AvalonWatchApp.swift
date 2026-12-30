@@ -1,3 +1,8 @@
+// Map
+// Does: The Apple Watch app: next legs, waiting actions, and saying yes to a Form.
+// Domain: WatchSnapshot, WatchSignature
+// Interactions: I-34
+
 import SwiftUI
 import AVFoundation
 import AVKit
@@ -11,6 +16,7 @@ import Visuals
 //
 // Four pages, turned with the Digital Crown: Next legs · Sign · Orbit · Your actions.
 
+/// Where the watch app starts.
 @main
 struct AvalonWatchApp: App {
     @State private var store = WatchStore()
@@ -23,6 +29,7 @@ struct AvalonWatchApp: App {
     }
 }
 
+/// What the watch shows, and the Forms answered on it.
 @Observable
 final class WatchStore {
     private(set) var snapshot: WatchSnapshot
@@ -50,6 +57,8 @@ final class WatchStore {
         }
     }
 
+    /// Keeps a yes given on the watch. It becomes a Stamp once pairing with the iPhone is built.
+    /// Interaction I-34: Sign a Form on the watch.
     func sign(_ form: PassportForm, answers: [String: String], mediaPlayed: Bool) {
         signatures.append(WatchSignature(formId: form.id, answers: answers, mediaPlayed: mediaPlayed, signedAt: Date()))
         save()
@@ -67,6 +76,7 @@ final class WatchStore {
     }
 }
 
+/// The watch's pages.
 struct WatchRootView: View {
     @Environment(WatchStore.self) private var store
 
@@ -85,6 +95,7 @@ struct WatchRootView: View {
 
 // MARK: - Next legs
 
+/// The next leg of each journey.
 struct NextLegsPage: View {
     @Environment(WatchStore.self) private var store
 
@@ -102,6 +113,7 @@ struct NextLegsPage: View {
     }
 }
 
+/// One journey's next leg.
 struct LegRow: View {
     let journey: WatchJourney
     let index: Int
@@ -134,6 +146,7 @@ struct LegRow: View {
     }
 }
 
+/// A small status label.
 struct StatusPill: View {
     let status: FlightStatus
 
@@ -158,6 +171,7 @@ struct StatusPill: View {
     }
 }
 
+/// One journey: what each leg waits on.
 struct JourneyDetailView: View {
     let journey: WatchJourney
     let index: Int
@@ -193,6 +207,7 @@ struct JourneyDetailView: View {
     }
 }
 
+/// One waiting action.
 struct WaitingRow: View {
     let item: WatchWaiting
 
@@ -211,6 +226,7 @@ struct WaitingRow: View {
 
 // MARK: - Sign
 
+/// Forms waiting for a yes.
 struct SignPage: View {
     @Environment(WatchStore.self) private var store
 
@@ -257,6 +273,7 @@ extension FormMedia {
     var openableOnWatch: Bool { isPlayable || type == .image }
 }
 
+/// One Form: its media, its questions, then yes.
 struct FormSignView: View {
     @Environment(WatchStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -391,6 +408,7 @@ struct WatchMediaView: View {
 
 // MARK: - Orbit glance
 
+/// Orbit on the watch, with a count for each ring.
 struct OrbitGlancePage: View {
     @Environment(WatchStore.self) private var store
 
@@ -422,6 +440,7 @@ struct OrbitGlancePage: View {
 
 // MARK: - Your actions
 
+/// Forms to sign, and what else waits on you.
 struct YourActionsPage: View {
     @Environment(WatchStore.self) private var store
 

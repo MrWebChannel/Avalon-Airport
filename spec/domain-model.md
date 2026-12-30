@@ -1,4 +1,4 @@
-# Avalon Airport — Domain Model v0.11
+# Avalon Airport — Domain Model v0.15
 
 Baseline: v0.2 (2026-11-18), revised with Claude on 2026-11-22 to match the "Domain Model v0.3" area of the Miro board.
 v0.5 (build 8, 2026-11-29): "Plugin" renamed "Engine"; Passport added.
@@ -6,6 +6,10 @@ v0.6 (build 9, 2026-11-30): hub files and identities, many journeys per device, 
 Build 13 (2026-12-07): Authority and Trust specified (not yet in code).
 Build 10 (2026-12-02): device roles and the AvalonKit modules; Form media, quizzes, course as journey and BTS3 Orbit rings are specified here but not yet in code (the `.avj` schema stays 0.6 until they are).
 v0.7 (builds 14-20, 2026-12-08): Form media and quizzes (graded by the Engine), BTS3 Orbit, demo journeys, Flight Builder and Captain approval, journey instruments.
+v0.15 (build 44, 2026-12-29): a journey arrives only when what it promised is there, stamps say what stands behind them, neutral things leave trust scores alone.
+v0.14 (build 43, 2026-12-29): new devices wait for a yes, every device gets its own copy of a message, delivered means saved, careful storage.
+v0.13 (build 42, 2026-12-29): invitations without the member list, joining confirmed by each person's own device, names shown only once checked, pictures next to names.
+v0.12 (build 41, 2026-12-29): provider files built from allowed fields, a reply key per file, shares that need closing by hand, checks repeated at approval.
 v0.11 (build 39, 2026-12-28): HCS becomes an airport in a generic hub; `Airport.brigadier`, `Airline.firm`.
 
 v0.10 (build 37, 2026-12-28): named Lounges with invitations; new Jet-Stream package kinds.
@@ -154,7 +158,7 @@ authority:
     expiresAt: 2026-12-10T17:00:00Z
 ```
 
-**In code (build 31):** `AuthorityRequest` (Model) lives on the leg it unlocks (`BoardingPass.authority`): title, prompt, the move it unlocks (`MotionState` from → to), who asked and whether an agent, who answers (a human role, "Captain" by default), state, reason and note, who answered and when, initiated/requested/answered times, deadline (default 3 days after sending), and the Engine rule it came from. The FlightTower moves it: `initiateAuthority` (anyone) → `sendAuthority` (sets the deadline) → `grantAuthority` / `rejectAuthority` (only a Captain or Co-Captain; rejecting needs one of the three reasons) or `expireAuthority` (on every tick, past the deadline). An Initiated request can be discarded; every other change is an Event (`authority_initiated`, `_requested`, `_granted`, `_rejected`, `_expired`). A built flight's Request authorization tile raises a Requested request on its leg when the flight departs (once per rule), instead of a Passport Form. A Requested request is a waiting action on the **Inner** ring (the Captain answers), adds a hand to the leg's flight level, shows as fog when it expires unanswered or will within a day, and raises the advisory "Authority expiring". Shown in Tower → Inbox (Request authority, waiting, initiated, record) and on leg cards. The motion track itself (a flight's own Initialize → Close state) is still planned; for now `MotionState` only names what a request unlocks.
+**In code (build 31):** `AuthorityRequest` (Model) lives on the leg it unlocks (`BoardingPass.authority`): title, prompt, the move it unlocks (`MotionState` from → to), who asked and whether an agent, who answers (a human role, "Captain" by default), state, reason and note, who answered and when, initiated/requested/answered times, deadline (default 3 days after sending), and the Engine rule it came from. The FlightTower moves it: `initiateAuthority` (anyone) → `sendAuthority` (sets the deadline) → `grantAuthority` / `rejectAuthority` (only a Captain or Co-Captain, and not after the deadline; rejecting needs one of the three reasons) or `expireAuthority` (on every tick, past the deadline). An Initiated request can be discarded; every other change is an Event (`authority_initiated`, `_requested`, `_granted`, `_rejected`, `_expired`). A built flight's Request authorization tile raises a Requested request on its leg when the flight departs (once per rule), instead of a Passport Form. A Requested request is a waiting action on the **Inner** ring (the Captain answers), adds a hand to the leg's flight level, shows as fog when it expires unanswered or will within a day, and raises the advisory "Authority expiring". Shown in Tower → Inbox (Request authority, waiting, initiated, record) and on leg cards. The motion track itself (a flight's own Initialize → Close state) is still planned; for now `MotionState` only names what a request unlocks.
 
 **Rejection reasons** (the person picks one):
 
@@ -168,6 +172,14 @@ authority:
 
 A Flight has Waypoints (its stages; see "Waypoints deliver" for the naming); each Waypoint holds **Forms, Authority requests, Stamps and Messages**. In code today a Waypoint holds its deliverables, and its Forms are matched by title ("<waypoint>: <tile>"); Authority requests and Messages on a Waypoint wait for the authority track.
 A **Form is a guided decision-support artifact**: questions to ask, media to watch, a document to review, answers to collect, an authorization to request (see Form media and Quizzes).
+
+### What a journey owes before it arrives (build 44)
+
+A journey arrives when every leg that wasn't cancelled has landed, everything those legs promised is filed, done or waived, and no approval is still open. A filed document counts for the promised item with the same title. For anything else the Captain or Co-Captain marks the item done, or waives it with a reason (`SettledItem`, an Event). A built flight's tile settles itself when its Form is stamped or its request is approved. The Inbox lists what is left once every leg has landed.
+
+### What stands behind a Stamp (build 44)
+
+Every Stamp shows its basis (`StampBasis`), and the basis is part of its fingerprint: reported by you, confirmed when asked, quiz passed, arrival noticed by the phone, or approved by a Captain or Co-Captain. An approval, a passed quiz and an arrival can't be self-reported. Granting a request that an Engine's rule asked for places its Stamp. If the phone didn't notice an arrival, the person can still say they were there; that Stamp is marked as their report and counts toward no badge.
 
 ### Who is my person?
 
@@ -199,6 +211,7 @@ The Passport holds results only; a separate **Trust Engine** computes standing. 
 - Tier labels share colours with Passport Credential levels (Bronze, Silver) on purpose; keep the labels distinct.
 - **Later:** the numeric score and its formulas are published to members (as on Yelp or Meetup).
 - Each component is normalized to the same range before combining; Self-Orientation uses a neutral starting value so a new member's score cannot explode. Formulas are tuned once real data exists.
+- **Neutral (build 44):** a Captain's cancellation, a leg still ahead or under way, and a "resource conflict" rejection count toward nothing. Completion compares landed legs with counted abandonments.
 - **In code (build 32):** `TrustEngine` (Engine) computes a `TrustProfile` (Model) per airline per hub from the journeys and event logs on this device and the Passport's Stamps: completed flights; Credibility (completion, legs verified by a Stamp, experience, minus "unclear purpose" rejections), Reliability (landed within a day of plan, completion, authority granted vs rejected), Intimacy (distinct journeys and Captains), Self-Orientation (neutral start 0.2, plus "no interest" rejections and counted abandonments; shown inverted so Great means it serves the outcome), Overall = average of the first three, reduced by Self-Orientation above neutral. Tiers: New under 3 completed flights; then Training < 0.45 ≤ Fine < 0.60 ≤ Good < 0.75 ≤ Great. Abandonment = a leg cancelled by its crew (from the event log), with the grace rules (first 90 days: 5 a month free, no pool; rolling 12 months). Shown in Hub → Provider trust and as a badge on leg cards. Until co-signed flight summaries travel through Jet-Stream, it only knows this device's journeys.
 
 ### Jet-Stream: minimal traffic
@@ -345,7 +358,7 @@ Crew `kind`: human or agent.
 
 **Derived in the app (not stored):** JourneyInstruments (flight-level legs, fuel, airspeed, tachometer), Advisory (rule-based flight advisory: rule, leg, text, rank), route legs, departure rows and Orbit dots (`Shared/`).
 
-**Governance (device only):** FlightTower (controllers, autoApproveRules, hosts the EngineRunner and GroundCrew), Credential (journey access: permissions read/propose/invite/observe, scope, keyCode, expiry), StorageGrant (read-only folder access tied to a Credential, expires at landing), Connector (storage or calendar; MVP uses the iOS Files app and the device calendar), Proposal (replaces Update), ActionRequest.
+**Governance (device only):** FlightTower (controllers, autoApproveRules, hosts the EngineRunner and GroundCrew), Credential (journey access: permissions read/propose/invite/observe, scope, expiry), ReplyKey (one per file sent to a provider, 30 days, stored only as a fingerprint), StorageGrant (read-only folder access tied to a Credential, expires at landing), Connector (storage or calendar; MVP uses the iOS Files app and the device calendar), Proposal (replaces Update), ActionRequest.
 
 **Log:** Event (immutable, hash-chained), StatusChange, ActionRecord, Finding (engineId, engineType), Manifest (`.avj`, renamed from JourneyPackage; not the Passport Manifest).
 
@@ -432,7 +445,8 @@ A deliverable that changes firms or needs the Captain's approval is a new Boardi
 
 - StorageGrants are read-only, folder-scoped, created only by GroundCrew after approval, expire when their boarding pass lands, and every grant and revocation is an Event.
 - Agents the Captain points at her own storage (Dash or others) are her choice, outside Avalon.
-- Snapshots sent to providers never include the Lounge, member contacts, credentials or grants.
+- When a grant ends, the storage app may still share the folder: iOS can't close a share in Dropbox, Google Drive, OneDrive or iCloud. Avalon says so and keeps it in the Inbox until the Captain confirms they removed it (build 41).
+- Snapshots sent to providers are built from a list of allowed fields (`BoardingPass.shared` for their own legs, `BoardingPass.outline` for the rest), so a new field stays private until it is added there. They never include the Lounge, authority requests and their notes, member contacts, where a document is filed, other firms' names or ids, or grants. They carry one key for replying to that file.
 - The Passport and the media its Manifest links to never leave the device through Jet-Stream.
 - Business cards of hubs, airports and airlines may appear in YAML and snapshots. Passenger and member contact details never do.
 - Address book: Avalon reads Contacts only to find a match for a business card (with the person's permission), and adds a card only through Apple's own New Contact screen where the person taps Save. Nothing from Contacts is sent anywhere. Other airlines' flights show code, status and ETA only, never titles.
@@ -443,7 +457,7 @@ notify, addCalendarEvent, updateEta, remindCustoms, verifyDeliverable, shareFold
 
 ## Manifest (`.avj`)
 
-YAML file traded by Messages, email or AirDrop. `snapshot` goes from the tower to a credential holder, filtered by that credential. `proposal` comes back carrying the credential id and key code; the tower takes identity from the credential, not from the file.
+YAML file traded by Messages, email or AirDrop. `snapshot` goes from the tower to a credential holder, filtered by that credential. `proposal` comes back carrying the credential id and the file's own reply key; the tower takes identity from the credential, not from the file. A key works for replies to that one file, for 30 days, and stops when the access ends. The same reply is accepted once. The checks run when a proposal arrives and again when it is approved; taking access away stops proposals still waiting. Files sent before build 41 can't be replied to: send a new one.
 
 ## Jet-Stream (transport)
 
@@ -452,22 +466,28 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - Every account is just a user. There are no crew or client roles on the server.
 - The sending app decides who receives a package (from the boarding pass, or the members of the Lounge) and sends one copy per recipient in a single request.
 - The server guarantees only the envelope: the sender cannot be faked, only the addressee (and sender) can read a package, the YAML cannot change after sending, and the server records a SHA-256 of each package.
-- The `messages` table is the queue: a package stays `sent` until the recipient's app marks it `applied`. The sender sees `applied` as delivered.
+- The `messages` table is the queue. Each device asks for what it hasn't dealt with (`jetstream_waiting`) and writes a receipt per message (`message_receipts`), so an iPhone and an iPad on one account both get everything (build 43). A package becomes `applied`, which the sender sees as delivered, only after a device accepted it and saved it. A package the app ignored stays `sent`. The server sets the time and the first status; a sender can't.
+- Every package carries its own number inside the seal, so a copy of it does nothing (build 43).
 - Every app runs an update check once a minute while open; the Lounge checks every few seconds while it is on screen. Realtime and push are not used.
 - Packages of a kind an app does not know are left `sent` for a newer build.
 - Accounts are set up on first launch: name, unique @username, email, password and an optional photo. The session is kept in the device Keychain. The photo stays on the device and is never sent through Jet-Stream.
+- **Pictures next to names (build 42).** Every name in the iPhone and iPad app has one: your own photo; a firm's photo from the person's Contacts (if allowed) or the https link on its business card; otherwise initials in the person's color, or a chip for an AI agent. Nothing is sent to find a picture.
 - **Named Lounges (build 37).** A Lounge has a name, an optional journey, one Captain (whoever opened it) and a member list. A message goes to that Lounge's joined members and nobody else.
   - **Getting in.** Only the Captain and Co-Captains invite, by exact @username (no browsable directory); only the Captain names a Co-Captain. Inviting needs the verified-human check, and so does accepting. Members can suggest someone.
-  - **Before accepting** the person sees only the invitation: who, which Lounge, as what. They can join, decline or block. At most three open invitations from one sender.
-  - **Who someone is.** The account id comes from the sealed envelope. The app looks up the claimed @username: the name shown is the one on that account, and an invitation whose @username belongs to another account is dropped. Other members who can't be matched are marked.
-  - **Each device decides** (`LoungeBook`): packages from anyone who isn't a joined member do nothing, a member can't invite or remove, a Co-Captain can't outrank the Captain, and an old list can't bring back someone who was removed.
+  - **Before accepting** the person's device gets only the invitation: who asks, which Lounge, as what, and how many people are in it (build 42). The member list comes after they join. They can join, decline or block. At most three open invitations from one sender.
+  - **Who someone is.** The account id comes from the sealed envelope. The app looks up the claimed @username: the name shown is the one on that account, and an invitation whose @username belongs to another account is dropped. Everyone else shows as "Unconfirmed person", in the conversation too, until their account is checked (build 42).
+  - **Each device decides** (`LoungeBook`): packages from anyone who isn't a joined member do nothing, a member can't invite or remove, a Co-Captain can't outrank the Captain, and an old list can't bring back someone who was removed or left. Every invitation has its own id; once it has ended, only a new invitation lets the person in again (build 42).
+  - **Joined means their own device said so (build 42).** The Captain's list says who is in the Lounge, but someone counts as joined only after a package from their own device. Newcomers and members introduce themselves to each other automatically; messages sent in between are delivered once the person's device has confirmed.
+  - **Nothing is lost offline (build 42).** Removals, lists and introductions that couldn't be sent are kept (`LoungeNotice`) and tried again on every check.
   - Removing someone or leaving needs no confirmation. When the Captain leaves, the Lounge closes and becomes read only. New members don't see earlier messages.
   - Package kinds: `lounge`, `loungeInvite`, `loungeRoster`, `loungeJoin`, `loungeDecline`, `loungeLeave`, `loungeRemove`, `loungeSuggest`.
 - Lounge messages are stored on each device; airlines never receive them. End-to-end encrypted since build 36 (below).
 - **Sealed packages (build 36).** Each device makes its own key pair and publishes only the public half (`device_keys`). A package is sealed on the sender's device, once per recipient device (HPKE, Curve25519, authenticated by the sender's device key), and tied to both accounts. The database refuses anything that isn't sealed.
 - **What the server still sees:** account email, display name and @username (needed to sign in and be found), who sends to whom, when, and a rough size. Never the text, the thread or its title.
-- **Security codes.** People shows a 12-digit code per person. Two people who read each other the same code know nobody swapped a key on the server. A new device is pointed out.
-- A new device can't open messages sealed before it signed in. The database change is `spec/supabase/build-36-device-keys.sql`.
+- **Security codes.** People shows a 12-digit code per person. Two people who read each other the same code know nobody swapped a key on the server. A new device gets nothing until the person allows it, after comparing codes (`DeviceTrust`, build 43); messages keep going to the devices already known. Messages from it wait too. The devices someone has when you first meet them are accepted. "Your devices" lists your own and removes a lost one.
+- **Switching accounts (build 43).** Anything still on its way when someone signs out is dropped, so it can't land in the next account.
+- **Storage (build 43).** A device key is replaced only when it is really gone. A saved file that can't be read is copied aside before anything replaces it, and one that is locked is left alone (`SavedFile`).
+- A new device can't open messages sealed before it signed in. The database changes are `spec/supabase/build-36-device-keys.sql` and `build-43-device-receipts.sql`.
 - Enterprise may later move roles, fan-out (one package to many) and persistence to the server.
 
 ## MVP limits

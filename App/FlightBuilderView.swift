@@ -1,3 +1,8 @@
+// Map
+// Does: The Flight Builder: drag tiles onto a flight path to design a service, with almost no typing.
+// Domain: FlightDraft, DraftWaypoint, DraftAction
+// Interactions: I-01, I-02
+
 import SwiftUI
 import Model
 import Visuals
@@ -55,6 +60,7 @@ enum BuilderPayload {
     }
 }
 
+/// Which tile is open for editing.
 struct BuilderEdit: Identifiable {
     var waypointId: String
     var actionId: String?
@@ -63,6 +69,7 @@ struct BuilderEdit: Identifiable {
 
 // MARK: - List of drafts
 
+/// The list of flights being built on this device.
 struct FlightDraftsView: View {
     @Environment(AppModel.self) private var model
     @State private var openId: String?
@@ -107,6 +114,7 @@ struct FlightDraftsView: View {
 
 // MARK: - Builder
 
+/// The builder for one flight: the path, the tray of tiles, and Send.
 struct FlightBuilderView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -602,6 +610,7 @@ struct FlightBuilderView: View {
 
 // MARK: - Pieces
 
+/// One tile's icon.
 struct ActionTile: View {
     let kind: DraftActionKind
     var size: CGFloat = 46
@@ -653,6 +662,7 @@ struct DragPreview<Tile: View>: View {
     }
 }
 
+/// The diamond that marks a waypoint on the path.
 struct WaypointDiamond: View {
     var number: Int?
     /// Build 24: red when the waypoint has no deliverable.

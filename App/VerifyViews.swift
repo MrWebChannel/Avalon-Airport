@@ -1,3 +1,8 @@
+// Map
+// Does: "I did this": the person records something they completed without being asked.
+// Domain: PassportStamp
+// Interactions: I-15
+
 import SwiftUI
 import Model
 import YAML
@@ -67,7 +72,7 @@ struct VerifyActionView: View {
                         TextField("Describe it, e.g. Attended the kickoff call", text: $otherTitle)
                     }
                 } footer: {
-                    Text(chosen != nil ? "This action counts toward badges." : "Other actions are recorded with the time but count toward nothing yet.")
+                    Text(chosen != nil ? "This action counts toward badges, and the stamp says you reported it yourself. Approvals, quizzes and arrivals aren't listed: those need the real thing." : "Other actions are recorded with the time but count toward nothing yet.")
                 }
                 Section {
                     DatePicker("When", selection: $happenedAt, in: ...Date())

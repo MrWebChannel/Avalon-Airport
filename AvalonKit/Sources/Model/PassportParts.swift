@@ -1,3 +1,8 @@
+// Map
+// Does: The parts of a Passport: Forms, Stamps, Badges, Credentials and links.
+// Domain: PassportForm, PassportStamp, PassportBadge, PassportCredential, ManifestLink, PassportRequest, StampBasis
+// Interactions: I-13, I-14, I-16
+
 import Foundation
 
 // Passport: proof of actions completed in journeys, kept on the person's own device.
@@ -16,12 +21,38 @@ import Foundation
 // Passport travels through Jet-Stream. Media stays on the device or where the person keeps it; the
 // Manifest only links to it.
 
+/// Whether a Form has been answered.
 public enum PassportFormStatus: String, Codable, Sendable { case pending, verified, declined }
 
 /// Who placed a Stamp. Since build 9 only `person`: a stamp exists only because a human said "I did this".
 /// `engine` remains so passports saved by build 8 still load.
 public enum StampSource: String, Codable, Sendable { case person, engine }
 
+/// Build 44: what stands behind a Stamp. Shown with it, so a self-report never looks like more.
+public enum StampBasis: String, Codable, Sendable {
+    /// The person said so on their own.
+    case selfReported
+    /// The person said yes when asked.
+    case confirmed
+    /// The quiz was graded and passed.
+    case quizPassed
+    /// The phone noticed them arrive, and they confirmed.
+    case arrived
+    /// A Captain or Co-Captain approved it.
+    case authorized
+
+    public var label: String {
+        switch self {
+        case .selfReported: return "Reported by you"
+        case .confirmed: return "Confirmed by you when asked"
+        case .quizPassed: return "Quiz passed"
+        case .arrived: return "Arrival noticed by your phone, confirmed by you"
+        case .authorized: return "Approved by a Captain or Co-Captain"
+        }
+    }
+}
+
+/// Who the person means a link for.
 public enum ManifestVisibility: String, Codable, CaseIterable, Sendable {
     case personal, shared, `public`
     public var label: String {
@@ -55,6 +86,7 @@ public struct PassportRef: Codable, Hashable, Sendable {
 
 /// What an Engine asks of the Passport: show a Form, or (kind stamp) confirm an action the journey shows.
 public struct PassportRequest: Hashable, Sendable {
+    /// Whether a Form or a Stamp is asked for.
     public enum Kind: String, Codable, Sendable { case form, stamp }
     public var kind: Kind
     public var engineId: String
@@ -72,6 +104,8 @@ public struct PassportRequest: Hashable, Sendable {
     public var arrival: ArrivalSpec?
     /// Build 31: an authority request for this human role, not a Form (see FormRule.authorizer).
     public var authorizer: String?
+    /// Build 44: this Form is a graded quiz, so only a pass can stamp it.
+    public var isQuiz: Bool?
 
     public init(kind: Kind, engineId: String, ruleId: String, title: String, prompt: String? = nil,
                 stampId: String, stampTitle: String, ref: PassportRef?,
@@ -82,6 +116,7 @@ public struct PassportRequest: Hashable, Sendable {
     }
 }
 
+/// A question waiting for the person's yes.
 public struct PassportForm: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var ruleId: String
@@ -105,6 +140,9 @@ public struct PassportForm: Codable, Identifiable, Hashable, Sendable {
     public var quizUsedIds: [String]?
     public var quizLocked: Bool?
     public var quizPassed: Bool?
+    /// Build 44: this Form needs a passed quiz; and whether the Captain granted the pass without a score.
+    public var needsQuiz: Bool?
+    public var quizGranted: Bool?
     /// Build 26, arrival Forms: the place, the appointment time the person set (the check is armed around
     /// it), and when the phone noticed them arrive (they still confirm; that yes is the Stamp).
     public var arrival: ArrivalSpec?
@@ -133,6 +171,8 @@ public struct PassportStamp: Codable, Identifiable, Hashable, Sendable {
     public var note: String?
     public var previousHash: String?
     public var hash: String
+    /// Build 44: what stands behind it. Stamps from before have none.
+    public var basis: StampBasis?
 
     /// Public so the other AvalonKit modules can build it (was the implicit memberwise init).
     public init(id: String, ruleId: String, title: String, engineId: String, source: StampSource, formId: String? = nil, ref: PassportRef? = nil, at: Date, note: String? = nil, previousHash: String? = nil, hash: String) {
@@ -140,6 +180,7 @@ public struct PassportStamp: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// Earned when a set of Stamps is complete.
 public struct PassportBadge: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var ruleId: String

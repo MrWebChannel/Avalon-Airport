@@ -1,3 +1,8 @@
+// Map
+// Does: Home Screen widgets: the next leg, and your moves.
+// Domain: WatchSnapshot
+// Interactions: I-35
+
 import WidgetKit
 import SwiftUI
 import Model
@@ -9,6 +14,7 @@ import Visuals
 // change. Until the App Group is turned on (it needs the Apple developer account), the widgets show the
 // sample journeys. The Tank budget is never included.
 
+/// Reads the summary the app wrote, or a sample.
 enum WidgetData {
     static let appGroup = "group.studio.hcs.avalon"
     static let fileName = "widget-snapshot.json"
@@ -25,6 +31,7 @@ enum WidgetData {
     }
 }
 
+/// The widgets on offer.
 @main
 struct AvalonWidgets: WidgetBundle {
     var body: some Widget {
@@ -33,6 +40,7 @@ struct AvalonWidgets: WidgetBundle {
     }
 }
 
+/// What a widget shows at one moment.
 struct AvalonEntry: TimelineEntry {
     let date: Date
     let snapshot: WatchSnapshot
@@ -50,6 +58,7 @@ struct AvalonEntry: TimelineEntry {
     }
 }
 
+/// Tells iOS what to show and when to look again.
 struct AvalonProvider: TimelineProvider {
     func placeholder(in context: Context) -> AvalonEntry {
         AvalonEntry(date: .now, snapshot: .sample(), live: false)
@@ -68,6 +77,7 @@ struct AvalonProvider: TimelineProvider {
 
 // MARK: - Next leg
 
+/// The Next leg widget.
 struct NextLegWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "AvalonNextLeg", provider: AvalonProvider()) { entry in
@@ -80,6 +90,7 @@ struct NextLegWidget: Widget {
     }
 }
 
+/// How it looks in each size.
 struct NextLegView: View {
     @Environment(\.widgetFamily) private var family
     let entry: AvalonEntry
@@ -148,6 +159,7 @@ struct NextLegView: View {
 
 // MARK: - Your moves
 
+/// The Your moves widget.
 struct YourMovesWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "AvalonYourMoves", provider: AvalonProvider()) { entry in
@@ -160,6 +172,7 @@ struct YourMovesWidget: Widget {
     }
 }
 
+/// How it looks in each size.
 struct YourMovesView: View {
     @Environment(\.widgetFamily) private var family
     let entry: AvalonEntry

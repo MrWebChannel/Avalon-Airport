@@ -1,3 +1,8 @@
+// Map
+// Does: Requests for a human's permission, and what they unlock.
+// Domain: AuthorityRequest, AuthorityState
+// Interactions: I-20, I-21
+
 import Foundation
 
 // Build 31: the authority track (see "Authority and Trust" in spec/domain-model.md).
@@ -30,6 +35,7 @@ public enum MotionState: String, Codable, CaseIterable, Sendable {
     public var title: String { rawValue.capitalized }
 }
 
+/// One request for permission on a leg: what is asked, by whom, until when, and the answer.
 public struct AuthorityRequest: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     /// What is being asked, e.g. "Kickoff: approve the filing fee".
@@ -62,6 +68,15 @@ public struct AuthorityRequest: Codable, Identifiable, Hashable, Sendable {
         self.id = id; self.title = title; self.prompt = prompt; self.unlocksFrom = unlocksFrom; self.unlocksTo = unlocksTo
         self.requestedBy = requestedBy; self.requestedByAgent = requestedByAgent; self.answerer = answerer
         self.state = state; self.initiatedAt = initiatedAt; self.expiresAt = expiresAt; self.ruleId = ruleId
+    }
+
+    /// Who may answer, in words. Build 41: a Captain and a Co-Captain can both answer, so the label says so.
+    public var answererLabel: String { Self.label(for: answerer) }
+
+    /// The words for a role that answers.
+    public static func label(for answerer: String) -> String {
+        ["captain", "co-captain"].contains(answerer.lowercased()) ? "Captain or Co-Captain"
+            : "\(answerer), recorded by the Captain or Co-Captain"
     }
 
     /// "Authorize → Execute"

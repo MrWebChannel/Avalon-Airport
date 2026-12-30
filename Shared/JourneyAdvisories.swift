@@ -1,3 +1,8 @@
+// Map
+// Does: Plain, rule-based advisories about a journey. Never AI.
+// Domain: Advisory, JourneyInstruments
+// Interactions: I-19
+
 import Foundation
 import Model
 import Visuals
@@ -6,7 +11,9 @@ import Visuals
 // ETA facts the journey already records, and fills fixed wording with the journey's own names and numbers.
 // At most three are shown on Altitude, most urgent first; a leg card shows the first one for its leg.
 
+/// One advisory: the rule behind it, the leg, and the text.
 struct Advisory: Identifiable, Hashable {
+    /// Which rule spoke.
     enum Rule: String, Hashable {
         case complexityDueSoon = "COMPLEXITY × ETA"
         case slipped = "SLIPPED ETA"
@@ -51,14 +58,18 @@ struct AdvisoryThresholds: Equatable {
     }
 }
 
+/// The rules.
 enum JourneyAdvisor {
 
+    /// Checks every leg against the rules and returns what is worth saying, most pressing first.
+    /// Interaction I-19: See where a journey stands.
     static func advisories(journey: Journey, instruments: JourneyInstruments, forms: [PassportForm],
                            thresholds: AdvisoryThresholds = .current,
                            now: Date = Date(), calendar: Calendar = .current) -> [Advisory] {
         let dueSoonDays = thresholds.dueSoonDays
         let outsideHoldingDays = thresholds.outsideHoldingDays
         let lowFuelFraction = Double(thresholds.lowFuelPercent) / 100
+        /// Whole days between two dates.
         func days(_ from: Date, _ to: Date) -> Int {
             calendar.dateComponents([.day], from: calendar.startOfDay(for: from), to: calendar.startOfDay(for: to)).day ?? 0
         }

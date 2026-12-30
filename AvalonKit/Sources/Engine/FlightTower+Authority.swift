@@ -1,3 +1,8 @@
+// Map
+// Does: Asking for permission on a leg, and answering. Only a human answers.
+// Domain: FlightTower, AuthorityRequest
+// Interactions: I-20, I-21
+
 import Foundation
 import Model
 
@@ -8,6 +13,7 @@ import Model
 
 public extension FlightTower {
     /// Starts a request on a leg (state Initiated). Anyone may: a member, a crew member, or an agent.
+    /// Interaction I-20: Ask a human for permission.
     @discardableResult
     func initiateAuthority(on boardingPassId: String, title: String, prompt: String? = nil,
                            unlocks: (MotionState, MotionState)? = nil, requestedBy: String, byAgent: Bool = false,
@@ -28,6 +34,7 @@ public extension FlightTower {
     }
 
     /// Sends an initiated request to the human who answers (state Requested), with a deadline.
+    /// Interaction I-20: Ask a human for permission.
     func sendAuthority(_ id: String, expiresInDays days: Int = AuthorityRequest.defaultDaysToAnswer) throws {
         let (b, r) = try locateAuthority(id)
         guard state.journey.boardingPasses[b].authority?[r].state == .initiated else {
@@ -44,12 +51,14 @@ public extension FlightTower {
     }
 
     /// A human says yes. Only a Captain or Co-Captain.
+    /// Interaction I-21: Answer a permission request.
     func grantAuthority(_ id: String, by memberId: String, note: String? = nil) throws {
         let member = try requireCommitter(memberId)
         let (b, r) = try locateAuthority(id)
         guard state.journey.boardingPasses[b].authority?[r].state == .requested else {
             throw TowerError.invalid("Only a request that is waiting for an answer can be granted")
         }
+        try requireInTime(b, r)
         let now = clock()
         state.journey.boardingPasses[b].authority?[r].state = .granted
         state.journey.boardingPasses[b].authority?[r].answeredBy = member.displayName
@@ -57,15 +66,18 @@ public extension FlightTower {
         state.journey.boardingPasses[b].authority?[r].note = note
         log(.authorityGranted, actor: EventActor(kind: .member, id: memberId),
             boardingPassId: state.journey.boardingPasses[b].id, reportedAt: now, payload: ["authorityId": id])
+        checkArrival(now: now)
     }
 
     /// A human says no, with one of the three reasons. Only a Captain or Co-Captain.
+    /// Interaction I-21: Answer a permission request.
     func rejectAuthority(_ id: String, reason: RejectionReason, note: String? = nil, by memberId: String) throws {
         let member = try requireCommitter(memberId)
         let (b, r) = try locateAuthority(id)
         guard state.journey.boardingPasses[b].authority?[r].state == .requested else {
             throw TowerError.invalid("Only a request that is waiting for an answer can be rejected")
         }
+        try requireInTime(b, r)
         let now = clock()
         state.journey.boardingPasses[b].authority?[r].state = .rejected
         state.journey.boardingPasses[b].authority?[r].reason = reason
@@ -75,6 +87,15 @@ public extension FlightTower {
         log(.authorityRejected, actor: EventActor(kind: .member, id: memberId),
             boardingPassId: state.journey.boardingPasses[b].id, reportedAt: now,
             payload: ["authorityId": id, "reason": reason.rawValue])
+        checkArrival(now: now)
+    }
+
+    /// Refuses an answer after the deadline, and marks the request expired. The schedule does that too, but it may
+    /// not have run since the deadline passed (build 41).
+    private func requireInTime(_ b: Int, _ r: Int) throws {
+        guard let deadline = state.journey.boardingPasses[b].authority?[r].expiresAt, deadline <= clock() else { return }
+        expireAuthority()
+        throw TowerError.invalid("The deadline has passed, so this request expired. Ask again if it's still needed.")
     }
 
     /// Drops a request that was never sent (Initiated). Sent requests stay in the record.
@@ -84,9 +105,11 @@ public extension FlightTower {
             throw TowerError.invalid("Only a request that hasn't been sent can be discarded")
         }
         state.journey.boardingPasses[b].authority?.remove(at: r)
+        checkArrival(now: clock())
     }
 
     /// The Engine's rule: requests nobody answered by their deadline expire. Returns how many.
+    /// Interaction I-21: Answer a permission request.
     @discardableResult
     func expireAuthority(now: Date? = nil) -> Int {
         let now = now ?? clock()
@@ -101,6 +124,7 @@ public extension FlightTower {
                 count += 1
             }
         }
+        if count > 0 { checkArrival(now: now) }
         return count
     }
 

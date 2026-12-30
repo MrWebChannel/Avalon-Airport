@@ -1,3 +1,8 @@
+// Map
+// Does: Draws the route map, the altitude profile and the departures board.
+// Domain: BoardingPass, Destination
+// Interactions: I-19
+
 #if canImport(SwiftUI)
 import SwiftUI
 import Model
@@ -5,6 +10,7 @@ import Model
 // Journey pictures shared by iPhone, iPad and (from build 14) Apple TV: Route Map, Altitude Profile and
 // Departures Board. They take plain values (JourneyLeg, DepartureRow) so they need no Engine.
 
+/// Avalon's colors.
 public enum AvalonPalette {
     public static let navy = Color(red: 0.05, green: 0.11, blue: 0.16)
     public static let navyLine = Color(red: 0.11, green: 0.18, blue: 0.26)
@@ -17,6 +23,7 @@ public enum AvalonPalette {
 
 /// One stop on a journey, as the pictures need it.
 public struct JourneyLeg: Identifiable, Hashable, Sendable {
+    /// Where the leg is, for its color.
     public enum State: String, Hashable, Sendable { case flown, current, scheduled, delayed }
     public var id: String
     public var code: String
@@ -36,6 +43,7 @@ public struct JourneyLeg: Identifiable, Hashable, Sendable {
 
 // MARK: - Route Map: flight arcs, solid = flown, dashed = still to fly
 
+/// The legs as dots on a curved route.
 public struct RouteMapView: View {
     public var legs: [JourneyLeg]
     public var destination: String
@@ -180,6 +188,7 @@ public struct RouteMapView: View {
 
 // MARK: - Altitude Profile: climb, cruise, descent, landing
 
+/// The journey as a climb and descent.
 public struct AltitudeProfileView: View {
     public var legs: [JourneyLeg]
     public var destination: String
@@ -190,6 +199,7 @@ public struct AltitudeProfileView: View {
 
     /// 0 = on the ground, 1 = cruising.
     static func altitude(_ x: CGFloat) -> CGFloat {
+        /// Eases the curve at takeoff and landing.
         func smooth(_ t: CGFloat) -> CGFloat { let c = min(max(t, 0), 1); return c * c * (3 - 2 * c) }
         if x < 0.08 { return 0 }
         if x < 0.32 { return smooth((x - 0.08) / 0.24) }
@@ -314,7 +324,9 @@ public struct AltitudeProfileView: View {
 
 // MARK: - Departures Board: every leg across journeys, split-flap style
 
+/// One line on the departures board.
 public struct DepartureRow: Identifiable, Hashable, Sendable {
+    /// Its color.
     public enum Tone: String, Hashable, Sendable { case onTime, boarding, delayed, scheduled, landed }
     public var id: String
     public var time: String
@@ -334,6 +346,7 @@ public struct DepartureRow: Identifiable, Hashable, Sendable {
     }
 }
 
+/// The departures board.
 public struct DeparturesBoardView: View {
     public var rows: [DepartureRow]
     /// Fewer columns, for iPhone.

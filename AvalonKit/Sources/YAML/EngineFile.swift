@@ -1,3 +1,8 @@
+// Map
+// Does: Reads and writes an engine file.
+// Domain: EngineDescriptor
+// Interactions: I-12
+
 import Foundation
 import Yams
 import Model
@@ -27,5 +32,6 @@ public extension EngineDescriptor {
                                 passport: file.passport, flights: file.flights)
     }
 
+    /// The engine as a YAML file.
     func yaml() throws -> String { try YAMLEncoder().encode(self) }
 }

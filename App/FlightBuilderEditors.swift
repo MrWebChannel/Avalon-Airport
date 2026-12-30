@@ -1,9 +1,15 @@
+// Map
+// Does: The forms for filling in a placed tile: a question, media, a quiz or a place.
+// Domain: DraftAction, QuizSpec, ArrivalSpec
+// Interactions: I-01
+
 import SwiftUI
 import MapKit
 import Model
 
 // Build 16: tap a placed tile to fill in its details. The only typing in the Flight Builder happens here.
 
+/// Edits one tile.
 struct ActionEditor: View {
     @Binding var action: DraftAction
     /// Removes this action from its waypoint (build 21).
@@ -30,11 +36,8 @@ struct ActionEditor: View {
             case .authorize:
                 Section("What is being authorized") { TextField("Approve the next step", text: text(\.prompt)) }
                 Section("Who must answer") {
-                    Picker("Answered by", selection: Binding(get: { action.authorizer ?? "Captain" }, set: { action.authorizer = $0 })) {
-                        ForEach(["Captain", "Co-Captain"], id: \.self) { Text($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    Text("Anyone verified may ask; only a human grants or rejects.").font(.footnote).foregroundStyle(.secondary)
+                    Text(AuthorityRequest.label(for: "Captain"))
+                    Text("Anyone verified may ask; only a person grants or rejects.").font(.footnote).foregroundStyle(.secondary)
                 }
             case .quiz:
                 QuizEditor(quiz: Binding(get: { action.quiz ?? QuizSpec() }, set: { action.quiz = $0 }))
@@ -86,6 +89,7 @@ struct ActionEditor: View {
     }
 }
 
+/// Edits a quiz: its question bank, how many to ask, the pass mark and what a retry does.
 struct QuizEditor: View {
     @Binding var quiz: QuizSpec
 

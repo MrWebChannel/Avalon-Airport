@@ -1,3 +1,8 @@
+// Map
+// Does: Provider mode: an airline's crew reads the snapshot a Captain sent and sends an update back.
+// Domain: Manifest, Proposal, DeliverableNotice
+// Interactions: I-09, I-37
+
 import SwiftUI
 import UniformTypeIdentifiers
 import Model
@@ -24,10 +29,13 @@ struct ProviderView: View {
                     NavigationLink {
                         ProviderJourneyView(manifest: m)
                     } label: {
-                        VStack(alignment: .leading) {
+                        HStack(spacing: 10) {
+                            NamePicture(name: s.captainName ?? "Captain", size: 34, kind: .person)
+                            VStack(alignment: .leading) {
                             Text(s.title).font(.headline)
                             Text("Captain: \(s.captainName ?? "-") · as \(m.recipient.name ?? m.recipient.id)")
                                 .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .swipeActions { Button("Remove", role: .destructive) { model.removeSnapshot(m) } }
@@ -42,6 +50,7 @@ struct ProviderView: View {
     }
 }
 
+/// One journey as the Captain shared it.
 struct ProviderJourneyView: View {
     let manifest: Manifest
 
@@ -71,6 +80,7 @@ struct ProviderJourneyView: View {
     }
 }
 
+/// Writes an update: status, ETA, reason, or that a document was sent.
 struct ProviderComposeView: View {
     @Environment(AppModel.self) private var model
     let manifest: Manifest

@@ -1,3 +1,8 @@
+// Map
+// Does: The rules an Engine carries for Forms, Stamps, Badges and Credentials.
+// Domain: PassportRules, FormRule, StampRule, BadgeRule, CredentialRule
+// Interactions: I-13, I-16
+
 import Foundation
 
 // Passport rules belong to Engines, never to the Passport. An Engine reads the journey's YAML and its
@@ -38,6 +43,7 @@ public enum PassportEvent: String, Codable, CaseIterable, Sendable {
     case flightDeparted, flightLanded, deliverableFiled, journeyArrived
 }
 
+/// When a rule applies: which event, on which flight or step.
 public struct PassportWhen: Codable, Hashable, Sendable {
     public var event: PassportEvent
     /// Only boarding passes of this flight id (e.g. FL-AH).
@@ -49,6 +55,7 @@ public struct PassportWhen: Codable, Hashable, Sendable {
     }
 }
 
+/// When to ask for a Form, and what it contains.
 public struct FormRule: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var title: String
@@ -88,6 +95,7 @@ public struct StampRule: Codable, Hashable, Identifiable, Sendable {
     public init(id: String, title: String, when: PassportWhen) { self.id = id; self.title = title; self.when = when }
 }
 
+/// Which Stamps earn a Badge.
 public struct BadgeRule: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var title: String
@@ -99,6 +107,7 @@ public struct BadgeRule: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// How many Badges reach a level.
 public struct CredentialLevel: Codable, Hashable, Sendable {
     public var level: Int
     public var title: String
@@ -107,6 +116,7 @@ public struct CredentialLevel: Codable, Hashable, Sendable {
     public init(level: Int, title: String, badges: Int) { self.level = level; self.title = title; self.badges = badges }
 }
 
+/// A Credential and its levels.
 public struct CredentialRule: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var title: String
@@ -118,6 +128,7 @@ public struct CredentialRule: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// All of one Engine's Passport rules.
 public struct PassportRules: Codable, Hashable, Sendable {
     public var forms: [FormRule]?
     public var stamps: [StampRule]?
@@ -127,5 +138,6 @@ public struct PassportRules: Codable, Hashable, Sendable {
                 credentials: [CredentialRule]? = nil) {
         self.forms = forms; self.stamps = stamps; self.badges = badges; self.credentials = credentials
     }
+    /// A Form rule, by id.
     public func form(_ id: String) -> FormRule? { forms?.first { $0.id == id } }
 }

@@ -1,3 +1,8 @@
+// Map
+// Does: Draws the Altitude chart and the dials.
+// Domain: JourneyInstruments
+// Interactions: I-19
+
 #if canImport(SwiftUI)
 import SwiftUI
 import Model
@@ -7,7 +12,9 @@ import Model
 // Dials split into thirds: Fuel (schedule buffer), Airspeed (everyone else's turnaround),
 // Tachometer (the Captain's turnaround). Each instrument has one meaning; they are never added together.
 
+/// One leg on the Altitude chart.
 public struct InstrumentLeg: Identifiable, Hashable, Sendable {
+    /// Whether the leg is behind, now or ahead.
     public enum State: String, Hashable, Sendable { case flown, current, ahead }
     public var id: String
     public var title: String
@@ -25,7 +32,9 @@ public struct InstrumentLeg: Identifiable, Hashable, Sendable {
     }
 }
 
+/// Green to red, by complexity.
 public enum FlightLevelColors {
+    /// The color for a level from 1 to 5.
     public static func color(_ level: Int) -> Color {
         switch level {
         case 1: return Color(red: 0.18, green: 0.78, blue: 0.36)
@@ -37,6 +46,7 @@ public enum FlightLevelColors {
     }
 }
 
+/// The chart of how complex each leg is.
 public struct ComplexityChartView: View {
     public var legs: [InstrumentLeg]
     public var destination: String
@@ -210,6 +220,7 @@ public struct ComplexityChartView: View {
 
 // MARK: - Dials
 
+/// Where a dial's needle points, and its label.
 public struct DialReading: Hashable, Sendable {
     /// Needle position, 0 = left end, 1 = right end.
     public var fraction: Double
@@ -220,6 +231,7 @@ public struct DialReading: Hashable, Sendable {
     }
 }
 
+/// Which dial.
 public enum DialKind: String, Sendable {
     case fuel, airspeed, tachometer
     /// Build 33: the Captain's own budget, display only.
@@ -247,6 +259,7 @@ public enum DialKind: String, Sendable {
     var ends: (String, String) { self == .fuel || self == .tank ? ("E", "F") : ("slow", "fast") }
 }
 
+/// One dial.
 public struct DialView: View {
     public var kind: DialKind
     public var reading: DialReading

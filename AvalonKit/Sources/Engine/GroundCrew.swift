@@ -1,24 +1,38 @@
+// Map
+// Does: Carries out approved actions from a fixed list, checking access again at that moment.
+// Domain: ActionRequest, ActionRecord, StorageGrant, Connector
+// Interactions: I-22
+
 import Foundation
 import Model
 
 // MARK: - Services Ground Crew may call (provided by the app; in-memory versions for tests and the demo)
 
+/// What Avalon needs from a storage app.
 public protocol StorageService: AnyObject {
     /// Shares a folder of the Captain's storage, read-only, with a recipient. Returns a link when the
     /// connector can make one; nil means the Captain is asked to share it in the provider's app.
     func shareFolder(repository: Repository, folder: String, with recipientName: String) throws -> String?
-    func revokeFolder(repository: Repository, folder: String, link: String?) throws
+    /// Stops sharing a folder. True when the storage app confirmed the share is closed; false when the Captain has
+    /// to close it there.
+    func revokeFolder(repository: Repository, folder: String, link: String?) throws -> Bool
+    /// True when the file is there.
     func fileExists(repository: Repository, path: String) -> Bool
 }
 
+/// What Avalon needs from a calendar.
 public protocol CalendarService: AnyObject {
+    /// Adds an event, or moves the one already there.
     func upsertEvent(key: String, title: String, date: Date) throws
 }
 
+/// What Avalon needs to send a notification.
 public protocol NotificationService: AnyObject {
+    /// Sends one notification.
     func notify(recipientId: String, title: String, body: String)
 }
 
+/// The three services together.
 public struct GroundServices {
     public var storage: StorageService
     public var calendar: CalendarService
@@ -26,34 +40,44 @@ public struct GroundServices {
     public init(storage: StorageService, calendar: CalendarService, notifier: NotificationService) {
         self.storage = storage; self.calendar = calendar; self.notifier = notifier
     }
+    /// Pretend services, for tests and the demo.
     public static func inMemory() -> GroundServices {
         GroundServices(storage: InMemoryStorage(), calendar: InMemoryCalendar(), notifier: InMemoryNotifier())
     }
 }
 
+/// Pretend storage.
 public final class InMemoryStorage: StorageService {
     public var files: Set<String> = []
     public private(set) var activeShares: [String: String] = [:]   // folder -> recipient
     public init() {}
+    /// Records the share and returns a made-up link.
     public func shareFolder(repository: Repository, folder: String, with recipientName: String) throws -> String? {
         activeShares[repository.path + folder] = recipientName
         return "memory://\(repository.path)\(folder)"
     }
-    public func revokeFolder(repository: Repository, folder: String, link: String?) throws {
+    /// Records that sharing stopped.
+    public func revokeFolder(repository: Repository, folder: String, link: String?) throws -> Bool {
         activeShares[repository.path + folder] = nil
+        return true
     }
+    /// True when a test put the file there.
     public func fileExists(repository: Repository, path: String) -> Bool { files.contains(path) }
 }
 
+/// A pretend calendar.
 public final class InMemoryCalendar: CalendarService {
     public private(set) var events: [String: (title: String, date: Date)] = [:]
     public init() {}
+    /// Records the event.
     public func upsertEvent(key: String, title: String, date: Date) throws { events[key] = (title, date) }
 }
 
+/// Pretend notifications.
 public final class InMemoryNotifier: NotificationService {
     public private(set) var sent: [(recipientId: String, title: String, body: String)] = []
     public init() {}
+    /// Records the notification.
     public func notify(recipientId: String, title: String, body: String) { sent.append((recipientId, title, body)) }
 }
 
@@ -68,8 +92,11 @@ public final class GroundCrew {
 
     public init(services: GroundServices) { self.services = services }
 
+    /// Runs one approved action. Repeating it does nothing.
+    /// Interaction I-22: Carry out an approved action.
     func execute(_ request: ActionRequest, for proposal: Proposal, in tower: FlightTower) -> ActionRecord {
         let now = tower.now()
+        /// Writes down how it ended.
         func record(_ result: ActionResult, _ detail: String) -> ActionRecord {
             let rec = ActionRecord(id: Ids.make("AX"), proposalId: proposal.id, actionRequestId: request.id,
                                    type: request.type, executedAt: now, result: result, detail: detail)
@@ -144,8 +171,9 @@ public final class GroundCrew {
 
         case .revokeFolderLink:
             guard let gId = p["grantId"] else { return record(.failed, "No grant named") }
-            return tower.revokeGrant(gId, reason: "revoked", now: now)
-                ? record(.success, "Revoked \(gId)") : record(.failed, "Grant not active")
+            guard tower.revokeGrant(gId, reason: "revoked", now: now) else { return record(.failed, "Grant not active") }
+            return record(.success, tower.sharesToRemove.contains { $0.id == gId }
+                ? "Ended \(gId) in Avalon; the Captain still has to remove the share in the storage app" : "Revoked \(gId)")
 
         case .issueCredential:
             guard let recipient = p["recipientId"] else { return record(.failed, "No recipient") }
@@ -154,7 +182,7 @@ public final class GroundCrew {
             let scope = p["scope"].map { $0.split(separator: ",").map(String.init) }
             let cred = tower.makeCredential(recipientId: recipient, kind: kind, permissions: perms, scope: scope,
                                             issuedBy: proposal.decidedBy ?? "tower", now: now)
-            return record(.success, "Issued \(cred.id) key \(cred.keyCode)")
+            return record(.success, "Issued \(cred.id)")
 
         case .revokeCredential:
             guard let credId = p["credentialId"] else { return record(.failed, "No credential named") }

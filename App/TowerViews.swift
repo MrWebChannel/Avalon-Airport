@@ -1,3 +1,8 @@
+// Map
+// Does: The Tower tab: dashboard, inbox, documents, Atlas and settings, and the screen that starts a journey.
+// Domain: FlightTower, Proposal, Deliverable, Credential, StorageGrant, AtlasEntry
+// Interactions: I-06, I-10, I-12, I-22, I-37, I-38, I-39, I-42
+
 import SwiftUI
 import UniformTypeIdentifiers
 import Model
@@ -8,6 +13,7 @@ import Passport
 
 // MARK: - Inbox: proposals waiting for the Captain
 
+/// What waits for the Captain's decision.
 struct InboxView: View {
     @Environment(AppModel.self) private var model
     @State private var importing = false
@@ -32,6 +38,8 @@ struct InboxView: View {
         List {
             // Build 31: authority requests first; they expire.
             AuthorityInboxSection()
+            SharesToRemoveSection()
+            LeftToArriveSection()
             Section("Proposals waiting for you") {
                 if model.pending.isEmpty { Text("Nothing to review").foregroundStyle(.secondary) }
                 ForEach(model.pending) { p in
@@ -77,6 +85,65 @@ struct InboxView: View {
     }
 }
 
+/// Build 44: every leg has landed, but something promised is still open, so the journey hasn't arrived.
+struct LeftToArriveSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let journey = model.journey, journey.status == .active, journey.allLegsLanded, !journey.leftToArrive.isEmpty {
+            Section {
+                ForEach(Array(journey.leftToArrive.enumerated()), id: \.offset) { _, left in
+                    NavigationLink { BoardingPassDetailView(boardingPassId: left.leg.id) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(left.item)
+                            Text("\(left.leg.code) \(left.leg.title)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text("Before \(journey.title) arrives")
+            } footer: {
+                Text("Every leg has landed. File, finish or waive these, and the journey is complete.")
+            }
+        }
+    }
+}
+
+/// Build 41: folders Avalon stopped counting as shared, but that the storage app may still share. iOS can't close
+/// those shares, so they stay listed until the Captain says it's done.
+struct SharesToRemoveSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if !model.sharesToRemove.isEmpty {
+            Section {
+                ForEach(model.sharesToRemove) { g in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("\(g.folderPath) may still be shared", systemImage: "folder.badge.person.crop")
+                            .font(.subheadline.bold()).foregroundStyle(.orange)
+                        NameLine(name: who(g), text: "With \(who(g))").font(.caption).foregroundStyle(.secondary)
+                        Button("I removed it") {
+                            model.perform("Marked as removed") { t in try t.confirmShareRemoved(g.id, by: model.actingMemberId) }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            } header: {
+                Text("Remove in your storage app")
+            } footer: {
+                Text("Avalon can't stop sharing a folder in Dropbox, Google Drive, OneDrive or iCloud. Open that app, stop sharing the folder, then tap the button.")
+            }
+        }
+    }
+
+    /// Who the folder was shared with.
+    private func who(_ g: StorageGrant) -> String {
+        let id = model.credentials.first { $0.id == g.credentialId }?.recipientId ?? ""
+        return model.journey?.crewMember(id)?.displayName ?? model.journey?.member(id)?.displayName ?? "someone no longer on this journey"
+    }
+}
+
+/// What one proposal would change.
 struct ProposalSummary: View {
     @Environment(AppModel.self) private var model
     let proposal: Proposal
@@ -89,7 +156,7 @@ struct ProposalSummary: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text(code).font(.system(.subheadline, design: .monospaced).bold())
-                Text(author).font(.subheadline)
+                NameLine(name: author).font(.subheadline)
                 Spacer()
                 Text(proposal.status.rawValue).font(.caption.bold())
                     .foregroundStyle(proposal.status == .blocked || proposal.status == .rejected ? Color.red : Color.secondary)
@@ -114,6 +181,7 @@ struct ProposalSummary: View {
 
 // MARK: - Documents: the Captain reviews and files every deliverable
 
+/// Documents providers say they sent, and marking them received, reviewed and filed.
 struct DeliverablesView: View {
     @Environment(AppModel.self) private var model
     @State private var filing: Deliverable?
@@ -173,6 +241,7 @@ struct DeliverablesView: View {
 
 // The Hub screen moved to HubViews.swift in build 9.
 
+/// Reviews a template and starts the journey.
 struct StartJourneyView: View {
     @Environment(AppModel.self) private var model
     @Environment(JetStream.self) private var jet
@@ -191,6 +260,7 @@ struct StartJourneyView: View {
                     let airline = flight.flatMap { f in package.airlines.first { $0.id == f.airlineId } }
                     HStack {
                         Text("\(index + 1).")
+                        NamePicture(name: step.kind == .customs ? "You" : (airline?.displayName ?? flight?.title ?? "?"))
                         VStack(alignment: .leading) {
                             Text(flight?.title ?? step.title ?? "Customs")
                             Text(step.kind == .customs ? "Customs: your decision" : (airline?.displayName ?? ""))
@@ -233,6 +303,7 @@ struct StartJourneyView: View {
 
 // MARK: - Tower settings: connectors, rules, engines, audit trail
 
+/// Access keys, shared folders, storage, Engines, the event log and preferences.
 struct TowerSettingsView: View {
     @Environment(AppModel.self) private var model
     /// One importer for both pickers (two .fileImporter modifiers on one view can conflict).
@@ -261,16 +332,18 @@ struct TowerSettingsView: View {
                 Section("Storage grants (read-only)") {
                     if model.grants.isEmpty { Text("None").foregroundStyle(.secondary) }
                     ForEach(model.grants) { g in
-                        LabeledContent(g.folderPath, value: g.status.rawValue)
+                        LabeledContent(g.folderPath, value: g.needsOutsideRemoval ? "\(g.status.rawValue), still shared outside Avalon" : g.status.rawValue)
                     }
                 }
+                SharesToRemoveSection()
                 Section("Credentials") {
                     ForEach(model.credentials) { c in
                         let name = journey.crewMember(c.recipientId)?.displayName ?? c.recipientId
                         HStack {
+                            NamePicture(name: name, size: 34)
                             VStack(alignment: .leading) {
                                 Text(name)
-                                Text("key \(c.keyCode) · \(c.status.rawValue)").font(.caption).foregroundStyle(.secondary)
+                                Text(c.status.rawValue).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if c.status == .active {
@@ -291,7 +364,12 @@ struct TowerSettingsView: View {
                                         }
                                     }
                                     Button("Revoke", role: .destructive) {
-                                        model.perform("Credential revoked") { t in try t.revokeCredential(c.id, by: model.actingMemberId) }
+                                        model.perform { t in
+                                            try t.revokeCredential(c.id, by: model.actingMemberId)
+                                            model.infoMessage = t.sharesToRemove.contains { $0.credentialId == c.id }
+                                                ? "Access ended in Avalon. Now stop sharing the folder in your storage app; it's listed in the Inbox."
+                                                : "Access ended"
+                                        }
                                     }
                                 }
                             }
@@ -364,11 +442,13 @@ extension TowerSettingsView {
 
 // MARK: - Flight Tower: Dashboard, Inbox, Documents, Atlas, Settings
 
+/// The Tower's sections.
 enum TowerSection: String, CaseIterable, Identifiable {
     case dashboard = "Dashboard", inbox = "Inbox", documents = "Docs", atlas = "Atlas", settings = "Settings"
     var id: String { rawValue }
 }
 
+/// The Tower tab.
 struct FlightTowerView: View {
     @Environment(AppModel.self) private var model
     @State private var section: TowerSection = .dashboard
@@ -440,6 +520,7 @@ struct FlightTowerView: View {
 
 // MARK: - Atlas: the Passenger's long-term memory of completed journeys
 
+/// Journeys that arrived.
 struct AtlasView: View {
     @Environment(AppModel.self) private var model
 
@@ -490,6 +571,7 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 }
 
+/// Light, dark or follow the system.
 struct AppearanceSettingsSection: View {
     @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
     var body: some View {
@@ -505,6 +587,7 @@ struct AppearanceSettingsSection: View {
     }
 }
 
+/// How early advisories appear.
 struct AdvisorySettingsSection: View {
     @AppStorage(AdvisoryThresholds.dueSoonKey) private var dueSoon = AdvisoryThresholds().dueSoonDays
     @AppStorage(AdvisoryThresholds.outsideHoldingKey) private var holding = AdvisoryThresholds().outsideHoldingDays

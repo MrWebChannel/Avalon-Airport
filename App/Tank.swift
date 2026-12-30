@@ -1,3 +1,8 @@
+// Map
+// Does: Tank: the Captain's private budget for a journey. Never shared or sent.
+// Domain: TankBudget
+// Interactions: I-19
+
 import SwiftUI
 import Model
 import Visuals
@@ -6,6 +11,7 @@ import Visuals
 // financial advice, or send these numbers anywhere. They are kept in a file on this device, outside the
 // journey, so they never travel in a .avj snapshot, Jet-Stream package, Watch snapshot or widget.
 
+/// What the Captain plans to spend on one journey, and has spent.
 struct TankBudget: Codable, Hashable {
     var journeyId: String
     var total: Double
@@ -18,24 +24,28 @@ struct TankBudget: Codable, Hashable {
     var fraction: Double { total > 0 ? max(min(left / total, 1), 0) : 0 }
 }
 
+/// Keeps the budgets in a file on this device.
 @Observable
 final class TankStore {
     private(set) var budgets: [String: TankBudget] = [:]
     private let url = URL.documentsDirectory.appending(path: "avalon-tank.json")
 
     init() {
-        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([String: TankBudget].self, from: data) {
+        if let saved = SavedFile.loadJSON([String: TankBudget].self, from: url) {
             budgets = saved
         }
     }
 
+    /// One journey's budget.
     func budget(for journeyId: String) -> TankBudget? { budgets[journeyId] }
 
+    /// Saves a budget.
     func save(_ budget: TankBudget) {
         budgets[budget.journeyId] = budget
         persist()
     }
 
+    /// Deletes a budget.
     func remove(_ journeyId: String) {
         budgets[journeyId] = nil
         persist()
@@ -43,7 +53,7 @@ final class TankStore {
 
     private func persist() {
         // Complete file protection: readable only while the device is unlocked.
-        if let data = try? JSONEncoder().encode(budgets) { try? data.write(to: url, options: [.atomic, .completeFileProtection]) }
+        try? SavedFile.writeJSON(budgets, to: url, options: .completeFileProtection)
     }
 
     /// The Tank dial's reading.

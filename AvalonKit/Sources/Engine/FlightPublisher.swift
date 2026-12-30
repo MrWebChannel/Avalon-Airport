@@ -1,3 +1,8 @@
+// Map
+// Does: Turns an approved built flight into hub content, and takes it out again.
+// Domain: FlightDraft, Flight, HubFile, FormRule
+// Interactions: I-03
+
 import Foundation
 import Model
 
@@ -5,11 +10,13 @@ import Model
 /// approves it: an Airline for the builder, the Flight, a journey template, and a package Engine whose
 /// Passport rules hold the Forms (with media and quizzes; the quiz answer key lives only in the Engine).
 public enum FlightPublisher {
+    /// A name made safe for use in an id.
     static func slug(_ s: String) -> String {
         let cleaned = s.uppercased().replacingOccurrences(of: "[^A-Z0-9]+", with: "-", options: .regularExpression)
         return cleaned.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
     }
 
+    /// The ids a built flight gets in the hub.
     public static func ids(for draft: FlightDraft) -> (flight: String, engine: String, template: String) {
         let short = String(draft.id.replacingOccurrences(of: "-", with: "").prefix(8)).uppercased()
         return ("FL-B-\(short)", "EN-B-\(short)", "JT-B-\(short)")
@@ -81,6 +88,7 @@ public enum FlightPublisher {
 
     /// Adds the approved flight to `hubId`'s package in the file (the HCS hub in the MVP). Does nothing if the
     /// flight is already there, so it can be re-applied safely.
+    /// Interaction I-03: Approve or reject a built flight.
     public static func merge(_ draft: FlightDraft, hubId: String, airportId: String, into file: HubFile) -> HubFile {
         var file = file
         let ids = ids(for: draft)

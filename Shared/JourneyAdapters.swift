@@ -1,3 +1,8 @@
+// Map
+// Does: Turns journey data into what the pictures need. Shared by iPhone, iPad and Apple TV.
+// Domain: JourneyInstruments, WaitingAction, BoardingPass
+// Interactions: I-19
+
 import Foundation
 import Model
 import Engine
@@ -10,6 +15,7 @@ import Visuals
 // MARK: - Route and departures
 
 extension FlightBoardRow {
+    /// This leg, ready to draw on the route.
     func leg(currentId: String?) -> JourneyLeg {
         let state: JourneyLeg.State
         if status.isTerminal {
@@ -25,6 +31,7 @@ extension FlightBoardRow {
                           holdingParty: holdingParty)
     }
 
+    /// This leg as a line on the departures board.
     func departure(journeyTitle: String) -> DepartureRow {
         let tone: DepartureRow.Tone
         let label: String
@@ -51,6 +58,7 @@ let departureTime: DateFormatter = {
 
 // MARK: - Instruments
 
+/// The dials and flight levels of one journey. Computed when shown, never stored.
 struct JourneyInstruments {
     var legs: [InstrumentLeg]
     var fuel: DialReading
@@ -154,6 +162,7 @@ extension JourneyInstruments {
 
 // MARK: - Orbit
 
+/// One waiting action and its dot.
 struct OrbitEntry: Identifiable {
     var id: String { action.id }
     var action: WaitingAction
