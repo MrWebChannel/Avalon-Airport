@@ -23,9 +23,12 @@ final class SealTests: XCTestCase {
     }
 
     func testEachOfTheRecipientsDevicesCanOpenIt() throws {
-        let text = try sealed()
-        XCTAssertEqual(try open(text, phone), try package())
-        XCTAssertEqual(try open(text, pad), try package())
+        // One package, so both devices see the same number inside it (build 43).
+        let sent = try package()
+        let text = try JetStreamSeal.seal(sent, from: kole, sender: sender, recipient: recipient,
+                                          recipientKeys: [phone.publicKey, pad.publicKey])
+        XCTAssertEqual(try open(text, phone), sent)
+        XCTAssertEqual(try open(text, pad), sent)
         let again = try DeviceKey(data: phone.data)
         XCTAssertEqual(try open(text, again).text, "Meet at the trailhead at 9", "The Keychain copy is the same key")
     }
