@@ -24,7 +24,7 @@ struct FlightListEditorView: View {
 
     private var key: String { FlightListStore.key(file.id, airport) }
     private var draft: FlightListStore.Draft { model.flightLists.draft(key) }
-    private var list: FlightList { FlightList(airport: airport, airlines: file.airlines(in: airport), offerings: draft.offerings, at: Date()) }
+    private var list: FlightList { FlightList(airport: airport, airlines: file.airlines(in: airport), offerings: draft.offerings, payments: draft.payments, at: Date()) }
 
     var body: some View {
         let list = list, draft = draft, problems = list.problems()
@@ -66,6 +66,15 @@ struct FlightListEditorView: View {
                 }
             } footer: {
                 Text("You confirm the exact list before it goes out. Websites follow within a few minutes.")
+            }
+
+            Section {
+                NavigationLink { PaymentSetupView(key: key, airport: airport) } label: {
+                    LabeledContent { Text(draft.paymentsOn == true ? "Connected" : "Off") } label: { Label("Payments with Stripe", systemImage: "creditcard") }
+                }
+                if draft.paymentsOn != true, draft.offerings.contains(where: { StripeLink.isPayment($0.link) }) {
+                    Text("Your Stripe links already work for paying. Connect Stripe so buyers also get a ticket in their Passport.").font(.footnote).foregroundStyle(.secondary)
+                }
             }
 
             if draft.publishedAt != nil {
@@ -269,7 +278,7 @@ struct UpcomingFlightsView: View {
                 let flights = list.upcoming(at: Date())
                 if flights.isEmpty { Text("No upcoming flights right now.").foregroundStyle(.secondary) }
                 ForEach(flights) { offering in
-                    Section { OfferingCard(offering: offering, airline: list.airlineName(offering), host: list.airport.name) }
+                    Section { OfferingCard(offering: offering, list: list) }
                 }
             } else if model.flightLists.address(for: airport) != nil, problem == nil {
                 ProgressView("Loading flights")
@@ -303,15 +312,23 @@ struct UpcomingFlightsView: View {
 
 /// One upcoming flight, with its links.
 struct OfferingCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
     let offering: FlightOffering
-    let airline: String?
-    let host: String
+    let list: FlightList
 
     var body: some View {
-        OfferingRow(offering: offering, airline: airline)
+        OfferingRow(offering: offering, airline: list.airlineName(offering))
         if let text = offering.description { Text(text).font(.subheadline) }
         if let video = FlightList.webAddress(offering.video) { Link(destination: video) { Label("Watch the video", systemImage: "play.rectangle") } }
-        if offering.canBook, let link = offering.link {
+        if let ticket = model.tickets.ticket(for: offering, in: list) {
+            Label("\(ticket.status.title). Your ticket is in your Passport.", systemImage: "ticket").font(.subheadline)
+        }
+        if offering.canBook, StripeLink.isPayment(offering.link), list.payments != nil {
+            // Build 49: a ticket starts here, then Stripe's own page takes the payment.
+            Button { if let page = model.tickets.buy(offering, in: list) { openURL(page) } } label: { Label(offering.button ?? "Buy a ticket", systemImage: "creditcard") }
+            Text("You pay \(list.airport.name) on Stripe's page. Avalon never sees your card or your name.").font(.caption).foregroundStyle(.secondary)
+        } else if offering.canBook, let link = offering.link {
             Link(destination: link) { Label(offering.button ?? "Book", systemImage: "ticket") }
         }
     }

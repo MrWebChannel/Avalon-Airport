@@ -37,6 +37,7 @@ flowchart LR
   WID[Widgets]
   TV[Apple TV]
   WEB[Public flight list and websites]
+  PAY[The airport's own Stripe]
 
   PIL -- I-01 build --> FB
   FB -- I-02 send --> REV
@@ -70,6 +71,8 @@ flowchart LR
   ME -- I-40 allow a new device, I-41 remove my device --> LNG
   HUB -- I-48 publish flights, I-49 take them off --> WEB
   WEB -- I-50 upcoming flights --> HUB
+  HUB -- I-51 connect Stripe, I-52 buy a ticket --> PAY
+  PAY -- I-53 paid or refunded --> PAS
   WATCH -. I-34 sign on the watch, pairing planned .-> PAS
   TWR -- I-35 summary --> WID
   TWR -. I-36 demo journeys until sync .-> TV
@@ -129,6 +132,9 @@ flowchart LR
 | I-48 | Publish flights | Whoever runs the airport, signed in | The airport's flight list is on the web, and websites with the widget show it | Needs I-24 for those exact words and that address; only the account that published it can change it |
 | I-49 | Take flights off the web | The account that published them | The public list is gone | The draft stays on the device |
 | I-50 | Read an airport's upcoming flights | Anyone | The list, with videos and booking links | Read only; no account, key or cookie |
+| I-51 | Connect Stripe | Whoever runs the airport, signed in | Stripe can tell Avalon which tickets are paid | The airport's own Stripe; only a signing secret, encrypted on the server; never a Stripe key |
+| I-52 | Buy a ticket | Anyone | A ticket starts on the device, and Stripe's page opens | Stripe gets only the ticket's fingerprint; Avalon never sees the card or the name |
+| I-53 | Check a ticket | Avalon | Paid, refunded or not paid yet | Only the server's answer makes it paid; no answer never undoes a payment |
 
 ## Planned, not in the code
 
@@ -136,7 +142,7 @@ flowchart LR
 |---|---|---|
 | P-02 | Customs: cross between the Lounge and Crew Bay with the Captain's approval | Step 4 |
 | P-03 | Hyper-Learning: send a course pack, bring back chosen work | Step 5 |
-| P-04 | Pay with Stripe and get a Passport ticket | Step 6 |
+| P-04 | Tickets in Apple Wallet, and checking a ticket at the door | Step 6 |
 | P-05 | Event page, QR code and phone bump | Step 7 |
 | P-06 | The Brigadier overrides a Captain's decisions on a flight (taking over a call is I-46) | After Customs |
 

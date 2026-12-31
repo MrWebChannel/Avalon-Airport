@@ -508,6 +508,19 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - **Publishing (build 48).** The app keeps a draft per airport on the device. Publishing needs the verified-human check, which covers every word of the list and its address. The list is one JSON file with a random address in a public Supabase bucket (`flight-lists`), apart from Jet-Stream. Anyone with the address can read it; nobody can browse for others; only the account that first published it can change or remove it; up to 25 lists per account (`spec/supabase/build-48-flight-lists.sql`).
 - Every airport works the same way. A hub file may hold the address (`flightList` on an Airport), and then everyone with that file sees Upcoming flights in the app.
 
+## Payments (build 49)
+
+Every airport brings its own Stripe account. HCS is set up the same way as any other firm. Avalon has no Stripe key, takes no cut and never touches the money.
+
+- **Paying:** a payment link made in Stripe (`buy.stripe.com/...`) goes in an offering's booking link. That works on websites and in the app with nothing connected.
+- **Tickets:** when the airport also connects Stripe's notices, a buyer in the app gets a ticket in the Passport tab. The ticket is a random code on the buyer's device. Stripe gets only its SHA-256 fingerprint (`client_reference_id`), and the server learns only "this fingerprint was paid".
+- **Kept on the server** (`private.payments`): the ticket's fingerprint, the payment's fingerprint (to match a refund), paid or refunded, test or live, and when. Name, email, amount and card details arrive in Stripe's notice and are dropped, never stored or logged.
+- **The signing secret** (`whsec_...`) checks that a notice is really from Stripe. It is encrypted in Supabase Vault; no app or account can read it back. It can't move money or read a Stripe account.
+- **Only a full refund** ends a ticket. A repeated notice changes nothing.
+- **Known limits:** a ticket isn't matched to the exact price, so for expensive flights compare with Stripe before letting someone in. Seats don't count down by themselves. People who pay on a website get Stripe's receipt, not an Avalon ticket. Deleting the app deletes its tickets.
+- Server parts: `spec/supabase/build-49-payments.sql` and `supabase/functions/stripe-webhook` (deployed with `verify_jwt` off, because Stripe signs its notices instead of signing in).
+- **Apple's rules:** selling digital courses inside an iPhone app may need Apple's own in-app purchase. Settle that before selling courses this way; in-person events and coaching sessions are different.
+
 ## MVP limits
 
 - **Many journeys per device** (v0.6): one FlightTower per journey (own boarding passes, crew, credentials, event log, Lounge thread), saved one file per journey. The Journey tab swipes across journeys; the Tower tab follows the selected journey. A .avj reply goes to the journey it names.

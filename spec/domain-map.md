@@ -1,4 +1,4 @@
-# Domain map v0.17 (builds 1 to 48)
+# Domain map v0.18 (builds 1 to 49)
 
 The things Avalon is made of. **Each box has the same name as its Swift type**, so a box can be searched for in Xcode. The rules behind them are in [domain-model.md](domain-model.md); what happens between them is in the [interaction map](interaction-map.md); which file holds each one is in [code-map.md](code-map.md).
 
@@ -18,6 +18,9 @@ Airport "1" --> "*" Airline : providers
 Airport "1" --> "0..1" FlightList : public
 FlightList "1" --> "*" FlightOffering
 FlightOffering ..> Flight : one occasion of
+FlightList --> "0..1" PaymentAccount : the airport's own
+FlightTicket --> FlightOffering : for
+FlightTicket --> PaymentAccount : confirmed through
 Airline "1" --> "*" Flight : services
 Airline --> "0..1" BusinessContact : card
 Airline --> "0..1" BusinessAddress
@@ -70,6 +73,8 @@ class HubFile:::core
 class HubPackage:::core
 class FlightList:::core
 class FlightOffering:::core
+class FlightTicket:::passport
+class PaymentAccount:::core
 class Airport:::core {
 +brigadier
 }
@@ -237,4 +242,4 @@ classDef safety fill:#FFC6C6,stroke:#E08080,color:#5E1414
 classDef lounge fill:#81E7DE,stroke:#25B6A9,color:#0E4343
 ```
 
-**Not in the code yet:** Customs between rooms, ticket, event page, and the Brigadier's override of a Captain's decisions. `Airport.brigadier` is a name only.
+**Not in the code yet:** Customs between rooms, checking a ticket at the door, Apple Wallet, event page, and the Brigadier's override of a Captain's decisions. `Airport.brigadier` is a name only.

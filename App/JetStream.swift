@@ -1,7 +1,7 @@
 // Map
 // Does: Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages.
-// Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, LoungeNotice, DeviceKey, DeviceTrust, CrewCalls, CrewCall, FlightList
-// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47, I-48, I-49
+// Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, LoungeNotice, DeviceKey, DeviceTrust, CrewCalls, CrewCall, FlightList, FlightTicket
+// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47, I-48, I-49, I-51
 
 import Foundation
 import Observation
@@ -922,6 +922,45 @@ final class JetStream {
         }
     }
 
+    // MARK: Payments (build 49)
+
+    /// Where Stripe sends an airport's notices.
+    static func noticeAddress(_ accountId: String) -> URL {
+        JetStreamConfig.url.appending(path: "functions/v1/stripe-webhook").appending(queryItems: [URLQueryItem(name: "account", value: accountId)])
+    }
+
+    /// One call to a payments function on the server.
+    private func payments(_ name: String, _ body: [String: String], auth: Bool = true) async throws -> Data {
+        do { return try await send("rest/v1/rpc/\(name)", method: "POST", body: try JSONSerialization.data(withJSONObject: body), auth: auth) }
+        catch JetStreamError.server(let message) {
+            if message.localizedCaseInsensitiveContains("could not find the function") { throw JetStreamError.server("Payments aren't switched on on the server yet.") }
+            throw JetStreamError.server(message)
+        }
+    }
+
+    /// Hands Stripe's signing secret to the server, which encrypts it. It isn't kept on this device.
+    /// Interaction I-51: Connect Stripe.
+    func connectPayments(_ accountId: String, signingSecret: String) async throws {
+        _ = try await payments("payment_account_save", ["p_account": accountId, "p_secret": signingSecret.trimmingCharacters(in: .whitespacesAndNewlines)])
+    }
+
+    /// Whether an airport of mine is connected, and when Stripe last got through.
+    func paymentsStatus(_ accountId: String) async throws -> (connected: Bool, lastNotice: Date?) {
+        let row = try JSONDecoder().decode([PaymentAccountRow].self, from: try await payments("payment_account_status", ["p_account": accountId])).first
+        let dates = ISO8601DateFormatter(); dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return (row?.connected == true, row?.last_notice_at.flatMap(dates.date(from:)))
+    }
+
+    /// Forgets the signing secret and this airport's tickets on the server.
+    func disconnectPayments(_ accountId: String) async throws { _ = try await payments("payment_account_remove", ["p_account": accountId]) }
+
+    /// Asks whether a ticket was paid. Only its fingerprint is sent, without an account.
+    func ticketStatus(_ ticket: FlightTicket) async throws -> (status: String?, test: Bool) {
+        let data = try await payments("ticket_status", ["p_account": ticket.account.id, "p_ticket": ticket.fingerprint], auth: false)
+        let row = try JSONDecoder().decode([TicketRow].self, from: data).first
+        return (row?.status, row?.test ?? ticket.isTest)
+    }
+
     // MARK: HTTPS
 
     /// One HTTPS request to the server. Everything Jet-Stream does goes through here.
@@ -1105,6 +1144,12 @@ private struct MyDeviceRow: Decodable {
     var public_key: String
     var created_at: String
 }
+
+/// Whether an airport's payments are connected.
+private struct PaymentAccountRow: Decodable { var connected: Bool?; var last_notice_at: String? }
+
+/// What the server knows about one ticket.
+private struct TicketRow: Decodable { var status: String?; var test: Bool? }
 
 /// The id of a stored package.
 private struct IdRow: Decodable { var id: String }

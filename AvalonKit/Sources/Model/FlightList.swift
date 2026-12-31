@@ -1,6 +1,6 @@
 // Map
 // Does: The public list of an Airport's upcoming flights, as websites and the web widget read it, with its checks.
-// Domain: FlightList, FlightOffering
+// Domain: FlightList, FlightOffering, PaymentAccount
 // Interactions: none
 
 import Foundation
@@ -99,15 +99,18 @@ public struct FlightList: Codable, Hashable, Sendable {
     public var airport: Host
     public var airlines: [Carrier]
     public var flights: [FlightOffering]
+    /// Build 49: set when this airport confirms payments through its own Stripe.
+    public var payments: PaymentAccount?
 
     /// The list to publish: cleaned, without what is over, and with only the airlines that fly.
-    public init(airport: Airport, airlines: [Airline], offerings: [FlightOffering], at now: Date) {
+    public init(airport: Airport, airlines: [Airline], offerings: [FlightOffering], payments: PaymentAccount? = nil, at now: Date) {
         let flights = offerings.map { $0.cleaned() }.filter { !$0.isOver(at: now) }
             .sorted { ($0.start ?? .distantFuture, $0.title) < ($1.start ?? .distantFuture, $1.title) }
         format = Self.currentFormat
         self.airport = Host(id: airport.id, name: airport.name, summary: airport.summary)
         self.airlines = airlines.filter { a in flights.contains { $0.airlineId == a.id } }.map { Carrier(id: $0.id, name: $0.displayName) }
         self.flights = flights
+        self.payments = payments
     }
 
     /// What has to be fixed before it can be published.

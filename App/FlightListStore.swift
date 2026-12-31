@@ -21,6 +21,11 @@ final class FlightListStore {
         var publishedAt: Date?
         /// Fingerprint of what was published last, to tell when there are changes.
         var publishedDigest: String?
+        /// Build 49: this airport's number for Stripe's notices, made when payments are set up.
+        var paymentId: String?
+        /// The server confirmed that a signing secret is stored.
+        var paymentsOn: Bool?
+        var payments: PaymentAccount? { paymentsOn == true ? paymentId.map { PaymentAccount(id: $0) } : nil }
     }
 
     private(set) var drafts: [String: Draft] = [:]

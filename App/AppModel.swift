@@ -49,6 +49,8 @@ final class AppModel {
     let drafts = DraftStore()
     /// Build 48: the public flight lists this person prepares, and the ones they follow.
     let flightLists = FlightListStore()
+    /// Build 49: tickets bought on this device.
+    let tickets = TicketStore()
     /// A flight someone sent for this Captain to approve (build 19).
     var flightToReview: FlightDraft?
     /// The Passport Form shown as a pop-up, if any.

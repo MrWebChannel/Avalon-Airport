@@ -2,6 +2,18 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 49 · 2026-12-30 · Claude
+
+A standard way to take payments with Stripe. Nothing to set up until you want it.
+- **Each airport uses its own Stripe.** HCS is set up like any other firm. There is no Stripe key in Avalon, and the money never passes through it.
+- **"Payments with Stripe"** (Hub, an airport, Flights on your website) walks through it: a payment link per flight, a webhook address to copy, and the signing secret to paste.
+- **Tickets in the Passport.** Buying opens Stripe's page. The ticket turns to Paid when Stripe confirms it, and to Refunded after a full refund. Practice payments are marked.
+- **Private:** Stripe and the server get only the ticket's fingerprint. Names, emails, amounts and cards are never kept.
+- **Needs, with the owner's yes:** `spec/supabase/build-49-payments.sql` and the function `supabase/functions/stripe-webhook`. Until then everything else works, and connecting says payments aren't switched on.
+- Not yet: Apple Wallet, checking tickets at the door, seats that count down, receipts for people who pay on a website.
+- Core 0.26.0, schema 0.18. New check on GitHub: `payments`.
+- **Test without Stripe:** put any booking link on a flight. **With Stripe in test mode:** connect, publish, buy with Stripe's test card, and watch the ticket turn to Paid.
+
 ## Build 48 · 2026-12-30 · Claude
 
 Publish flights from the app to your websites.

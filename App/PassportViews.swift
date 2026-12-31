@@ -42,6 +42,8 @@ struct PassportView: View {
                 Text("Say you completed something, such as attending a call. Only your yes creates a stamp.")
             }
 
+            TicketsSection()
+
             Section("Forms") {
                 if passport.pendingForms.isEmpty {
                     Text("When an engine needs you to confirm something you did, such as attending a call, a form appears here.")
