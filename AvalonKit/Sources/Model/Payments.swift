@@ -69,7 +69,7 @@ public struct FlightTicket: Codable, Hashable, Sendable, Identifiable {
         guard offering.canBook, StripeLink.isPayment(offering.link), let account = list.payments, account.provider == "stripe", UUID(uuidString: account.id) != nil else { return nil }
         var random = SystemRandomNumberGenerator()   // cryptographically secure on Apple devices
         id = UUID().uuidString
-        code = (0..<4).map { _ in String(format: "%016llx", random.next() as UInt64) }.joined()
+        code = (0..<4).map { _ in String(format: "%016llx", UInt64.random(in: .min ... .max, using: &random)) }.joined()
         self.offering = offering; host = list.airport.name; airline = list.airlineName(offering); self.account = account; startedAt = now
         isTest = offering.link.map(StripeLink.isTest) ?? false
     }

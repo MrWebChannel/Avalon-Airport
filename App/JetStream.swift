@@ -957,7 +957,7 @@ final class JetStream {
     /// Asks whether a ticket was paid. Only its fingerprint is sent, without an account.
     func ticketStatus(_ ticket: FlightTicket) async throws -> (status: String?, test: Bool) {
         let data = try await payments("ticket_status", ["p_account": ticket.account.id, "p_ticket": ticket.fingerprint], auth: false)
-        let row = try JSONDecoder().decode([TicketRow].self, from: data).first
+        let row = try JSONDecoder().decode([TicketAnswer].self, from: data).first
         return (row?.status, row?.test ?? ticket.isTest)
     }
 
@@ -1149,7 +1149,7 @@ private struct MyDeviceRow: Decodable {
 private struct PaymentAccountRow: Decodable { var connected: Bool?; var last_notice_at: String? }
 
 /// What the server knows about one ticket.
-private struct TicketRow: Decodable { var status: String?; var test: Bool? }
+private struct TicketAnswer: Decodable { var status: String?; var test: Bool? }
 
 /// The id of a stored package.
 private struct IdRow: Decodable { var id: String }
