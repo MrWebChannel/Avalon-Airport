@@ -1,4 +1,4 @@
-// Avalon flight widget (build 50)
+// Avalon flight widget (build 51)
 // Does: Shows an Airport's upcoming flights on any website, with an optional pop-up video.
 // Use:  <avalon-flights src="https://.../flights.json"></avalon-flights>
 //       <script async src="https://.../avalon-flights.js"></script>
@@ -34,6 +34,13 @@
       const local = url.hostname === '127.0.0.1' || /(^|\.)localhost$/.test(url.hostname);
       return url.protocol === 'https:' || (url.protocol === 'http:' && local) ? url.href : '';
     } catch { return ''; }
+  }
+
+  /** The booking link. On Stripe's own pages it also says which flight it is, so the airport's board loses a seat. */
+  function bookingURL(f) {
+    const url = new URL(f.url);
+    if (['buy.stripe.com', 'book.stripe.com'].includes(url.hostname) && /^[A-Za-z0-9-]{1,64}$/.test(f.id)) url.searchParams.set('client_reference_id', `web_${f.id}`);
+    return url.href;
   }
 
   /** A start or end time. A date alone means the whole day, wherever the visitor is. */
@@ -73,7 +80,7 @@
       throw new Error(`This isn't a flight list (its "format" should be "${FORMAT}").`);
     const airlines = new Map((Array.isArray(data.airlines) ? data.airlines : []).map(a => [words(a?.id), words(a?.name)]));
     const mine = new Map(changes?.format === CHANGES && Array.isArray(changes.flights) ? changes.flights.map(c => [words(c?.id), c]) : []);
-    const flights = data.flights.slice(0, MAX_FLIGHTS).filter(f => f && words(f.title)).map(f => {
+    const flights = data.flights.slice(0, MAX_FLIGHTS).filter(f => f && words(f.title) && f.visibility !== 'private').map(f => {
       const change = mine.get(words(f.id));
       if (!change) return f;
       const own = Object.fromEntries(CHANGEABLE.filter(k => words(change[k])).map(k => [k, change[k]]));
@@ -147,7 +154,7 @@
     : f.total ? `${f.left} of ${f.total} seats left`
     : f.left !== null && f.left <= 10 ? `${f.left} seat${f.left === 1 ? '' : 's'} left` : '';
 
-  const tools = { FORMAT, CHANGES, CHANGEABLE, boardState, countdown, safeURL, when, videoFrom, readList, upcoming, whenText, seatText };
+  const tools = { bookingURL, FORMAT, CHANGES, CHANGEABLE, boardState, countdown, safeURL, when, videoFrom, readList, upcoming, whenText, seatText };
   if (typeof module === 'object' && module.exports) { module.exports = tools; return; }
   if (customElements.get('avalon-flights')) return;
 
@@ -455,7 +462,7 @@ dialog::backdrop{background:#000b}
     }
     #book(f) {
       return f.url && f.status === 'open'
-        ? el('a', { class: 'go', part: 'button', href: f.url, target: '_blank', rel: 'noopener', 'aria-label': `${f.button || this.getAttribute('button') || 'Book'}: ${f.title}` }, f.button || this.getAttribute('button') || 'Book') : null;
+        ? el('a', { class: 'go', part: 'button', href: bookingURL(f), target: '_blank', rel: 'noopener', 'aria-label': `${f.button || this.getAttribute('button') || 'Book'}: ${f.title}` }, f.button || this.getAttribute('button') || 'Book') : null;
     }
     #foot(f) {
       const facts = [f.price && el('span', { class: 'price' }, f.price), this.#seats(f)].filter(Boolean);

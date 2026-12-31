@@ -20,6 +20,8 @@ public enum HumanAction: String, Codable, CaseIterable, Sendable {
     case inviteToLounge, joinLounge
     /// Build 48.
     case publishFlights
+    /// Build 51.
+    case decidePublisher
 }
 
 /// What the person is asked to confirm. The tower rebuilds this from the real item, so a signature given for
@@ -153,6 +155,12 @@ public extension HumanRequest {
         return HumanRequest(action: .publishFlights,
                             item: "Publish \(count) flight\(count == 1 ? "" : "s") from \(list.airport.name) for everyone to see",
                             content: Item(list: list, address: address), memberId: memberId)
+    }
+
+    /// Confirm letting an airport publish, or stopping it (build 51). Covers the name it asked under.
+    static func decidePublisher(_ id: String, name: String, status: String, by memberId: String) -> HumanRequest {
+        HumanRequest(action: .decidePublisher, item: status == "approved" ? "Let \(name) publish flights for everyone to see" : "Don't let \(name) publish flights",
+                     content: [id, name, status], memberId: memberId)
     }
 
     /// Confirm installing an engine on a journey.

@@ -99,6 +99,8 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | I-51 | Connect Stripe | `connectPayments` | [App/JetStream.swift](../App/JetStream.swift) |
 | I-52 | Buy a ticket | `buy` | [App/Payments.swift](../App/Payments.swift) |
 | I-53 | Check a ticket | `refresh` | [App/Payments.swift](../App/Payments.swift) |
+| I-54 | Ask to publish | `askToPublish` | [App/JetStream.swift](../App/JetStream.swift) |
+| I-55 | Decide who may publish | `decidePublisher` | [App/JetStream.swift](../App/JetStream.swift) |
 
 ## From a domain object to the code
 
@@ -302,14 +304,14 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | [FlightBuilderStore.swift](../App/FlightBuilderStore.swift) | Keeps the flights someone is building, sends one to a Captain, and records the reply. | I-01, I-02, I-04 |
 | [FlightBuilderView.swift](../App/FlightBuilderView.swift) | The Flight Builder: drag tiles onto a flight path to design a service, with almost no typing. | I-01, I-02 |
 | [FlightListStore.swift](../App/FlightListStore.swift) | Keeps the public flight lists prepared on this device, where each is published, and the lists being followed. | I-50 |
-| [FlightListViews.swift](../App/FlightListViews.swift) | The screens for public flights: preparing and publishing a list, and seeing what an airport has coming up. | I-48, I-49, I-50 |
+| [FlightListViews.swift](../App/FlightListViews.swift) | The screens for public flights: preparing and publishing a list, and seeing what an airport has coming up. | I-48, I-49, I-50, I-54, I-55 |
 | [FlightReviewView.swift](../App/FlightReviewView.swift) | The Captain reads a flight someone built, then approves it into a hub or rejects it with a reason. | I-03 |
 | [FormMediaViews.swift](../App/FormMediaViews.swift) | Plays the media on a Form and asks its questions. | I-14 |
 | [HubLibrary.swift](../App/HubLibrary.swift) | The hub files on this device: install, replace, remove, and add a flight the Captain approved. | I-03, I-05 |
 | [HubViews.swift](../App/HubViews.swift) | The Hub tab: providers, hubs, airports, airlines and flights, and where hub files are managed. | I-05, I-06 |
 | [HumanCheck.swift](../App/HumanCheck.swift) | The "Confirm it's you" screen: drag the item, then Face ID, Touch ID or passcode signs it. | I-24 |
 | [InstrumentsModel.swift](../App/InstrumentsModel.swift) | The Altitude screen: how complex the journey is, its dials, and plain advisories. | I-19 |
-| [JetStream.swift](../App/JetStream.swift) | Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages. | I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47, I-48, I-49, I-51 |
+| [JetStream.swift](../App/JetStream.swift) | Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages. | I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47, I-48, I-49, I-51, I-54, I-55 |
 | [JourneyScreens.swift](../App/JourneyScreens.swift) | The different pictures of a journey, and the departures board. | I-19 |
 | [LegCards.swift](../App/LegCards.swift) | The Route picture with a card for each leg: status, who it waits on, what it delivers, and Forms to sign. | I-14, I-19 |
 | [LoungeViews.swift](../App/LoungeViews.swift) | The Lounge tab: the list of Lounges, invitations, the conversation, the people, and inviting. | I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41 |

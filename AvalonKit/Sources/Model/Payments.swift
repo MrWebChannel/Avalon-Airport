@@ -29,7 +29,7 @@ public enum StripeLink {
     /// The link with this ticket's fingerprint, which Stripe hands back when it is paid.
     public static func address(_ url: URL, for ticket: FlightTicket) -> URL? {
         guard isPayment(url), var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
-        parts.queryItems = (parts.queryItems ?? []).filter { $0.name != "client_reference_id" } + [URLQueryItem(name: "client_reference_id", value: ticket.fingerprint)]
+        parts.queryItems = (parts.queryItems ?? []).filter { $0.name != "client_reference_id" } + [URLQueryItem(name: "client_reference_id", value: ticket.mark)]
         return parts.url
     }
 }
@@ -76,6 +76,8 @@ public struct FlightTicket: Codable, Hashable, Sendable, Identifiable {
 
     /// What Stripe and the server see instead of the code.
     public var fingerprint: String { Hashing.sha256(code) }
+    /// Build 51: the fingerprint and which flight it is for, so the right flight loses a seat when it is paid.
+    public var mark: String { "\(fingerprint)_\(offering.id)" }
     /// Where to pay.
     public var paymentPage: URL? { offering.link.flatMap { StripeLink.address($0, for: self) } }
 

@@ -2,6 +2,17 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 51 · 2026-12-30 · Claude
+
+The server checks three things before a website sees a flight.
+- **May this airport publish?** An airport asks, and an operator approves it by name (drag, then Face ID). Stopping an airport takes its list off the web. HCS asks like everyone else.
+- **Is the flight public?** Each flight has a Public switch. Private ones never leave the device, and the server refuses a list with a flight that isn't marked public.
+- **How many seats are left?** A paid ticket takes a seat off the board, in the app and on websites. A full refund gives it back. If more are sold than there were, the airport is told.
+- Only the server writes the public list now, so nobody can publish around these checks.
+- **Database files changed:** `build-51-flight-lists.sql` and `build-51-payments.sql` replace the build 48 and 49 ones, which were never applied. There are two server functions: `flights` and `stripe-webhook`. All need the owner's yes.
+- Core 0.28.0, schema 0.20.
+- **Test (after the server change):** ask to publish, approve it as the operator, publish, and see the board. Mark a flight private and publish again: it is gone from the website.
+
 ## Build 50 · 2026-12-30 · Claude
 
 A real airport board, in the app and on websites.

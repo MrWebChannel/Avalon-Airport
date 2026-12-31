@@ -30,7 +30,7 @@ final class TicketStore {
     /// Interaction I-52: Buy a ticket.
     func buy(_ offering: FlightOffering, in list: FlightList) -> URL? {
         // An unpaid ticket is reused only for exactly the same offer.
-        if let open = tickets.last(where: { $0.offering == offering && $0.account == list.payments && $0.status == .started }) { return open.paymentPage }
+        if let open = tickets.last(where: { $0.offering.id == offering.id && $0.offering.url == offering.url && $0.offering.price == offering.price && $0.account == list.payments && $0.status == .started }) { return open.paymentPage }
         guard let ticket = FlightTicket(for: offering, in: list, at: Date()), let page = ticket.paymentPage else { errorMessage = "This flight can't be paid for here."; return nil }
         tickets.append(ticket)
         // Not saved means the proof could be lost, so nobody is sent off to pay.

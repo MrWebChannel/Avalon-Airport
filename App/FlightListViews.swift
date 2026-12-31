@@ -1,7 +1,7 @@
 // Map
 // Does: The screens for public flights: preparing and publishing a list, and seeing what an airport has coming up.
 // Domain: FlightList, FlightOffering, BoardState, Airport, Airline
-// Interactions: I-48, I-49, I-50
+// Interactions: I-48, I-49, I-50, I-54, I-55
 
 import SwiftUI
 import UIKit
@@ -21,6 +21,10 @@ struct FlightListEditorView: View {
     @State private var working = false
     @State private var copied = false
     @State private var confirmRemove = false
+    /// What the server says about this airport's right to publish.
+    @State private var state: PublishState?
+    @State private var live: FlightList?
+    @State private var isOperator = false
 
     private var key: String { FlightListStore.key(file.id, airport) }
     private var draft: FlightListStore.Draft { model.flightLists.draft(key) }
@@ -31,6 +35,7 @@ struct FlightListEditorView: View {
         let address = JetStream.flightListAddress(draft.listId)
         let changed = draft.publishedDigest != FlightListStore.digest(list)
         List {
+            permission
             Section {
                 if draft.offerings.isEmpty { Text("Add a flight with its date, place and price. Nothing is public until you publish.").foregroundStyle(.secondary) }
                 ForEach(draft.offerings) { offering in
@@ -44,6 +49,7 @@ struct FlightListEditorView: View {
                                 Button(offering.delayedTo == nil ? "30 min late" : "+30 min") { change(offering) { $0.delayedTo = $0.startsAt?.addingTimeInterval(1_800) } }.tint(.orange)
                                 if offering.delayedTo != nil { Button("On time") { change(offering) { $0.delayedTo = nil } }.tint(.green) }
                             }
+                            Button(offering.isPrivate ? "Make public" : "Make private") { change(offering) { $0.visibility = $0.isPrivate ? .isPublic : .isPrivate } }.tint(.indigo)
                         }
                 }
                 .onDelete { rows in model.flightLists.edit(key) { $0.offerings.remove(atOffsets: rows) } }
@@ -61,7 +67,7 @@ struct FlightListEditorView: View {
             } header: {
                 Text("Flights")
             } footer: {
-                Text("Swipe a flight to the right to mark it late or cancelled, then publish the changes. Everything here becomes public. Leave out guests' names, and write \"address after booking\" for a private place.")
+                Text("Swipe a flight to the right to mark it late, cancelled or private, then publish the changes. Private flights stay on this device; the others become public. Leave out guests' names, and write \"address after booking\" for a private place.")
             }
 
             Section {
@@ -70,7 +76,7 @@ struct FlightListEditorView: View {
                 Button { publish(list, listId: draft.listId) } label: {
                     Label(working ? "Publishing…" : draft.publishedAt == nil ? "Publish" : "Publish the changes", systemImage: "globe")
                 }
-                .disabled(working || !jet.isSignedIn || !problems.isEmpty || !changed || (list.flights.isEmpty && draft.publishedAt == nil))
+                .disabled(working || !mayPublish || !jet.isSignedIn || !problems.isEmpty || !changed || (list.flights.isEmpty && draft.publishedAt == nil))
                 if let at = draft.publishedAt {
                     LabeledContent("Published") { Text(at, format: .dateTime.month().day().hour().minute()) }
                     if !changed { Label("Your websites show this list", systemImage: "checkmark.circle").foregroundStyle(.green) }
@@ -103,6 +109,8 @@ struct FlightListEditorView: View {
             }
         }
         .navigationTitle("Flights on your website")
+        .task { await refresh() }
+        .refreshable { await refresh() }
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { offering in
             OfferingEditorView(offering: offering, airlines: file.airlines(in: airport)) { changed in
@@ -117,6 +125,57 @@ struct FlightListEditorView: View {
         .alert("Flight list", isPresented: Binding(get: { model.flightLists.errorMessage != nil }, set: { if !$0 { model.flightLists.errorMessage = nil } })) {
             Button("OK") { model.flightLists.errorMessage = nil }
         } message: { Text(model.flightLists.errorMessage ?? "") }
+    }
+
+    private var mayPublish: Bool { state?.status == .approved && state?.airport_name == airport.name }
+
+    /// Build 51: the right to publish. HCS asks like everyone else.
+    @ViewBuilder private var permission: some View {
+        Section {
+            if jet.isSignedIn {
+                switch state?.airport_name == airport.name ? state?.status : nil {
+                case .approved?: Label("\(airport.name) may publish", systemImage: "checkmark.shield").foregroundStyle(.green)
+                case .pending?: Label("Waiting for approval", systemImage: "hourglass")
+                case .refused?:
+                    Label("Not approved", systemImage: "xmark.shield").foregroundStyle(.orange)
+                    Button("Ask again") { ask() }.disabled(working)
+                case .suspended?: Label("Stopped by Avalon. This list is off the web.", systemImage: "hand.raised").foregroundStyle(.red)
+                case nil: Button("Ask to publish as \(airport.name)") { ask() }.disabled(working)
+                }
+            }
+            if isOperator { NavigationLink { PublishersView() } label: { Label("Airports asking to publish", systemImage: "person.badge.shield.checkmark") } }
+            ForEach(draft.offerings.filter { (state?.oversold[$0.id] ?? 0) > 0 }) { offering in
+                let extra = state?.oversold[offering.id] ?? 0
+                Label("\(offering.title): \(extra) more sold than there were seats. Refund in Stripe or add seats.", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+            if draft.publishedAt != nil, let live {
+                ForEach(live.flights.filter { $0.seatsLeft != nil }) { flight in LabeledContent(flight.title, value: OfferingWords.seats(flight) ?? "") }
+            }
+        } header: {
+            Text("Right to publish")
+        } footer: {
+            Text("The server checks this every time. Seats left go down by themselves when a ticket is paid through your connected Stripe.")
+        }
+    }
+
+    /// Reads the right to publish and the board as the public sees it.
+    private func refresh() async {
+        guard jet.isSignedIn else { return }
+        state = try? await jet.publishState(listId: draft.listId)
+        isOperator = await jet.isPublishOperator()
+        if state?.live == true { live = try? await model.flightLists.read(JetStream.flightListAddress(draft.listId)) }
+    }
+
+    /// Asks for the right to publish under this airport's name.
+    private func ask() {
+        let listId = draft.listId
+        model.flightLists.edit(key) { $0.listId = listId }   // the request belongs to this address from now on
+        working = true
+        Task {
+            do { _ = try await jet.askToPublish(listId: listId, name: airport.name); await refresh() }
+            catch { model.flightLists.errorMessage = error.localizedDescription }
+            working = false
+        }
     }
 
     /// Flights this airport's airlines offer, including ones approved from the Flight Builder, that aren't on the list yet.
@@ -154,6 +213,7 @@ struct FlightListEditorView: View {
                     model.flightLists.edit(key) { $0.listId = listId; $0.publishedAt = Date(); $0.publishedDigest = FlightListStore.digest(list) }
                     model.infoMessage = "Published \(list.flights.count) flight\(list.flights.count == 1 ? "" : "s")"
                 } catch { model.flightLists.errorMessage = error.localizedDescription }
+                await refresh()
                 working = false
             }
         }
@@ -184,6 +244,7 @@ struct OfferingRow: View {
             if let airline { NamePicture(name: airline, size: 32, kind: .firm) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(offering.title.isEmpty ? "New flight" : offering.title).font(.headline)
+                if offering.isPrivate { Label("Private, only here", systemImage: "lock").font(.caption).foregroundStyle(.secondary) }
                 Text(OfferingWords.when(offering)).font(.subheadline)
                 OfferingBoardLine(offering: offering)
                 Text([airline, offering.place].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
@@ -268,6 +329,11 @@ struct OfferingEditorView: View {
                         Picker("Airline", selection: $offering.airlineId) { ForEach(airlines) { Text($0.displayName).tag(Optional($0.id)) } }
                     }
                     TextField("Description", text: text(\.description), axis: .vertical).lineLimit(2...8)
+                }
+                Section {
+                    Toggle("Public", isOn: Binding(get: { !offering.isPrivate }, set: { offering.visibility = $0 ? .isPublic : .isPrivate }))
+                } footer: {
+                    Text(offering.isPrivate ? "This flight stays on this device." : "Everyone can see this flight once you publish.")
                 }
                 Section("When and where") {
                     Toggle("Has a date", isOn: Binding(get: { offering.start != nil }, set: { on in
@@ -354,7 +420,7 @@ struct UpcomingFlightsView: View {
                 let flights = list.upcoming(at: Date())
                 if flights.isEmpty { Text("No upcoming flights right now.").foregroundStyle(.secondary) }
                 ForEach(flights) { offering in
-                    Section { OfferingCard(offering: offering, list: list) }
+                    Section { OfferingCard(offering: offering, list: list, airport: airport) }
                 }
             } else if model.flightLists.address(for: airport) != nil, problem == nil {
                 ProgressView("Loading flights")
@@ -396,6 +462,8 @@ struct OfferingCard: View {
     @Environment(\.openURL) private var openURL
     let offering: FlightOffering
     let list: FlightList
+    let airport: Airport
+    @State private var soldOut: String?
 
     var body: some View {
         OfferingRow(offering: offering, airline: list.airlineName(offering))
@@ -404,12 +472,80 @@ struct OfferingCard: View {
         if let ticket = model.tickets.ticket(for: offering, in: list) {
             Label("\(ticket.status.title). Your ticket is in your Passport.", systemImage: "ticket").font(.subheadline)
         }
+        if let soldOut { Text(soldOut).font(.subheadline).foregroundStyle(.orange) }
         if offering.canBook, StripeLink.isPayment(offering.link), list.payments != nil {
             // Build 49: a ticket starts here, then Stripe's own page takes the payment.
-            Button { if let page = model.tickets.buy(offering, in: list) { openURL(page) } } label: { Label(offering.button ?? "Buy a ticket", systemImage: "creditcard") }
+            Button { buy() } label: { Label(offering.button ?? "Buy a ticket", systemImage: "creditcard") }
             Text("You pay \(list.airport.name) on Stripe's page. Avalon never sees your card or your name.").font(.caption).foregroundStyle(.secondary)
         } else if offering.canBook, let link = offering.link {
             Link(destination: link) { Label(offering.button ?? "Book", systemImage: "ticket") }
+        }
+    }
+
+    /// Build 51: looks at the board once more before sending someone to pay. If it can't be read, Stripe still can.
+    private func buy() {
+        soldOut = nil
+        Task {
+            if let address = model.flightLists.address(for: airport), let now = try? await model.flightLists.read(address),
+               now.flights.first(where: { $0.id == offering.id })?.canBook != true {
+                soldOut = "This flight just filled up or changed. Pull down to refresh."
+                return
+            }
+            if let page = model.tickets.buy(offering, in: list) { openURL(page) }
+        }
+    }
+}
+
+/// Build 51, for operators: which airports may publish.
+struct PublishersView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(JetStream.self) private var jet
+    @State private var requests: [PublishRequest] = []
+    @State private var problem: String?
+    @State private var loaded = false
+
+    var body: some View {
+        List {
+            if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+            if loaded, requests.isEmpty { Text("No airport has asked yet.").foregroundStyle(.secondary) }
+            ForEach(requests) { request in
+                Section {
+                    NameLine(name: request.airport_name).font(.headline)
+                    LabeledContent("Asked by", value: request.username.map { "@\($0)" } ?? "an account without an @username")
+                    LabeledContent("Now", value: words(request))
+                    if request.status != .approved { Button("Approve") { decide(request, .approved) } }
+                    if request.status == .pending { Button("Refuse", role: .destructive) { decide(request, .refused) } }
+                    if request.status == .approved { Button("Stop publishing", role: .destructive) { decide(request, .suspended) } }
+                }
+            }
+        }
+        .navigationTitle("Who may publish").navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    /// The status in words.
+    private func words(_ r: PublishRequest) -> String {
+        switch r.status {
+        case .pending: return "Waiting for you"
+        case .approved: return r.live ? "Approved, list on the web" : "Approved"
+        case .refused: return "Refused"
+        case .suspended: return "Stopped"
+        }
+    }
+
+    private func load() async {
+        do { requests = try await jet.publishRequests(); problem = nil } catch { problem = error.localizedDescription }
+        loaded = true
+    }
+
+    /// Confirmed with Face ID, for exactly this airport and this answer.
+    private func decide(_ request: PublishRequest, _ status: PublishStatus) {
+        model.confirm(.decidePublisher(request.id, name: request.airport_name, status: status.rawValue, by: jet.myId ?? "")) { proof in
+            Task {
+                do { try await jet.decidePublisher(request, status: status, proof: proof, gate: model.human); await load() }
+                catch { await load(); problem = error.localizedDescription }
+            }
         }
     }
 }

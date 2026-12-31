@@ -22,7 +22,7 @@ final class PaymentTests: XCTestCase {
         let list = list("https://buy.stripe.com/test_abc?locale=en&client_reference_id=old", payments: account)
         let ticket = try XCTUnwrap(FlightTicket(for: list.flights[0], in: list, at: now))
         let page = try XCTUnwrap(ticket.paymentPage), items = try XCTUnwrap(URLComponents(url: page, resolvingAgainstBaseURL: false)?.queryItems)
-        XCTAssertEqual(items.filter { $0.name == "client_reference_id" }.map(\.value), [ticket.fingerprint])
+        XCTAssertEqual(items.filter { $0.name == "client_reference_id" }.map(\.value), [ticket.fingerprint + "_1"], "The fingerprint, and which flight")
         XCTAssertEqual(items.first { $0.name == "locale" }?.value, "en")
         XCTAssertFalse(page.absoluteString.contains(ticket.code))
         XCTAssertEqual(ticket.code.count, 64); XCTAssertEqual(ticket.fingerprint.count, 64); XCTAssertTrue(ticket.isTest)
