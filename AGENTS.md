@@ -52,6 +52,7 @@ App/                        iPhone + iPad app sources (the writer)
 TV/                         Apple TV app sources (read-only)
 Watch/                      Apple Watch app sources (views and signs; no Engine)
 Widgets/                    widget extension sources
+web/flight-widget/          the flight widget for websites, its adjusting page and tests
 AvalonApp/                  Xcode project (open Avalon.xcodeproj)
 CHANGELOG.md                one entry per build
 PROCESS.md                  the owner's steps (plain language)

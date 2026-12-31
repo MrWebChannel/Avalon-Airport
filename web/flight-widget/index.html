@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avalon flight widget</title>
+<meta name="claude:search" content="A tool for adjusting the Avalon flight widget, an embeddable board of an Airport's upcoming flights. Change the picture, size, font, colors and pop-up video, edit the flights, watch the live preview and copy the code for a website. Looks like airport signage in black and yellow. Also called an event widget or embed code generator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14161a);--ink:light-dark(#15171a,#f3f4f5);--soft:light-dark(#f0f1f2,#22252b);--line:light-dark(#8b9097,#777d86);--sign:#ffc72c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+input:not([type=checkbox],[type=radio],[type=color],[type=range]),select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
+:focus-visible{outline:3px solid var(--sign);outline-offset:1px;box-shadow:0 0 0 1px var(--ink)}
+.btn{min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:var(--sign);color:#111;font-weight:800}
+.quiet{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:none;font-weight:600}
+h2{font-size:26px;line-height:1.1;margin:0 0 14px;font-weight:800}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#15171a;color:#fff;padding:18px 16px}
+header div,main,.band>div{max-width:1240px;margin:auto}
+header h1{margin:0;font-size:34px;line-height:1.05;font-weight:800;color:var(--sign)}
+header p{margin:6px 0 0;max-width:62ch}
+.desk{display:grid;grid-template-columns:330px minmax(0,1fr);gap:28px;padding:22px 16px 34px;align-items:start}
+.stage{position:sticky;top:12px;order:2}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;min-height:44px;padding:6px 14px;border:0;background:none;font-weight:600}
+.seg button+button{border-left:1px solid var(--line)}
+.seg [aria-pressed=true]{background:var(--sign);color:#111}
+#site{margin:0 auto;padding:20px;border-radius:8px;background:#fff;color:#17191c;font-family:Arial,sans-serif;box-shadow:0 0 0 1px var(--line);max-height:calc(100vh - 90px);overflow:auto}
+#site.phone{max-width:390px}#site.dark{background:#111418;color:#fff}
+fieldset{border:0;margin:0 0 22px;padding:0}
+legend{font-weight:800;font-size:19px;padding:0;margin-bottom:8px}
+.field{display:block;margin-bottom:12px}.field>span{display:block;font-weight:600;margin-bottom:3px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.color{display:flex;align-items:center;gap:10px;margin-bottom:8px;min-height:44px}
+input[type=color]{width:52px;height:44px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--bg);flex:none}
+input[type=range]{width:100%;height:32px;accent-color:#c28e00}
+.tick{display:flex;gap:10px;align-items:center;min-height:44px}.tick input{width:22px;height:22px;flex:none;accent-color:#c28e00}
+.warn{background:var(--sign);color:#111;padding:8px 12px;border-radius:6px;margin:0 0 12px;font-weight:600}
+.small{font-size:14px;margin:0 0 12px}
+@media(max-width:860px){.desk{grid-template-columns:minmax(0,1fr)}.stage{position:static;order:0}#site{max-height:none;padding:14px}}
+</style>
+<header><div><h1>Flight widget</h1><p>Set how your flights look, then copy the code into your website. The preview is the real widget, so click around in it.</p></div></header>
+<main class="desk">
+  <section class="stage" aria-label="Preview">
+    <div class="bar"><h2 style="margin:0">Preview</h2>
+      <div class="seg" id="view" role="group" aria-label="Preview as"><button type="button" data-v="wide">Computer</button><button type="button" data-v="phone">Phone</button><button type="button" data-v="dark">Dark site</button></div></div>
+    <div id="site"><avalon-flights id="live"></avalon-flights></div>
+    <p class="small" id="made" style="margin-top:10px">Sample dates, prices and video. Change them under "Your flights".</p>
+  </section>
+  <form id="look" aria-label="How it looks">
+    <p class="warn" id="warn" role="status" hidden></p>
+    <fieldset><legend>Start from a style</legend><div class="two" id="styles" style="gap:8px"></div></fieldset>
+    <fieldset><legend>Layout and size</legend>
+      <label class="field"><span>Layout</span><select id="layout"><option value="cards">Cards</option><option value="list">List with pictures</option><option value="board">Departure board</option></select></label>
+      <label class="field"><span>Size</span><select id="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+      <label class="field"><span>Show at most</span><select id="limit"><option value="">Every upcoming flight</option><option>1</option><option>2</option><option>3</option><option>6</option><option>12</option></select></label>
+      <label class="field"><span>Round corners: <output id="cornersOut"></output></span><input type="range" id="corners" min="0" max="32"></label></fieldset>
+    <fieldset><legend>Picture</legend>
+      <label class="field"><span>Shape</span><select id="image"><option value="wide">Wide</option><option value="square">Square</option><option value="tall">Tall</option><option value="none">No picture</option></select></label></fieldset>
+    <fieldset><legend>Words</legend>
+      <label class="field"><span>Font</span><select id="font"></select></label>
+      <label class="field" id="otherBox"><span>Name of the Google Font</span><input id="other" placeholder="Raleway" autocomplete="off"></label>
+      <label class="field"><span>Text size: <output id="fontSizeOut"></output></span><input type="range" id="fontSize" min="13" max="24"></label>
+      <label class="field"><span>Heading (empty for none)</span><input id="heading"></label>
+      <label class="field"><span>Button says</span><input id="button" maxlength="40"></label></fieldset>
+    <fieldset><legend>Colors</legend>
+      <label class="color"><input type="color" id="accent"> Buttons and default pictures</label>
+      <label class="color"><input type="color" id="card"> Card</label>
+      <label class="color"><input type="color" id="text"> Text on the card</label>
+      <label class="tick"><input type="checkbox" id="hasBackground"> Color behind the cards</label>
+      <label class="color" id="backgroundBox"><input type="color" id="background"> Behind the cards</label></fieldset>
+    <fieldset><legend>What visitors can do</legend>
+      <label class="tick"><input type="checkbox" id="popup"> Open a pop-up with the video and details</label>
+      <label class="tick"><input type="checkbox" id="filter"> Choose an airline</label>
+      <label class="tick"><input type="checkbox" id="badge"> Show "Flight board by Avalon Airport"</label></fieldset>
+    <button type="button" class="quiet" id="reset">Start over</button>
+  </form>
+</main>
+<style>
+.band{background:var(--soft);padding:30px 16px}
+.list details{background:var(--bg);border-radius:8px;margin-bottom:10px}
+.list summary{padding:12px 16px;font-weight:800;cursor:pointer;min-height:48px}
+.list details>div{padding:4px 16px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:0 16px}
+.wide{grid-column:1/-1}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.code{padding:30px 16px 48px}.code>div{max-width:1240px;margin:auto}
+pre{margin:14px 0;padding:16px;background:#15171a;color:#fff;border-radius:8px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}
+.pick{display:grid;gap:4px;margin-bottom:12px}
+</style>
+<section class="band"><div>
+  <h2>Your flights</h2>
+  <p style="max-width:68ch;margin:0 0 16px">Everything here becomes public on your website. Write "address after booking" for a private place, and leave guests' names out. Flights leave the widget by themselves when they end.</p>
+  <label class="field" style="max-width:420px"><span>Airport</span><input id="airport"></label>
+  <div class="list" id="flights"></div>
+  <div class="row"><button type="button" class="btn" id="add">Add a flight</button><button type="button" class="quiet" id="copyList">Copy the flight list</button><button type="button" class="quiet" id="openPaste">Paste a flight list</button></div>
+  <div id="pasteBox" hidden style="margin-top:14px"><label class="field"><span>Flight list</span><textarea id="paste" rows="6"></textarea></label><button type="button" class="btn" id="usePaste">Use this list</button></div>
+  <p id="listNote" role="status"></p>
+</div></section>
+<section class="code"><div>
+  <h2>Code for your website</h2>
+  <div class="pick" role="radiogroup" aria-label="Where the flights come from">
+    <label class="tick"><input type="radio" name="from" id="fromInside" value="inside"> Keep the flights inside the code (simplest; copy it again when flights change)</label>
+    <label class="tick"><input type="radio" name="from" id="fromAddress" value="address"> Pull them from a flight list on the web (every website updates by itself)</label></div>
+  <label class="field" id="addressBox" style="max-width:640px"><span>Address of the flight list</span><input id="address" inputmode="url" placeholder="https://your-site.com/flights.json"></label>
+  <button type="button" class="btn" id="copyCode">Copy the code</button> <span id="codeNote" role="status"></span>
+  <pre id="code" tabindex="0"></pre>
+  <p class="small" style="max-width:72ch">Paste it into an "HTML", "Embed" or "Custom code" block. It sets no cookies. YouTube and Vimeo are contacted only when a visitor opens that flight's pop-up.</p>
+</div></section>
+<script src="avalon-flights.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const HOME = 'https://cdn.jsdelivr.net/gh/MrWebChannel/Avalon-Airport@main/web/flight-widget/';
+const KEEP = 'avalon-flight-widget';
+const T = customElements.get('avalon-flights').tools;
+const FONTS = ['Montserrat', 'Poppins', 'Nunito', 'Overpass', 'Oswald', 'Lora', 'Merriweather', 'Playfair Display'];
+const BASE = { layout: 'cards', size: 'medium', limit: '', corners: 12, image: 'wide', font: '', other: '', fontSize: 16, heading: null, button: 'Book',
+  accent: '#ffc72c', card: '#ffffff', text: '#17191c', hasBackground: false, background: '#eceef0', popup: true, filter: false, badge: true };
+const STYLES = {
+  'Runway': {},
+  'Night tower': { accent: '#ffc72c', card: '#1d232c', text: '#f4f5f6', hasBackground: true, background: '#0f1318', corners: 8, font: 'Overpass' },
+  'Boarding pass': { layout: 'list', accent: '#0b6e63', card: '#ffffff', text: '#12312d', hasBackground: true, background: '#dcefe9', corners: 20, font: 'Nunito' },
+  'Departures': { layout: 'board', accent: '#ffc72c', card: '#15171a', text: '#ffffff', corners: 4, font: 'Overpass' }
+};
+const ZONES = ['America/Los_Angeles', 'America/Denver', 'America/Phoenix', 'America/Chicago', 'America/New_York', 'America/Anchorage', 'Pacific/Honolulu', 'Europe/London', 'Europe/Paris', 'Asia/Dubai', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'];
+let S = { look: { ...BASE }, list: null, view: 'wide', from: 'inside', address: '', sample: true };
+let sample = null;
+
+// ---- Times: kept as exact moments, edited as the clock on the wall where the flight is ----
+const wall = (ms, zone) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(ms).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+};
+const toWall = (value, zone) => { const w = T.when(value); return !w ? '' : w.allDay ? `${value}T00:00` : wall(w.date, zone); };
+const toISO = (text, zone) => {
+  const want = Date.parse(text + 'Z');
+  if (isNaN(want)) return undefined;
+  let ms = want;
+  for (let i = 0; i < 2; i++) ms += want - Date.parse(wall(ms, zone) + 'Z');
+  return new Date(ms).toISOString().replace('.000', '');
+};
+
+// ---- Preview ----
+const fontName = l => l.font === 'other' ? l.other.replace(/[^\w \-]/g, '').trim() : l.font;
+const fontLink = name => `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, '+')}:wght@400;700&display=swap`;
+function settings() {
+  const l = S.look, out = {}, font = fontName(l);
+  for (const k of ['layout', 'size', 'image', 'accent', 'card', 'text', 'button']) if (l[k] !== BASE[k] && l[k] !== '') out[k] = l[k];
+  if (font) out.font = `'${font}', sans-serif`;
+  if (+l.fontSize !== BASE.fontSize) out['font-size'] = l.fontSize;
+  if (+l.corners !== BASE.corners) out.corners = l.corners;
+  if (l.hasBackground) out.background = l.background;
+  if (l.heading !== null) out.heading = l.heading;
+  if (l.limit) out.limit = l.limit;
+  if (!l.popup) out.popup = 'off';
+  if (l.filter) out.filter = 'on';
+  if (!l.badge) out.badge = 'off';
+  return out;
+}
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+// Plain characters only, so accents survive on websites with old text settings.
+const plain = (text, how) => text.replace(/[^\x00-\x7f]/g, how);
+function codeText() {
+  const font = fontName(S.look), away = S.from === 'address';
+  const attrs = Object.entries({ ...(away ? { src: S.address || 'https://your-site.com/flights.json' } : {}), ...settings() }).map(([k, v]) => ` ${k}="${esc(v).replace(/[^\x00-\x7f]/gu, c => `&#${c.codePointAt(0)};`)}"`).join('');
+  const list = structuredClone(S.list);
+  for (const f of list.flights) for (const k of ['image', 'video']) if (f[k]) f[k] = T.safeURL(f[k], HOME) || undefined;
+  const inside = away ? '' : `\n<script type="application/json">\n${plain(JSON.stringify(list, null, 1).replace(/</g, '\\u003c'), c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))}\n<\/script>\n`;
+  return `${font ? `<link rel="stylesheet" href="${esc(fontLink(font))}">\n` : ''}<avalon-flights${attrs}>${inside}</avalon-flights>\n<script async src="${HOME}avalon-flights.js"><\/script>`;
+}
+const light = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+function show() {
+  const live = $('live'), want = settings(), l = S.look;
+  for (const name of live.getAttributeNames()) if (name !== 'id' && !(name in want)) live.removeAttribute(name);
+  for (const [k, v] of Object.entries(want)) live.setAttribute(k, v);
+  const font = fontName(l);
+  if (font && ![...document.querySelectorAll('link[data-f]')].some(x => x.dataset.f === font)) {
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: fontLink(font) });
+    link.dataset.f = font; document.head.append(link);
+  }
+  live.data = structuredClone(S.list);
+  $('site').className = S.view;
+  for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === S.view);
+  $('cornersOut').value = l.corners; $('fontSizeOut').value = l.fontSize;
+  $('otherBox').hidden = l.font !== 'other'; $('backgroundBox').hidden = !l.hasBackground;
+  const hard = contrast(l.text, l.card) < 4.5 ? 'The text is hard to read on that card color.' : l.hasBackground && contrast(l.text, l.background) < 4.5 ? 'The heading is hard to read on the color behind the cards.' : '';
+  $('warn').hidden = !hard; $('warn').textContent = hard;
+  $('made').hidden = !S.sample;
+  $('addressBox').hidden = S.from !== 'address'; $('fromInside').checked = S.from === 'inside'; $('fromAddress').checked = S.from === 'address';
+  $('code').textContent = codeText();
+  try { localStorage.setItem(KEEP, JSON.stringify(S)); } catch {}
+}
+/** Puts the current settings back into the controls. */
+function fill() {
+  for (const k in BASE) { const e = $(k); if (e.type === 'checkbox') e.checked = S.look[k]; else e.value = S.look[k] ?? ''; }
+  if (S.look.heading === null) $('heading').value = `Upcoming flights from ${S.list.airport?.name || 'us'}`;
+  $('airport').value = S.list.airport?.name || ''; $('address').value = S.address;
+}
+
+// ---- Flights ----
+const FIELDS = [['title', 'Flight'], ['airline', 'Airline'], ['start', 'Starts', 'datetime-local'], ['end', 'Ends', 'datetime-local'], ['timeZone', 'Time zone', 'zone'], ['place', 'Place'], ['price', 'Price'], ['seatsLeft', 'Seats left', 'number'],
+  ['status', 'Status', 'status'], ['url', 'Booking page (https)', 'url'], ['image', 'Picture address (https; empty for the default)', 'url'], ['imageAlt', 'What the picture shows'], ['video', 'Video: YouTube, Vimeo or .mp4 address', 'url'], ['description', 'Description', 'long']];
+const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles';
+function flightsForm(openAt = -1) {
+  const box = $('flights'); box.replaceChildren();
+  S.list.flights.forEach((f, i) => {
+    const d = document.createElement('details'), s = document.createElement('summary'), g = document.createElement('div');
+    d.open = i === openAt; s.textContent = f.title || 'New flight'; d.append(s, g);
+    const zone = f.timeZone || HERE;
+    for (const [key, label, kind] of FIELDS) {
+      const l = document.createElement('label'), t = document.createElement('span');
+      l.className = 'field' + (kind === 'long' ? ' wide' : ''); t.textContent = label;
+      const input = document.createElement(kind === 'long' ? 'textarea' : kind === 'zone' || kind === 'status' ? 'select' : 'input');
+      input.id = `f${i}-${key}`;
+      if (kind === 'long') input.rows = 4;
+      else if (kind === 'zone') for (const z of new Set([zone, ...ZONES])) input.add(new Option(z.replace(/_/g, ' '), z));
+      else if (kind === 'status') for (const [v, n] of [['open', 'Open'], ['full', 'Full'], ['cancelled', 'Cancelled']]) input.add(new Option(n, v));
+      else if (kind) { input.type = kind === 'url' ? 'text' : kind; if (kind === 'number') input.min = 0; }
+      input.value = key === 'airline' ? S.list.airlines?.find(a => a.id === f.airlineId)?.name || '' : kind === 'datetime-local' ? toWall(f[key], zone) : key === 'timeZone' ? zone : f[key] ?? (key === 'status' ? 'open' : '');
+      const hint = document.createElement('span'); hint.className = 'small'; hint.style.margin = '2px 0 0';
+      const check = () => {
+        const v = input.value.trim(), bad = !v ? '' : key === 'video' && !T.videoFrom(v, document.baseURI) ? 'This isn\'t a YouTube, Vimeo or .mp4 address.' : kind === 'url' && !T.safeURL(v, document.baseURI) ? 'This address must start with https://.' : key === 'end' && f.start && f.end && f.end <= f.start ? 'The end is before the start.' : '';
+        hint.textContent = bad; input.setAttribute('aria-invalid', !!bad);
+      };
+      input.addEventListener('input', () => {
+        const v = input.value.trim(); S.sample = false;
+        if (key === 'airline') {
+          S.list.airlines ??= [];
+          let a = S.list.airlines.find(x => x.name === v);
+          if (v && !a) S.list.airlines.push(a = { id: 'AL-' + Date.now().toString(36), name: v });
+          f.airlineId = v ? a.id : undefined;
+          S.list.airlines = S.list.airlines.filter(x => S.list.flights.some(y => y.airlineId === x.id));
+        } else if (kind === 'datetime-local') { f.timeZone ??= zone; f[key] = v ? toISO(v, f.timeZone) : undefined; }
+        else if (key === 'timeZone') { const [a, b] = ['start', 'end'].map(k => $(`f${i}-${k}`).value); f.timeZone = v; f.start = a ? toISO(a, v) : undefined; f.end = b ? toISO(b, v) : undefined; }
+        else if (key === 'seatsLeft') f.seatsLeft = v === '' ? undefined : Math.max(0, Math.floor(+v));
+        else f[key] = v || undefined;
+        if (key === 'title') s.textContent = v || 'New flight';
+        check(); show();
+      });
+      check(); l.append(t, input, hint); g.append(l);
+    }
+    const acts = document.createElement('div'); acts.className = 'row wide';
+    const act = (name, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'quiet'; b.textContent = name; b.onclick = run; acts.append(b); };
+    act('Duplicate', () => { S.sample = false; S.list.flights.splice(i + 1, 0, { ...f, id: 'flight-' + Date.now().toString(36) }); flightsForm(i + 1); show(); });
+    act('Remove', () => { S.sample = false; const gone = S.list.flights.splice(i, 1)[0]; flightsForm(); show(); note(`Removed "${gone.title || 'New flight'}". `, () => { S.list.flights.splice(i, 0, gone); flightsForm(i); show(); }); });
+    g.append(acts); box.append(d);
+  });
+}
+function note(text, undo) {
+  const n = $('listNote'); n.textContent = text;
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'quiet'; b.textContent = 'Undo'; b.onclick = () => { undo(); n.textContent = ''; }; n.append(b); }
+}
+async function copy(text, where, done) {
+  try { await navigator.clipboard.writeText(text); where.textContent = done; }
+  catch { where.textContent = 'Your browser blocked copying. Select the text and copy it.'; if (where === $('codeNote')) getSelection().selectAllChildren($('code')); }
+}
+
+// ---- Wiring ----
+$('font').append(new Option('Same as my website', ''), ...FONTS.map(f => new Option(f, f)), new Option('Another Google Font…', 'other'));
+$('styles').append(...Object.keys(STYLES).map(name => { const b = document.createElement('button'); b.type = 'button'; b.className = 'quiet'; b.textContent = name;
+  b.onclick = () => { const { heading, button, limit, popup, filter, badge } = S.look; S.look = { ...BASE, heading, button, limit, popup, filter, badge, ...STYLES[name] }; fill(); show(); }; return b; }));
+for (const k in BASE) $(k).addEventListener('input', e => { S.look[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; show(); });
+$('look').addEventListener('submit', e => e.preventDefault());
+$('view').onclick = e => { if (e.target.dataset.v) { S.view = e.target.dataset.v; show(); } };
+$('airport').oninput = e => { S.sample = false; S.list.airport = { ...S.list.airport, name: e.target.value }; if (S.look.heading === null) $('heading').value = `Upcoming flights from ${e.target.value || 'us'}`; show(); };
+$('add').onclick = () => { S.sample = false; S.list.flights.push({ id: 'flight-' + Date.now().toString(36), title: 'New flight', timeZone: HERE, status: 'open' }); flightsForm(S.list.flights.length - 1); show(); $(`f${S.list.flights.length - 1}-title`).focus(); };
+$('copyList').onclick = () => copy(JSON.stringify(S.list, null, 2), $('listNote'), 'Copied. Save it as flights.json to put it on the web.');
+$('openPaste').onclick = () => { $('pasteBox').hidden = !$('pasteBox').hidden; };
+$('usePaste').onclick = () => { try { const d = JSON.parse($('paste').value); T.readList(d, document.baseURI); S.list = d; S.sample = false; S.look.heading = null; fill(); flightsForm(); show(); $('pasteBox').hidden = true; note('Using your list.'); } catch (e) { note(e instanceof SyntaxError ? 'That text is incomplete or isn\'t a flight list.' : e.message); } };
+$('fromInside').onchange = $('fromAddress').onchange = e => { S.from = e.target.value; show(); };
+$('address').oninput = e => { S.address = e.target.value.trim(); show(); };
+$('copyCode').onclick = () => copy(codeText(), $('codeNote'), 'Copied.');
+$('reset').onclick = () => { const before = S; S = { look: { ...BASE }, list: structuredClone(sample), view: 'wide', from: 'inside', address: '', sample: true }; fill(); flightsForm(); show(); note('Everything is back to the start. ', () => { S = before; fill(); flightsForm(); show(); }); };
+
+async function begin(kept) {
+  sample = await (await fetch('flights.sample.json')).json();
+  // Keep the sample ahead of today: move it on by whole weeks.
+  const first = Math.min(...sample.flights.filter(f => f.start).map(f => Date.parse(f.start))), week = 6048e5;
+  const move = Math.max(0, Math.ceil((Date.now() + 2 * 864e5 - first) / week)) * week;
+  if (move) for (const f of sample.flights) for (const k of ['start', 'end']) if (f[k]) f[k] = new Date(Date.parse(f[k]) + move).toISOString();
+  if (!kept?.list) try { kept = JSON.parse(localStorage.getItem(KEEP)); } catch {}
+  try { if (kept?.list) { T.readList(kept.list, document.baseURI); S = { ...S, ...kept, look: { ...BASE, ...kept.look } }; } } catch {}
+  if (!S.list || S.sample) S.list = structuredClone(sample);
+  fill(); flightsForm(); show();
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => S);
+if (hot?.ready) hot.ready(begin); else begin(hot?.data);
+}
+</script>
+</body>
+</html>

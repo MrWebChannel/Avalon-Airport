@@ -127,5 +127,6 @@ flowchart LR
 | P-04 | Pay with Stripe and get a Passport ticket | Step 6 |
 | P-05 | Event page, QR code and phone bump | Step 7 |
 | P-06 | The Brigadier overrides a Captain | After Crew Bay |
+| P-07 | Publish an Airport's flights to its public flight list, for the web widget (the Captain approves the exact text) | Step 8 |
 
 A planned interaction gets the next free I-number when it is built. Numbers are never reused.
