@@ -1,6 +1,6 @@
 // Map
 // Does: The public list of an Airport's upcoming flights, as websites and the web widget read it, with its checks.
-// Domain: FlightList, FlightOffering, PaymentAccount
+// Domain: FlightList, FlightOffering, BoardState, PaymentAccount
 // Interactions: none
 
 import Foundation
@@ -14,6 +14,22 @@ public enum OfferingStatus: String, Codable, CaseIterable, Sendable {
     case open, full, cancelled
     /// For people to read.
     public var title: String { rawValue.capitalized }
+}
+
+/// Build 50: what the board says about a flight right now. Worked out from its times, so it is never out of date.
+public enum BoardState: String, Codable, CaseIterable, Sendable {
+    case anyTime, onTime, delayed, boarding, underWay, cancelled
+    /// For people to read.
+    public var title: String {
+        switch self {
+        case .anyTime: return "Any time"
+        case .onTime: return "On time"
+        case .delayed: return "Delayed"
+        case .boarding: return "Boarding"
+        case .underWay: return "Under way"
+        case .cancelled: return "Cancelled"
+        }
+    }
 }
 
 /// One public occasion of a flight.
@@ -38,18 +54,60 @@ public struct FlightOffering: Codable, Hashable, Sendable, Identifiable {
     /// Where people book or pay.
     public var url: String?
     public var button: String?
+    /// Build 50: the new starting time, when it is delayed. `start` stays the planned one.
+    public var delayedTo: Date?
+    /// Build 50: how long before the start people can come in.
+    public var boardingMinutes: Int?
+    /// Build 50: how many seats there are, so the board can show them running out.
+    public var seats: Int?
 
     public init(id: String = UUID().uuidString, airlineId: String? = nil, title: String, description: String? = nil, start: Date? = nil,
                 end: Date? = nil, timeZone: String? = nil, place: String? = nil, price: String? = nil, seatsLeft: Int? = nil,
                 status: OfferingStatus? = .open, image: String? = nil, imageAlt: String? = nil, video: String? = nil, url: String? = nil,
-                button: String? = nil) {
+                button: String? = nil, delayedTo: Date? = nil, boardingMinutes: Int? = nil, seats: Int? = nil) {
+        self.seats = seats; self.delayedTo = delayedTo; self.boardingMinutes = boardingMinutes
         self.id = id; self.airlineId = airlineId; self.title = title; self.description = description; self.start = start; self.end = end
         self.timeZone = timeZone; self.place = place; self.price = price; self.seatsLeft = seatsLeft; self.status = status
         self.image = image; self.imageAlt = imageAlt; self.video = video; self.url = url; self.button = button
     }
 
+    /// When it really starts: the new time if it is delayed.
+    public var startsAt: Date? { delayedTo ?? start }
+    /// When it really ends. A delay moves the end by as much as the start.
+    public var endsAt: Date? {
+        guard let start, let end, let delayedTo else { return end }
+        return end.addingTimeInterval(delayedTo.timeIntervalSince(start))
+    }
+    /// When boarding opens.
+    public var boardsAt: Date? { startsAt?.addingTimeInterval(-60 * Double(boardingMinutes ?? 0)) }
+
     /// True once it is over.
-    public func isOver(at now: Date) -> Bool { start.map { (end ?? $0) <= now } ?? false }
+    public func isOver(at now: Date) -> Bool { startsAt.map { (endsAt ?? $0) <= now } ?? false }
+
+    /// What the board says at this moment.
+    public func board(at now: Date) -> BoardState {
+        if status == .cancelled { return .cancelled }
+        guard let startsAt, let boardsAt else { return .anyTime }
+        if now >= startsAt { return .underWay }
+        if now >= boardsAt { return .boarding }
+        return delayedTo == nil ? .onTime : .delayed
+    }
+
+    /// "Boards in 3 days 4 hours". Nil when there is nothing to wait for.
+    public func countdown(at now: Date) -> String? {
+        guard [.onTime, .delayed].contains(board(at: now)), let boardsAt else { return nil }
+        return "\((boardingMinutes ?? 0) > 0 ? "Boards" : "Starts") in \(Self.length(boardsAt.timeIntervalSince(now)))"
+    }
+
+    /// "3 days 4 hours", "5 hours 10 min" or "12 min".
+    static func length(_ seconds: TimeInterval) -> String {
+        let minutes = Int(seconds / 60), days = minutes / 1_440, hours = minutes / 60 % 24
+        /// "1 day", "2 days".
+        func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+        if days > 0 { return count(days, "day") + (hours > 0 ? " " + count(hours, "hour") : "") }
+        if hours > 0 { return count(hours, "hour") + (minutes % 60 > 0 ? " \(minutes % 60) min" : "") }
+        return minutes > 0 ? "\(minutes) min" : "less than a minute"
+    }
     public var canBook: Bool { (status ?? .open) == .open && seatsLeft != 0 && link != nil }
     /// The booking link, only when it is a safe web address.
     public var link: URL? { FlightList.webAddress(url) }
@@ -64,8 +122,10 @@ public struct FlightOffering: Codable, Hashable, Sendable, Identifiable {
         var o = self
         o.title = clean(title, 140) ?? ""; o.description = clean(description, 2_000); o.place = clean(place); o.price = clean(price, 60)
         o.image = clean(image, 2_000); o.imageAlt = clean(imageAlt); o.video = clean(video, 2_000); o.url = clean(url, 2_000); o.button = clean(button, 40)
-        o.seatsLeft = seatsLeft.map { max($0, 0) }
-        if start == nil { o.end = nil; o.timeZone = nil }
+        o.seats = seats.flatMap { $0 > 0 ? $0 : nil }
+        o.seatsLeft = (seatsLeft ?? o.seats).map { max($0, 0) }   // all of them, until someone says otherwise
+        if start == nil { o.end = nil; o.timeZone = nil; o.delayedTo = nil; o.boardingMinutes = nil }
+        o.boardingMinutes = o.boardingMinutes.map { min(max($0, 0), 1_440) }
         return o
     }
 
@@ -75,6 +135,8 @@ public struct FlightOffering: Codable, Hashable, Sendable, Identifiable {
         var out: [String] = []
         if title.trimmingCharacters(in: .whitespaces).isEmpty { out.append("A flight needs a name") }
         if let start, let end, end <= start { out.append("\(name): it ends before it starts") }
+        if let start, let delayedTo, delayedTo <= start { out.append("\(name): the new time must be later than the planned one") }
+        if let seats, let seatsLeft, seatsLeft > seats { out.append("\(name): more seats left than there are") }
         for (what, link) in [("booking link", url), ("picture", image), ("video", video)] where !(link ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
             if FlightList.webAddress(link) == nil { out.append("\(name): the \(what) must start with https://") }
         }
@@ -105,7 +167,7 @@ public struct FlightList: Codable, Hashable, Sendable {
     /// The list to publish: cleaned, without what is over, and with only the airlines that fly.
     public init(airport: Airport, airlines: [Airline], offerings: [FlightOffering], payments: PaymentAccount? = nil, at now: Date) {
         let flights = offerings.map { $0.cleaned() }.filter { !$0.isOver(at: now) }
-            .sorted { ($0.start ?? .distantFuture, $0.title) < ($1.start ?? .distantFuture, $1.title) }
+            .sorted { ($0.startsAt ?? .distantFuture, $0.title) < ($1.startsAt ?? .distantFuture, $1.title) }
         format = Self.currentFormat
         self.airport = Host(id: airport.id, name: airport.name, summary: airport.summary)
         self.airlines = airlines.filter { a in flights.contains { $0.airlineId == a.id } }.map { Carrier(id: $0.id, name: $0.displayName) }
@@ -121,7 +183,7 @@ public struct FlightList: Codable, Hashable, Sendable {
 
     /// What is still ahead, soonest first; flights without a date come last.
     public func upcoming(at now: Date) -> [FlightOffering] {
-        flights.filter { !$0.isOver(at: now) }.sorted { ($0.start ?? .distantFuture, $0.title) < ($1.start ?? .distantFuture, $1.title) }
+        flights.filter { !$0.isOver(at: now) }.sorted { ($0.startsAt ?? .distantFuture, $0.title) < ($1.startsAt ?? .distantFuture, $1.title) }
     }
 
     /// The airline's name for one offering.

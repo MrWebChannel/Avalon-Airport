@@ -49,6 +49,16 @@ final class TicketStore {
         if !tickets.isEmpty { save() }
     }
 
+    /// Build 50: brings delays and cancellations from the airport's list to the tickets for its flights.
+    func follow(_ list: FlightList) {
+        var changed = false
+        for i in tickets.indices where tickets[i].account == list.payments {
+            guard let latest = list.flights.first(where: { $0.id == tickets[i].offering.id }), latest != tickets[i].offering else { continue }
+            tickets[i].follow(latest); changed = true
+        }
+        if changed { save() }
+    }
+
     /// Removes an unpaid ticket, or one that is over.
     func remove(_ ticket: FlightTicket) { tickets.removeAll { $0.id == ticket.id }; save() }
 
@@ -87,6 +97,7 @@ struct TicketRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(ticket.offering.title).font(.headline)
                 Text(OfferingWords.when(ticket.offering)).font(.caption).foregroundStyle(.secondary)
+                OfferingBoardLine(offering: ticket.offering)
             }
             Spacer()
             TicketBadge(ticket: ticket)

@@ -1,6 +1,6 @@
 // Map
 // Does: The screens for public flights: preparing and publishing a list, and seeing what an airport has coming up.
-// Domain: FlightList, FlightOffering, Airport, Airline
+// Domain: FlightList, FlightOffering, BoardState, Airport, Airline
 // Interactions: I-48, I-49, I-50
 
 import SwiftUI
@@ -36,8 +36,20 @@ struct FlightListEditorView: View {
                 ForEach(draft.offerings) { offering in
                     Button { editing = offering } label: { OfferingRow(offering: offering, airline: airlineName(offering), showsOver: true) }
                         .foregroundStyle(.primary)
+                        // Build 50: the quick changes on the day. They go out with the next Publish.
+                        .swipeActions(edge: .leading) {
+                            Button(offering.status == .cancelled ? "Not cancelled" : "Cancelled") { change(offering) { $0.status = $0.status == .cancelled ? .open : .cancelled } }
+                                .tint(offering.status == .cancelled ? .green : .red)
+                            if offering.start != nil, offering.status != .cancelled {
+                                Button(offering.delayedTo == nil ? "30 min late" : "+30 min") { change(offering) { $0.delayedTo = $0.startsAt?.addingTimeInterval(1_800) } }.tint(.orange)
+                                if offering.delayedTo != nil { Button("On time") { change(offering) { $0.delayedTo = nil } }.tint(.green) }
+                            }
+                        }
                 }
                 .onDelete { rows in model.flightLists.edit(key) { $0.offerings.remove(atOffsets: rows) } }
+                if !missing.isEmpty {
+                    Button { addAll() } label: { Label(missing.count == 1 ? "Add \(missing[0].title)" : "Add all \(missing.count) flights of this airport", systemImage: "airplane.departure") }
+                }
                 Menu {
                     ForEach(file.airlines(in: airport)) { airline in
                         ForEach(file.flights(of: airline.id)) { flight in
@@ -49,7 +61,7 @@ struct FlightListEditorView: View {
             } header: {
                 Text("Flights")
             } footer: {
-                Text("Everything here becomes public. Leave out guests' names, and write \"address after booking\" for a private place.")
+                Text("Swipe a flight to the right to mark it late or cancelled, then publish the changes. Everything here becomes public. Leave out guests' names, and write \"address after booking\" for a private place.")
             }
 
             Section {
@@ -82,10 +94,11 @@ struct FlightListEditorView: View {
                     Text(FlightList.widgetCode(for: address)).font(.caption.monospaced()).textSelection(.enabled)
                     Button(copied ? "Copied" : "Copy the code") { UIPasteboard.general.string = FlightList.widgetCode(for: address); copied = true }
                     ShareLink("Share the list's address", item: address)
+                    Button("Copy the list") { UIPasteboard.general.string = (try? list.json()).map { String(decoding: $0, as: UTF8.self) } }
                 } header: {
                     Text("For your website")
                 } footer: {
-                    Text("Paste the code once, in an HTML or Embed block. To change its look, use the flight widget page with \"Pull them from a flight list on the web\". To show the list inside Avalon for everyone, put its address in your hub file as flightList.")
+                    Text("Paste the code once, in an HTML or Embed block. To change its look, or the wording for one website, use the flight widget page: choose \"Avalon\" there and paste the list. To show the list inside Avalon for everyone, put its address in your hub file as flightList.")
                 }
             }
         }
@@ -106,7 +119,26 @@ struct FlightListEditorView: View {
         } message: { Text(model.flightLists.errorMessage ?? "") }
     }
 
+    /// Flights this airport's airlines offer, including ones approved from the Flight Builder, that aren't on the list yet.
+    private var missing: [Flight] {
+        let there = Set(draft.offerings.map { "\($0.airlineId ?? "")/\($0.title)" })
+        return file.airlines(in: airport).flatMap { file.flights(of: $0.id) }.filter { !there.contains("\($0.airlineId)/\($0.title)") }
+    }
+
+    /// Puts them all on the list, without a date. Nothing is public until it is published.
+    private func addAll() {
+        let new = missing.map { FlightOffering(airlineId: $0.airlineId, title: $0.title, description: $0.description, url: $0.url).cleaned() }
+        model.flightLists.edit(key) { $0.offerings += new }
+    }
+
     private func airlineName(_ offering: FlightOffering) -> String? { file.airlines(in: airport).first { $0.id == offering.airlineId }?.displayName }
+
+    /// A quick change to one flight on the list.
+    private func change(_ offering: FlightOffering, _ edit: @escaping (inout FlightOffering) -> Void) {
+        model.flightLists.edit(key) { draft in
+            if let i = draft.offerings.firstIndex(where: { $0.id == offering.id }) { edit(&draft.offerings[i]) }
+        }
+    }
 
     /// Opens a new flight. It joins the list when saved.
     private func add(_ offering: FlightOffering) { editing = offering }
@@ -153,6 +185,7 @@ struct OfferingRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(offering.title.isEmpty ? "New flight" : offering.title).font(.headline)
                 Text(OfferingWords.when(offering)).font(.subheadline)
+                OfferingBoardLine(offering: offering)
                 Text([airline, offering.place].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                 if showsOver, offering.isOver(at: Date()) { Text("Over, no longer published").font(.caption).foregroundStyle(.orange) }
             }
@@ -165,19 +198,50 @@ struct OfferingRow: View {
     }
 }
 
+/// Build 50: on time, delayed, boarding or cancelled, and how long until boarding.
+struct OfferingBoardLine: View {
+    let offering: FlightOffering
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 20)) { context in
+            let state = offering.board(at: context.date)
+            if state != .anyTime, !offering.isOver(at: context.date) {
+                HStack(spacing: 6) {
+                    Text(state.title).font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 2)
+                        .foregroundStyle(state == .delayed ? Color.black : Color.white).background(color(state), in: Capsule())
+                    if let wait = offering.countdown(at: context.date) { Text(wait).font(.caption).foregroundStyle(.secondary) }
+                }
+                if offering.delayedTo != nil, state != .cancelled {
+                    Text("Was \(OfferingWords.when(offering, planned: true))").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func color(_ state: BoardState) -> Color {
+        switch state {
+        case .onTime, .anyTime: return Color(red: 0.04, green: 0.42, blue: 0.23)
+        case .delayed: return Color(red: 1, green: 0.70, blue: 0)
+        case .boarding, .underWay: return Color(red: 0.04, green: 0.34, blue: 0.76)
+        case .cancelled: return Color(red: 0.70, green: 0.15, blue: 0.12)
+        }
+    }
+}
+
 /// Dates and seats in words, the same as the widget.
 enum OfferingWords {
     /// "Thu, Jan 21, 6:30 PM PST", on the clock where it happens.
-    static func when(_ o: FlightOffering) -> String {
-        guard let start = o.start else { return "Start any time" }
+    static func when(_ o: FlightOffering, planned: Bool = false) -> String {
+        guard let start = planned ? o.start : o.startsAt else { return "Start any time" }
         var style = Date.FormatStyle(date: .abbreviated, time: .shortened).weekday(.abbreviated).timeZone(.specificName(.short))
         if let zone = o.timeZone.flatMap(TimeZone.init(identifier:)) { style.timeZone = zone }
         return start.formatted(style)
     }
-    /// "3 seats left", "Full" or "Cancelled".
+    /// "3 seats left", "8 of 20 seats left" or "Full".
     static func seats(_ o: FlightOffering) -> String? {
-        if o.status == .cancelled { return "Cancelled" }
+        if o.status == .cancelled { return nil }   // the board line says so
         if o.status == .full || o.seatsLeft == 0 { return "Full" }
+        if let left = o.seatsLeft, let seats = o.seats { return "\(left) of \(seats) seats left" }
         return o.seatsLeft.map { "\($0) seat\($0 == 1 ? "" : "s") left" }
     }
 }
@@ -211,14 +275,25 @@ struct OfferingEditorView: View {
                         offering.start = on ? soon : nil
                         offering.end = on ? soon.addingTimeInterval(5_400) : nil
                         offering.timeZone = on ? TimeZone.current.identifier : nil
+                        offering.delayedTo = nil; offering.boardingMinutes = on ? 30 : nil
                     }))
                     if offering.start != nil {
                         DatePicker("Starts", selection: Binding(get: { offering.start ?? Date() }, set: { new in
                             // The length stays the same when the start moves.
                             if let start = offering.start, let end = offering.end { offering.end = new.addingTimeInterval(end.timeIntervalSince(start)) }
+                            // A delay keeps its length too.
+                            if let start = offering.start, let late = offering.delayedTo { offering.delayedTo = new.addingTimeInterval(late.timeIntervalSince(start)) }
                             offering.start = new
                         }))
                         DatePicker("Ends", selection: Binding(get: { offering.end ?? offering.start ?? Date() }, set: { offering.end = $0 }))
+                        Picker("Boarding opens", selection: Binding(get: { offering.boardingMinutes ?? 0 }, set: { offering.boardingMinutes = $0 })) {
+                            Text("At the start").tag(0)
+                            ForEach(Array(Set([5, 10, 15, 30, 45, 60, 90, 120, offering.boardingMinutes ?? 0]).subtracting([0])).sorted(), id: \.self) { Text("\($0) min before").tag($0) }
+                        }
+                        Toggle("Delayed", isOn: Binding(get: { offering.delayedTo != nil }, set: { offering.delayedTo = $0 ? offering.start?.addingTimeInterval(1_800) : nil }))
+                        if offering.delayedTo != nil {
+                            DatePicker("New time", selection: Binding(get: { offering.delayedTo ?? Date() }, set: { offering.delayedTo = $0 }))
+                        }
                         LabeledContent("Time zone", value: zone.localizedName(for: .generic, locale: .current) ?? zone.identifier)
                     } else {
                         Text("People can start any time, such as an online course.").font(.footnote).foregroundStyle(.secondary)
@@ -228,7 +303,8 @@ struct OfferingEditorView: View {
                 .environment(\.timeZone, zone)
                 Section {
                     TextField("Price, such as $45 or Free", text: text(\.price))
-                    TextField("Seats left (empty: not shown)", text: Binding(get: { offering.seatsLeft.map(String.init) ?? "" }, set: { offering.seatsLeft = Int($0) })).keyboardType(.numberPad)
+                    TextField("Seats in total (empty: not shown)", text: Binding(get: { offering.seats.map(String.init) ?? "" }, set: { offering.seats = Int($0) })).keyboardType(.numberPad)
+                    TextField("Seats left", text: Binding(get: { offering.seatsLeft.map(String.init) ?? "" }, set: { offering.seatsLeft = Int($0) })).keyboardType(.numberPad)
                     Picker("Status", selection: Binding(get: { offering.status ?? .open }, set: { offering.status = $0 })) {
                         ForEach(OfferingStatus.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
@@ -304,7 +380,11 @@ struct UpcomingFlightsView: View {
 
     private func load() async {
         guard let address = model.flightLists.address(for: airport) else { return }
-        do { list = try await model.flightLists.read(address); problem = nil }
+        do {
+            let latest = try await model.flightLists.read(address)
+            list = latest; problem = nil
+            model.tickets.follow(latest)   // a bought ticket shows a delay or a cancellation
+        }
         catch is CancellationError {}
         catch { problem = error.localizedDescription }
     }

@@ -115,6 +115,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | `AuthorityState` | [AvalonKit/Sources/Model/Authority.swift](../AvalonKit/Sources/Model/Authority.swift) | - |
 | `BadgeRule` | [AvalonKit/Sources/Model/PassportRules.swift](../AvalonKit/Sources/Model/PassportRules.swift) | - |
 | `BoardingPass` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | DemoJourneys.swift, FlightBoard.swift, FlightTower.swift, JourneyVisuals.swift, BoardViews.swift, JourneyScreens.swift, LegCards.swift, ProviderMap.swift, JourneyAdapters.swift |
+| `BoardState` | [AvalonKit/Sources/Model/FlightList.swift](../AvalonKit/Sources/Model/FlightList.swift) | FlightListViews.swift |
 | `BTS3Ring` | [AvalonKit/Sources/Model/Orbit.swift](../AvalonKit/Sources/Model/Orbit.swift) | OrbitView.swift, OrbitScreen.swift |
 | `BusinessAddress` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | ProviderMap.swift |
 | `BusinessContact` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | AddressBook.swift, NamePictures.swift |

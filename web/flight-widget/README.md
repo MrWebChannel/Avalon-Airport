@@ -29,6 +29,10 @@ That address follows `main`, and changes can take up to a day to reach websites.
 | `filter` | `on` to let visitors choose an airline |
 | `airline` | Show one airline only (its id or name) |
 | `limit` | Show at most this many |
+| `status` | `off` hides on time, delayed and boarding. A cancelled flight always says so. |
+| `countdown` | `off` hides "Boards in 3 days 4 hours" |
+| `seats` | `off` hides seats left |
+| `demo` | `on` plays a fast clock and simulated seats, with a label. Never for a real site. |
 | `badge` | `off` hides "Flight board by Avalon Airport" |
 | `lang` | Language for dates, such as `es` |
 
@@ -38,10 +42,14 @@ Designers can also style `avalon-flights::part(heading)`, `part(flight)`, `part(
 
 See `flights.sample.json` (sample dates, prices and video). Only `title` is required for a flight. Pictures, videos and booking links must be https. Videos: YouTube, Vimeo, or an `.mp4`, `.m4v`, `.mov` or `.webm` file. A list on another website must allow other sites to read it (CORS).
 
+**Board fields:** `delayedTo` (the new starting time), `boardingMinutes` (how long before the start boarding opens), `status` (`open`, `full`, `cancelled`), `seats` and `seatsLeft`.
+
+**Changes for one website:** with `src`, put `{"format":"avalon-flight-changes/1","flights":[{"id":"...","title":"..."},{"id":"...","hidden":true}]}` in a `<script type="application/json">` inside the tag. Only wording, price, pictures and links can change. Times, delays, seats and cancellations always come from the list.
+
 **Everything in a flight list is public.** No guest names, private addresses or contact details.
 
 ## Limits
 
 - In the app: Hub, an airport, **Flights on your website**. Publish there, and copy the code or the list's address (build 48). Websites follow within a few minutes.
-- Seats left don't count down by themselves.
+- Seats left go down when whoever runs the airport changes the number. They aren't counted from bookings yet.
 - Some website builders allow custom code only on paid plans.

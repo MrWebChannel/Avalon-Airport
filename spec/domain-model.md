@@ -504,6 +504,11 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 
 - A flight list is public. It never holds Passengers, contacts, journeys or anything from Jet-Stream. A private address is written as "address after booking".
 - Pictures and videos are https links. The widget draws a default picture when there is none.
+- **The board (build 50).** On time, Delayed, Boarding, Under way or Cancelled, worked out from the times (`start`, `delayedTo`, `boardingMinutes`) by the same rules in the app and the widget, so it is right without anyone updating it. A delay keeps the planned time beside the new one. "Boards in 3 days 4 hours" counts down. `seats` and `seatsLeft` show as a bar that empties; whoever runs the airport changes the number.
+- **Every flight of the airport** can go on the list at once, including flights built in the Flight Builder and approved. Each stays private until published.
+- **One website may differ.** The code can carry changes on top of the list (`avalon-flight-changes/1`): wording, price text, pictures, links, or leaving a flight out. Dates, delays, seats and cancellations always come from the airport.
+- The widget reads the list again every two minutes while someone is looking. If it can't, it says since when it isn't updated.
+- **Demo** (`demo="on"`): a fast clock and simulated seats, always labelled, so it can't pass for real availability.
 - The widget only reads. It has no key, sets no cookie and reports nothing.
 - **Publishing (build 48).** The app keeps a draft per airport on the device. Publishing needs the verified-human check, which covers every word of the list and its address. The list is one JSON file with a random address in a public Supabase bucket (`flight-lists`), apart from Jet-Stream. Anyone with the address can read it; nobody can browse for others; only the account that first published it can change or remove it; up to 25 lists per account (`spec/supabase/build-48-flight-lists.sql`).
 - Every airport works the same way. A hub file may hold the address (`flightList` on an Airport), and then everyone with that file sees Upcoming flights in the app.

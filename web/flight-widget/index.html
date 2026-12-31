@@ -31,8 +31,8 @@ header p{margin:6px 0 0;max-width:62ch}
 .desk{display:grid;grid-template-columns:330px minmax(0,1fr);gap:28px;padding:22px 16px 34px;align-items:start}
 .stage{position:sticky;top:12px;order:2}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
-.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.seg button{flex:1;min-height:44px;padding:6px 14px;border:0;background:none;font-weight:600}
+.seg{display:flex;flex:none;max-width:100%;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1 0 auto;white-space:nowrap;min-height:44px;padding:6px 14px;border:0;background:none;font-weight:600}
 .seg button+button{border-left:1px solid var(--line)}
 .seg [aria-pressed=true]{background:var(--sign);color:#111}
 #site{margin:0 auto;padding:20px;border-radius:8px;background:#fff;color:#17191c;font-family:Arial,sans-serif;box-shadow:0 0 0 1px var(--line);max-height:calc(100vh - 90px);overflow:auto}
@@ -53,7 +53,8 @@ input[type=range]{width:100%;height:32px;accent-color:#c28e00}
 <main class="desk">
   <section class="stage" aria-label="Preview">
     <div class="bar"><h2 style="margin:0">Preview</h2>
-      <div class="seg" id="view" role="group" aria-label="Preview as"><button type="button" data-v="wide">Computer</button><button type="button" data-v="phone">Phone</button><button type="button" data-v="dark">Dark site</button></div></div>
+      <div class="seg" id="view" role="group" aria-label="Preview as"><button type="button" data-v="wide">Computer</button><button type="button" data-v="phone">Phone</button><button type="button" data-v="dark">Dark site</button></div>
+      <button type="button" class="btn" id="play">Play demo</button></div>
     <div id="site"><avalon-flights id="live"></avalon-flights></div>
     <p class="small" id="made" style="margin-top:10px">Sample dates, prices and video. Change them under "Your flights".</p>
   </section>
@@ -81,9 +82,12 @@ input[type=range]{width:100%;height:32px;accent-color:#c28e00}
       <label class="color"><input type="color" id="text"> Text on the card</label>
       <label class="tick"><input type="checkbox" id="hasBackground"> Color behind the cards</label>
       <label class="color" id="backgroundBox"><input type="color" id="background"> Behind the cards</label></fieldset>
-    <fieldset><legend>What visitors can do</legend>
+    <fieldset><legend>What visitors see and can do</legend>
       <label class="tick"><input type="checkbox" id="popup"> Open a pop-up with the video and details</label>
       <label class="tick"><input type="checkbox" id="filter"> Choose an airline</label>
+      <label class="tick"><input type="checkbox" id="status"> Show on time, delayed and boarding</label>
+      <label class="tick"><input type="checkbox" id="countdown"> Show days and hours until boarding</label>
+      <label class="tick"><input type="checkbox" id="seats"> Show seats left</label>
       <label class="tick"><input type="checkbox" id="badge"> Show "Flight board by Avalon Airport"</label></fieldset>
     <button type="button" class="quiet" id="reset">Start over</button>
   </form>
@@ -99,6 +103,22 @@ pre{margin:14px 0;padding:16px;background:#15171a;color:#fff;border-radius:8px;f
 .pick{display:grid;gap:4px;margin-bottom:12px}
 </style>
 <section class="band"><div>
+  <h2>Where the flights come from</h2>
+  <div class="pick" role="radiogroup" aria-label="Where the flights come from">
+    <label class="tick"><input type="radio" name="from" id="fromAddress" value="address"> Avalon: every public flight of the airport, updating by itself</label>
+    <label class="tick"><input type="radio" name="from" id="fromInside" value="inside"> This page: I type them here, and copy the code again when they change</label></div>
+</div></section>
+<section class="band" id="pulledBox" hidden style="padding-top:0"><div>
+  <label class="field" style="max-width:640px"><span>Address of the airport's flight list</span><input id="address" inputmode="url" placeholder="https://..."></label>
+  <p class="small" style="max-width:68ch">In Avalon: Hub, your airport, "Flights on your website", then "Share the list's address".</p>
+  <h2 style="margin-top:22px">Changes for this website only</h2>
+  <p style="max-width:68ch;margin:0 0 14px">Optional. Use other words, pictures, links or prices here than in Avalon, or leave a flight out. Dates, delays, seats and cancellations always come from Avalon, so this website can't say "on time" when it isn't.</p>
+  <div class="list" id="pulled"></div>
+  <div class="row"><button type="button" class="btn" id="load">Load the flights</button><button type="button" class="quiet" id="openPulled">Paste the list instead</button></div>
+  <div id="pastePulled" hidden style="margin-top:14px"><label class="field"><span>List copied from Avalon ("Copy the list")</span><textarea id="pulledText" rows="6"></textarea></label><button type="button" class="btn" id="usePulled">Use this list</button></div>
+  <p id="pulledNote" role="status"></p>
+</div></section>
+<section class="band" id="ownBox" style="padding-top:0"><div>
   <h2>Your flights</h2>
   <p style="max-width:68ch;margin:0 0 16px">Everything here becomes public on your website. Write "address after booking" for a private place, and leave guests' names out. Flights leave the widget by themselves when they end.</p>
   <label class="field" style="max-width:420px"><span>Airport</span><input id="airport"></label>
@@ -109,10 +129,6 @@ pre{margin:14px 0;padding:16px;background:#15171a;color:#fff;border-radius:8px;f
 </div></section>
 <section class="code"><div>
   <h2>Code for your website</h2>
-  <div class="pick" role="radiogroup" aria-label="Where the flights come from">
-    <label class="tick"><input type="radio" name="from" id="fromInside" value="inside"> Keep the flights inside the code (simplest; copy it again when flights change)</label>
-    <label class="tick"><input type="radio" name="from" id="fromAddress" value="address"> Pull them from a flight list on the web (every website updates by itself)</label></div>
-  <label class="field" id="addressBox" style="max-width:640px"><span>Address of the flight list</span><input id="address" inputmode="url" placeholder="https://your-site.com/flights.json"></label>
   <button type="button" class="btn" id="copyCode">Copy the code</button> <span id="codeNote" role="status"></span>
   <pre id="code" tabindex="0"></pre>
   <p class="small" style="max-width:72ch">Paste it into an "HTML", "Embed" or "Custom code" block. It sets no cookies. YouTube and Vimeo are contacted only when a visitor opens that flight's pop-up.</p>
@@ -126,7 +142,7 @@ const KEEP = 'avalon-flight-widget';
 const T = customElements.get('avalon-flights').tools;
 const FONTS = ['Montserrat', 'Poppins', 'Nunito', 'Overpass', 'Oswald', 'Lora', 'Merriweather', 'Playfair Display'];
 const BASE = { layout: 'cards', size: 'medium', limit: '', corners: 12, image: 'wide', font: '', other: '', fontSize: 16, heading: null, button: 'Book',
-  accent: '#ffc72c', card: '#ffffff', text: '#17191c', hasBackground: false, background: '#eceef0', popup: true, filter: false, badge: true };
+  accent: '#ffc72c', card: '#ffffff', text: '#17191c', hasBackground: false, background: '#eceef0', popup: true, filter: false, badge: true, status: true, countdown: true, seats: true };
 const STYLES = {
   'Runway': {},
   'Night tower': { accent: '#ffc72c', card: '#1d232c', text: '#f4f5f6', hasBackground: true, background: '#0f1318', corners: 8, font: 'Overpass' },
@@ -134,8 +150,8 @@ const STYLES = {
   'Departures': { layout: 'board', accent: '#ffc72c', card: '#15171a', text: '#ffffff', corners: 4, font: 'Overpass' }
 };
 const ZONES = ['America/Los_Angeles', 'America/Denver', 'America/Phoenix', 'America/Chicago', 'America/New_York', 'America/Anchorage', 'Pacific/Honolulu', 'Europe/London', 'Europe/Paris', 'Asia/Dubai', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'];
-let S = { look: { ...BASE }, list: null, view: 'wide', from: 'inside', address: '', sample: true };
-let sample = null;
+let S = { look: { ...BASE }, list: null, view: 'wide', from: 'inside', address: '', pulled: null, changes: {}, sample: true };
+let sample = null, playing = false;
 
 // ---- Times: kept as exact moments, edited as the clock on the wall where the flight is ----
 const wall = (ms, zone) => {
@@ -166,6 +182,9 @@ function settings() {
   if (!l.popup) out.popup = 'off';
   if (l.filter) out.filter = 'on';
   if (!l.badge) out.badge = 'off';
+  if (!l.status) out.status = 'off';
+  if (!l.countdown) out.countdown = 'off';
+  if (!l.seats) out.seats = 'off';
   return out;
 }
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -176,32 +195,42 @@ function codeText() {
   const attrs = Object.entries({ ...(away ? { src: S.address || 'https://your-site.com/flights.json' } : {}), ...settings() }).map(([k, v]) => ` ${k}="${esc(v).replace(/[^\x00-\x7f]/gu, c => `&#${c.codePointAt(0)};`)}"`).join('');
   const list = structuredClone(S.list);
   for (const f of list.flights) for (const k of ['image', 'video']) if (f[k]) f[k] = T.safeURL(f[k], HOME) || undefined;
-  const inside = away ? '' : `\n<script type="application/json">\n${plain(JSON.stringify(list, null, 1).replace(/</g, '\\u003c'), c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))}\n<\/script>\n`;
+  const changed = changesList();
+  const inside = away ? (changed.length ? `\n<script type="application/json">\n${plain(JSON.stringify({ format: T.CHANGES, flights: changed }, null, 1).replace(/</g, '\\u003c'), c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))}\n<\/script>\n` : '') : `\n<script type="application/json">\n${plain(JSON.stringify(list, null, 1).replace(/</g, '\\u003c'), c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))}\n<\/script>\n`;
   return `${font ? `<link rel="stylesheet" href="${esc(fontLink(font))}">\n` : ''}<avalon-flights${attrs}>${inside}</avalon-flights>\n<script async src="${HOME}avalon-flights.js"><\/script>`;
 }
+/** What this website says differently, one entry per changed flight. */
+const changesList = () => Object.entries(S.changes).map(([id, c]) => ({ id, ...c })).filter(c => Object.keys(c).length > 1);
 const light = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
 const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
 function show() {
   const live = $('live'), want = settings(), l = S.look;
-  for (const name of live.getAttributeNames()) if (name !== 'id' && !(name in want)) live.removeAttribute(name);
+  for (const name of live.getAttributeNames()) if (name !== 'id' && name !== 'demo' && !(name in want)) live.removeAttribute(name);
   for (const [k, v] of Object.entries(want)) live.setAttribute(k, v);
   const font = fontName(l);
   if (font && ![...document.querySelectorAll('link[data-f]')].some(x => x.dataset.f === font)) {
     const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: fontLink(font) });
     link.dataset.f = font; document.head.append(link);
   }
-  live.data = structuredClone(S.list);
+  const away = S.from === 'address';
+  live.changes = away ? { format: T.CHANGES, flights: changesList() } : null;
+  live.data = structuredClone(away && S.pulled ? S.pulled : S.list);
+  $('ownBox').hidden = away; $('pulledBox').hidden = !away;
+  if (playing) live.setAttribute('demo', 'on'); else live.removeAttribute('demo');
+  $('play').textContent = playing ? 'Stop demo' : 'Play demo';
   $('site').className = S.view;
   for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.v === S.view);
   $('cornersOut').value = l.corners; $('fontSizeOut').value = l.fontSize;
   $('otherBox').hidden = l.font !== 'other'; $('backgroundBox').hidden = !l.hasBackground;
   const hard = contrast(l.text, l.card) < 4.5 ? 'The text is hard to read on that card color.' : l.hasBackground && contrast(l.text, l.background) < 4.5 ? 'The heading is hard to read on the color behind the cards.' : '';
   $('warn').hidden = !hard; $('warn').textContent = hard;
-  $('made').hidden = !S.sample;
+  $('made').hidden = !S.sample || (away && !!S.pulled);
+  if (away && !S.pulled) { $('made').hidden = false; $('made').textContent = 'Sample flights. Your website will show the ones published from Avalon.'; }
+  else $('made').textContent = 'Sample dates, prices and video. Change them under "Your flights".';
   $('noPics').hidden = l.layout !== 'board';
   const own = S.list.flights.filter(f => f.button).map(f => f.title);
   $('ownButtons').hidden = !own.length; $('ownButtons').textContent = `Has its own button text, set under "Your flights": ${own.join(', ')}.`;
-  $('addressBox').hidden = S.from !== 'address'; $('fromInside').checked = S.from === 'inside'; $('fromAddress').checked = S.from === 'address';
+  $('fromInside').checked = S.from === 'inside'; $('fromAddress').checked = S.from === 'address';
   $('code').textContent = codeText();
   try { localStorage.setItem(KEEP, JSON.stringify(S)); } catch {}
 }
@@ -213,8 +242,8 @@ function fill() {
 }
 
 // ---- Flights ----
-const FIELDS = [['title', 'Flight'], ['airline', 'Airline'], ['start', 'Starts', 'datetime-local'], ['end', 'Ends', 'datetime-local'], ['timeZone', 'Time zone', 'zone'], ['place', 'Place'], ['price', 'Price'], ['seatsLeft', 'Seats left', 'number'],
-  ['status', 'Status', 'status'], ['url', 'Booking page (https)', 'url'], ['button', 'Button (empty: same as the others)'], ['image', 'Picture address (https; empty for the default)', 'url'], ['imageAlt', 'What the picture shows'], ['video', 'Video: YouTube, Vimeo or .mp4 address', 'url'], ['description', 'Description', 'long']];
+const FIELDS = [['title', 'Flight'], ['airline', 'Airline'], ['start', 'Starts', 'datetime-local'], ['end', 'Ends', 'datetime-local'], ['timeZone', 'Time zone', 'zone'], ['place', 'Place'], ['price', 'Price'], ['seats', 'Seats in total', 'number'], ['seatsLeft', 'Seats left', 'number'],
+  ['status', 'Booking', 'status'], ['delayedTo', 'Delayed to (empty: on time)', 'datetime-local'], ['boardingMinutes', 'Boarding opens, minutes before', 'number'], ['url', 'Booking page (https)', 'url'], ['button', 'Button (empty: same as the others)'], ['image', 'Picture address (https; empty for the default)', 'url'], ['imageAlt', 'What the picture shows'], ['video', 'Video: YouTube, Vimeo or .mp4 address', 'url'], ['description', 'Description', 'long']];
 const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles';
 function flightsForm(openAt = -1) {
   const box = $('flights'); box.replaceChildren();
@@ -234,7 +263,7 @@ function flightsForm(openAt = -1) {
       input.value = key === 'airline' ? S.list.airlines?.find(a => a.id === f.airlineId)?.name || '' : kind === 'datetime-local' ? toWall(f[key], zone) : key === 'timeZone' ? zone : f[key] ?? (key === 'status' ? 'open' : '');
       const hint = document.createElement('span'); hint.className = 'small'; hint.style.margin = '2px 0 0';
       const check = () => {
-        const v = input.value.trim(), bad = !v ? '' : key === 'video' && !T.videoFrom(v, document.baseURI) ? 'This isn\'t a YouTube, Vimeo or .mp4 address.' : kind === 'url' && !T.safeURL(v, document.baseURI) ? 'This address must start with https://.' : key === 'end' && f.start && f.end && f.end <= f.start ? 'The end is before the start.' : '';
+        const v = input.value.trim(), bad = !v ? '' : key === 'video' && !T.videoFrom(v, document.baseURI) ? 'This isn\'t a YouTube, Vimeo or .mp4 address.' : kind === 'url' && !T.safeURL(v, document.baseURI) ? 'This address must start with https://.' : key === 'end' && f.start && f.end && f.end <= f.start ? 'The end is before the start.' : key === 'delayedTo' && f.start && v && f.delayedTo <= f.start ? 'The new time must be later than the start.' : '';
         hint.textContent = bad; input.setAttribute('aria-invalid', !!bad);
       };
       input.addEventListener('input', () => {
@@ -246,8 +275,8 @@ function flightsForm(openAt = -1) {
           f.airlineId = v ? a.id : undefined;
           S.list.airlines = S.list.airlines.filter(x => S.list.flights.some(y => y.airlineId === x.id));
         } else if (kind === 'datetime-local') { f.timeZone ??= zone; f[key] = v ? toISO(v, f.timeZone) : undefined; }
-        else if (key === 'timeZone') { const [a, b] = ['start', 'end'].map(k => $(`f${i}-${k}`).value); f.timeZone = v; f.start = a ? toISO(a, v) : undefined; f.end = b ? toISO(b, v) : undefined; }
-        else if (key === 'seatsLeft') f.seatsLeft = v === '' ? undefined : Math.max(0, Math.floor(+v));
+        else if (key === 'timeZone') { const typed = ['start', 'end', 'delayedTo'].map(k => [k, $(`f${i}-${k}`).value]); f.timeZone = v; for (const [k, t] of typed) f[k] = t ? toISO(t, v) : undefined; }
+        else if (kind === 'number') f[key] = v === '' ? undefined : Math.max(0, Math.floor(+v));
         else f[key] = v || undefined;
         if (key === 'title') s.textContent = v || 'New flight';
         check(); show();
@@ -261,6 +290,39 @@ function flightsForm(openAt = -1) {
     g.append(acts); box.append(d);
   });
 }
+/** Wording for this website, per pulled flight. An empty box means: as in Avalon. */
+function pulledForm() {
+  const box = $('pulled'); box.replaceChildren();
+  for (const [i, f] of (S.pulled?.flights || []).entries()) {
+    if (!f?.id) continue;
+    const mine = () => S.changes[f.id] || {}, d = document.createElement('details'), s = document.createElement('summary'), g = document.createElement('div');
+    const name = () => { const n = Object.keys(mine()).length; s.textContent = f.title + (mine().hidden ? ' (left out here)' : n ? ` (${n} change${n === 1 ? '' : 's'})` : ''); };
+    const set = (key, value) => { const c = { ...mine() }; if (value) c[key] = value; else delete c[key]; if (Object.keys(c).length) S.changes[f.id] = c; else delete S.changes[f.id]; name(); show(); };
+    name(); d.append(s, g);
+    const hide = document.createElement('label'), tick = document.createElement('input');
+    hide.className = 'tick wide'; tick.type = 'checkbox'; tick.id = `p${i}-hidden`; tick.checked = mine().hidden === true;
+    tick.oninput = () => set('hidden', tick.checked); hide.append(tick, ' Leave this flight out here'); g.append(hide);
+    for (const [key, label, kind] of FIELDS.filter(x => T.CHANGEABLE.includes(x[0]))) {
+      const l = document.createElement('label'), t = document.createElement('span'), input = document.createElement(kind === 'long' ? 'textarea' : 'input'), hint = document.createElement('span');
+      l.className = 'field' + (kind === 'long' ? ' wide' : ''); t.textContent = label; input.id = `p${i}-${key}`; input.placeholder = f[key] || ''; input.value = mine()[key] || '';
+      hint.className = 'small'; hint.style.margin = '2px 0 0';
+      input.oninput = () => { const v = input.value.trim();
+        hint.textContent = !v ? '' : key === 'video' && !T.videoFrom(v, document.baseURI) ? 'This isn\'t a YouTube, Vimeo or .mp4 address.' : kind === 'url' && !T.safeURL(v, document.baseURI) ? 'This address must start with https://.' : '';
+        set(key, v); };
+      l.append(t, input, hint); g.append(l);
+    }
+    box.append(d);
+  }
+}
+/** Takes a pulled list, and drops changes for flights that are no longer on it. */
+function usePulled(data) {
+  T.readList(data, document.baseURI);
+  S.pulled = data;
+  const ids = new Set(data.flights.map(f => f?.id));
+  for (const id of Object.keys(S.changes)) if (!ids.has(id)) delete S.changes[id];
+  pulledForm(); show();
+  $('pulledNote').textContent = `${data.flights.length} flight${data.flights.length === 1 ? '' : 's'} from ${data.airport?.name || 'the airport'}.`;
+}
 function note(text, undo) {
   const n = $('listNote'); n.textContent = text;
   if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'quiet'; b.textContent = 'Undo'; b.onclick = () => { undo(); n.textContent = ''; }; n.append(b); }
@@ -273,9 +335,10 @@ async function copy(text, where, done) {
 // ---- Wiring ----
 $('font').append(new Option('Same as my website', ''), ...FONTS.map(f => new Option(f, f)), new Option('Another Google Font…', 'other'));
 $('styles').append(...Object.keys(STYLES).map(name => { const b = document.createElement('button'); b.type = 'button'; b.className = 'quiet'; b.textContent = name;
-  b.onclick = () => { const { heading, button, limit, popup, filter, badge } = S.look; S.look = { ...BASE, heading, button, limit, popup, filter, badge, ...STYLES[name] }; fill(); show(); }; return b; }));
+  b.onclick = () => { const { heading, button, limit, popup, filter, badge, status, countdown, seats } = S.look; S.look = { ...BASE, heading, button, limit, popup, filter, badge, status, countdown, seats, ...STYLES[name] }; fill(); show(); }; return b; }));
 for (const k in BASE) $(k).addEventListener('input', e => { S.look[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; show(); });
 $('look').addEventListener('submit', e => e.preventDefault());
+$('play').onclick = () => { playing = !playing; show(); };
 $('view').onclick = e => { if (e.target.dataset.v) { S.view = e.target.dataset.v; show(); } };
 $('airport').oninput = e => { S.sample = false; S.list.airport = { ...S.list.airport, name: e.target.value }; if (S.look.heading === null) $('heading').value = `Upcoming flights from ${e.target.value || 'us'}`; show(); };
 $('add').onclick = () => { S.sample = false; S.list.flights.push({ id: 'flight-' + Date.now().toString(36), title: 'New flight', timeZone: HERE, status: 'open' }); flightsForm(S.list.flights.length - 1); show(); $(`f${S.list.flights.length - 1}-title`).focus(); };
@@ -283,22 +346,30 @@ $('copyList').onclick = () => copy(JSON.stringify(S.list, null, 2), $('listNote'
 $('openPaste').onclick = () => { $('pasteBox').hidden = !$('pasteBox').hidden; };
 $('usePaste').onclick = () => { try { const d = JSON.parse($('paste').value); T.readList(d, document.baseURI); S.list = d; S.sample = false; S.look.heading = null; fill(); flightsForm(); show(); $('pasteBox').hidden = true; note('Using your list.'); } catch (e) { note(e instanceof SyntaxError ? 'That text is incomplete or isn\'t a flight list.' : e.message); } };
 $('fromInside').onchange = $('fromAddress').onchange = e => { S.from = e.target.value; show(); };
+$('load').onclick = async () => {
+  if (!T.safeURL(S.address, document.baseURI)) { $('pulledNote').textContent = 'Put in the address first. It starts with https://.'; return; }
+  $('pulledNote').textContent = 'Loading...';
+  try { const a = await fetch(S.address, { credentials: 'omit' }); if (!a.ok) throw 0; usePulled(await a.json()); }
+  catch { $('pulledNote').textContent = 'This page can\'t reach that address. Your website still can. To see the flights here, paste the list instead.'; $('pastePulled').hidden = false; }
+};
+$('openPulled').onclick = () => { $('pastePulled').hidden = !$('pastePulled').hidden; };
+$('usePulled').onclick = () => { try { usePulled(JSON.parse($('pulledText').value)); $('pastePulled').hidden = true; } catch (e) { $('pulledNote').textContent = e instanceof SyntaxError ? 'That text is incomplete or isn\'t a flight list.' : e.message; } };
 $('address').oninput = e => { S.address = e.target.value.trim(); show(); };
 $('copyCode').onclick = () => copy(codeText(), $('codeNote'), 'Copied.');
-$('reset').onclick = () => { const before = S; S = { look: { ...BASE }, list: structuredClone(sample), view: 'wide', from: 'inside', address: '', sample: true }; fill(); flightsForm(); show(); note('Everything is back to the start. ', () => { S = before; fill(); flightsForm(); show(); }); };
+$('reset').onclick = () => { const before = S; S = { look: { ...BASE }, list: structuredClone(sample), view: 'wide', from: 'inside', address: '', pulled: null, changes: {}, sample: true }; fill(); flightsForm(); pulledForm(); show(); note('Everything is back to the start. ', () => { S = before; fill(); flightsForm(); pulledForm(); show(); }); };
 
 async function begin(kept) {
   sample = await (await fetch('flights.sample.json')).json();
   // Keep the sample ahead of today: move it on by whole weeks.
   const first = Math.min(...sample.flights.filter(f => f.start).map(f => Date.parse(f.start))), week = 6048e5;
   const move = Math.max(0, Math.ceil((Date.now() + 2 * 864e5 - first) / week)) * week;
-  if (move) for (const f of sample.flights) for (const k of ['start', 'end']) if (f[k]) f[k] = new Date(Date.parse(f[k]) + move).toISOString();
+  if (move) for (const f of sample.flights) for (const k of ['start', 'end', 'delayedTo']) if (f[k]) f[k] = new Date(Date.parse(f[k]) + move).toISOString();
   if (!kept?.list) try { kept = JSON.parse(localStorage.getItem(KEEP)); } catch {}
   try { if (kept?.list) { T.readList(kept.list, document.baseURI); S = { ...S, ...kept, look: { ...BASE, ...kept.look } }; } } catch {}
   // The first sample gave two flights their own button text, which hid "Every button says".
   for (const f of S.list?.flights || []) if ({ 'sample-anti-hustle': 'Book a seat', 'sample-moonshot': 'Start' }[f.id] === f.button) delete f.button;
   if (!S.list || S.sample) S.list = structuredClone(sample);
-  fill(); flightsForm(); show();
+  fill(); flightsForm(); pulledForm(); show();
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => S);

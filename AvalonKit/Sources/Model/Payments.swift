@@ -79,6 +79,14 @@ public struct FlightTicket: Codable, Hashable, Sendable, Identifiable {
     /// Where to pay.
     public var paymentPage: URL? { offering.link.flatMap { StripeLink.address($0, for: self) } }
 
+    /// Build 50: takes over a delay, a new date or a cancellation from the airport's list. What was bought stays as it was.
+    public mutating func follow(_ latest: FlightOffering) {
+        guard latest.id == offering.id else { return }
+        offering.start = latest.start; offering.end = latest.end; offering.timeZone = latest.timeZone
+        offering.delayedTo = latest.delayedTo; offering.boardingMinutes = latest.boardingMinutes
+        offering.status = latest.status; offering.place = latest.place
+    }
+
     /// Takes over the server's answer. No answer means nothing was confirmed, which never undoes a confirmed payment.
     public mutating func update(status answer: String?, test: Bool, at now: Date) {
         checkedAt = now

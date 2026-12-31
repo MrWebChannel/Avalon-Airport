@@ -1,12 +1,20 @@
-// Avalon flight widget (build 45)
+// Avalon flight widget (build 50)
 // Does: Shows an Airport's upcoming flights on any website, with an optional pop-up video.
 // Use:  <avalon-flights src="https://.../flights.json"></avalon-flights>
 //       <script async src="https://.../avalon-flights.js"></script>
+// With src, the list is read again every two minutes, so delays and cancellations show by themselves.
 // Everything it shows is public. It sets no cookies, counts no visitors and sends nothing back to Avalon.
 // Text from the flight list is always shown as text, never run as code, and only https links are used.
 (() => {
   'use strict';
   const FORMAT = 'avalon-flights/1';
+  // Changes for one website, on top of a list that is pulled in. Only wording, links and pictures: times, delays,
+  // seats and cancellations always come from the airport, so no website can say "on time" when it isn't.
+  const CHANGES = 'avalon-flight-changes/1';
+  const CHANGEABLE = ['title', 'description', 'place', 'price', 'image', 'imageAlt', 'video', 'url', 'button'];
+  const READ_AGAIN = 120000, TICK = 1000;
+  // The demo's clock: three hours before boarding, three minutes per second, and a seat gone every two seconds.
+  const DEMO = { before: 180 * 60000, speed: 180, seatEvery: 2 };
   const MAX_FLIGHTS = 200;
   const DAY = /^(\d{4})-(\d\d)-(\d\d)$/;
   const EVENTS_ZONE_FALLBACK = undefined; // the visitor's own time zone
@@ -60,18 +68,29 @@
   }
 
   /** Turns a flight list into rows the widget can draw. Throws when it isn't a flight list. */
-  function readList(data, base) {
+  function readList(data, base, changes) {
     if (!data || typeof data !== 'object' || data.format !== FORMAT || !Array.isArray(data.flights))
       throw new Error(`This isn't a flight list (its "format" should be "${FORMAT}").`);
     const airlines = new Map((Array.isArray(data.airlines) ? data.airlines : []).map(a => [words(a?.id), words(a?.name)]));
-    const flights = data.flights.slice(0, MAX_FLIGHTS).filter(f => f && words(f.title)).map((f, i) => {
+    const mine = new Map(changes?.format === CHANGES && Array.isArray(changes.flights) ? changes.flights.map(c => [words(c?.id), c]) : []);
+    const flights = data.flights.slice(0, MAX_FLIGHTS).filter(f => f && words(f.title)).map(f => {
+      const change = mine.get(words(f.id));
+      if (!change) return f;
+      const own = Object.fromEntries(CHANGEABLE.filter(k => words(change[k])).map(k => [k, change[k]]));
+      return change.hidden === true ? null : { ...f, ...own };
+    }).filter(Boolean).map((f, i) => {
       let zone = words(f.timeZone, 60) || EVENTS_ZONE_FALLBACK;
       try { new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { zone = EVENTS_ZONE_FALLBACK; }
+      const planned = when(f.start), later = when(f.delayedTo), ends = when(f.end);
+      const late = planned && later && !planned.allDay && later.date > planned.date;
+      const moved = late ? later.date - planned.date : 0;
       const left = Number.isInteger(f.seatsLeft) && f.seatsLeft >= 0 ? f.seatsLeft : null;
       return {
         id: words(f.id) || `flight-${i + 1}`, title: words(f.title, 140), description: words(f.description, 2000),
+        total: Number.isInteger(f.seats) && f.seats > 0 && left !== null && left <= f.seats ? f.seats : null,
         airlineId: words(f.airlineId), airline: airlines.get(words(f.airlineId)) || '',
-        start: when(f.start), end: when(f.end), zone, place: words(f.place), price: words(f.price, 60), left,
+        start: late ? later : planned, end: ends && moved ? { date: new Date(+ends.date + moved), allDay: ends.allDay } : ends, zone,
+        was: late ? planned : null, boarding: Math.min(1440, Math.max(0, Math.floor(Number(f.boardingMinutes)) || 0)), place: words(f.place), price: words(f.price, 60), left,
         status: ['open', 'full', 'cancelled'].includes(f.status) ? (f.status === 'open' && left === 0 ? 'full' : f.status) : (left === 0 ? 'full' : 'open'),
         image: safeURL(f.image, base), imageAlt: words(f.imageAlt), video: videoFrom(f.video, base),
         url: safeURL(f.url, base), button: words(f.button, 40)
@@ -102,11 +121,33 @@
       ? format.formatRange(f.start.date, f.end.date) : format.format(f.start.date);
   }
 
+  /** What the board says right now, worked out from the times. */
+  function boardState(f, now = new Date()) {
+    if (f.status === 'cancelled') return ['cancelled', 'Cancelled'];
+    if (!f.start || f.start.allDay) return null;
+    if (now >= f.start.date) return ['boarding', 'Under way'];
+    if (now >= f.start.date - f.boarding * 60000) return ['boarding', 'Boarding'];
+    return f.was ? ['delayed', 'Delayed'] : ['ontime', 'On time'];
+  }
+
+  /** "Boards in 3 days 4 hours", or '' when there is nothing to wait for. */
+  function countdown(f, now = new Date(), bySecond = false) {
+    const state = boardState(f, now)?.[0];
+    if (state !== 'ontime' && state !== 'delayed') return '';
+    const seconds = Math.max(0, Math.floor((f.start.date - f.boarding * 60000 - now) / 1000)), minutes = Math.floor(seconds / 60);
+    const days = Math.floor(minutes / 1440), hours = Math.floor(minutes / 60) % 24, count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const length = days > 0 ? count(days, 'day') + (hours ? ` ${count(hours, 'hour')}` : '')
+      : hours > 0 ? count(hours, 'hour') + (minutes % 60 ? ` ${minutes % 60} min` : '')
+      : bySecond ? `${minutes ? `${minutes} min ` : ''}${seconds % 60} s` : minutes > 0 ? `${minutes} min` : 'less than a minute';
+    return `${f.boarding ? 'Boards' : 'Starts'} in ${length}`;
+  }
+
   /** "3 seats left", "Full", "Cancelled", or nothing worth saying. */
-  const seatText = f => f.status === 'cancelled' ? 'Cancelled' : f.status === 'full' ? 'Full'
+  const seatText = f => f.status === 'cancelled' ? '' : f.status === 'full' ? 'Full'
+    : f.total ? `${f.left} of ${f.total} seats left`
     : f.left !== null && f.left <= 10 ? `${f.left} seat${f.left === 1 ? '' : 's'} left` : '';
 
-  const tools = { FORMAT, safeURL, when, videoFrom, readList, upcoming, whenText, seatText };
+  const tools = { FORMAT, CHANGES, CHANGEABLE, boardState, countdown, safeURL, when, videoFrom, readList, upcoming, whenText, seatText };
   if (typeof module === 'object' && module.exports) { module.exports = tools; return; }
   if (customElements.get('avalon-flights')) return;
 
@@ -153,6 +194,7 @@
  display:block;container-type:inline-size;font-family:var(--font);font-size:var(--size);line-height:1.45;text-align:start}
 :host([hidden]){display:none}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 .wrap{background:var(--page);padding:var(--wrap,0);border-radius:var(--round)}
 h2{font-size:1.6em;line-height:1.15;margin:0 0 .6em;text-wrap:balance}
 .own h2,.own .note,.own .by{color:var(--ink)}
@@ -170,12 +212,19 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--pad)}
 .play::before{content:"";border:solid transparent;border-width:.4em 0 .4em .65em;border-left-color:#fff}
 .body{display:flex;flex-direction:column;flex:1;gap:.35em;padding:var(--pad)}
 .time{font-weight:700}
+.state{display:flex;flex-wrap:wrap;align-items:center;gap:.2em .6em;font-size:.88em}
+.pill{padding:.12em .7em;border-radius:99px;font-weight:700;color:#fff;background:#0b6b3a;white-space:nowrap}
+.pill.delayed{background:#ffb300;color:#111}.pill.cancelled{background:#b3261e}.pill.boarding{background:#0b57c2}
 h3{font-size:1.25em;line-height:1.2;margin:0;overflow-wrap:anywhere}
 h3 button{padding:0;border:0;background:none;color:inherit;text-align:start;font-weight:inherit}
 h3 button:hover{text-decoration:underline;text-underline-offset:.15em}
 p{margin:0}.more{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6em;margin-top:auto;padding-top:.7em}
 .price{font-weight:700}.seats{font-size:.92em}
+.meter{display:block;width:8.5em;max-width:100%;height:.45em;margin-top:.3em;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:99px;background:#1a8f52}.meter.low i{background:#e08600}
+@media(prefers-reduced-motion:no-preference){.meter i{transition:width .5s}}
+.demo{display:inline-block;margin:0 0 .8em;padding:.2em .8em;border-radius:6px;background:#111;color:#ffc72c;font-size:.88em;font-weight:700}
 .go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.4em 1.15em;border:0;border-radius:calc(var(--round)*.7);background:var(--accent);color:var(--on-accent);font-weight:700;text-decoration:none}
 .go:hover{filter:brightness(1.07)}
 .off h3,.off .time{text-decoration:line-through}
@@ -200,29 +249,73 @@ dialog::backdrop{background:#000b}
 
   /** Lists every setting the tag understands. The adjusting page reads this too. */
   const SETTINGS = ['src', 'layout', 'size', 'font', 'font-size', 'accent', 'card', 'text', 'background', 'corners',
-    'image', 'heading', 'button', 'popup', 'filter', 'limit', 'airline', 'badge', 'lang'];
+    'image', 'heading', 'button', 'popup', 'filter', 'limit', 'airline', 'badge', 'lang', 'status', 'countdown', 'seats', 'demo'];
 
   class AvalonFlights extends HTMLElement {
     static observedAttributes = SETTINGS;
     static tools = tools;
     #root = this.attachShadow({ mode: 'open' });
     #list = null; #problem = ''; #turn = 0; #pick = ''; #queued = false;
+    #raw = null; #base = ''; #changes = null; #readAt = 0; #late = false; #waiting = false; #live = []; #timer = 0; #demo = null;
 
     connectedCallback() {
       // The flight list may sit inside the tag, so wait until the page has finished arriving.
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => this.#load(), { once: true });
       else this.#load();
+      clearInterval(this.#timer);
+      this.#timer = setInterval(() => this.#tick(), TICK);
+    }
+    disconnectedCallback() { clearInterval(this.#timer); }
+
+    /** The clock everything goes by: the real one, or the demo's fast one. */
+    #now() { return this.#demo ? new Date(this.#demo.clock + (Date.now() - this.#demo.began) * DEMO.speed) : new Date(); }
+    /** Shows a day at the airport in about a minute. Always labelled, so it can't pass for real availability. */
+    #startDemo() {
+      this.#demo = null;
+      if (!this.#raw) return;
+      try { this.#list = readList(this.#raw, this.#base, this.#changes); } catch { return; }
+      const first = this.#is('demo', 'on') && upcoming(this.#list.flights).find(f => f.start && !f.start.allDay && f.status === 'open');
+      if (first) this.#demo = { first, began: Date.now(), clock: first.start.date - first.boarding * 60000 - DEMO.before, steps: 0 };
+    }
+    /** One demo second: now and then a seat goes, and after the first flight ends it starts again. */
+    #demoStep() {
+      const d = this.#demo;
+      if (!upcoming([d.first], this.#now()).length) { this.#startDemo(); this.#calmly(); return; }
+      const open = this.#list.flights.filter(f => f.status === 'open' && f.left > 0);
+      if (++d.steps % DEMO.seatEvery || !open.length) return;
+      const f = open[Math.floor(Math.random() * open.length)];
+      if (--f.left === 0) { f.status = 'full'; this.#calmly(); }
+    }
+
+    /** Keeps the countdowns moving, and reads the list again while someone is looking. */
+    #tick() {
+      if (document.hidden) return;
+      if (this.#demo) this.#demoStep();
+      else if (this.getAttribute('src') && Date.now() - this.#readAt > READ_AGAIN) this.#load(true);
+      const now = this.#now();
+      // Something has ended, or a new list is waiting: draw again, unless that would interrupt someone.
+      if (this.#waiting || this.#live.some(l => !upcoming([l.f], now).length)) { this.#calmly(); return; }
+      for (const l of this.#live) l.show(now);
+    }
+    /** Draws again, but never while a pop-up is open or a button in here is in use. */
+    #calmly() {
+      if (this.#root.querySelector('dialog') || this.#root.activeElement) { this.#waiting = true; return; }
+      this.#waiting = false; this.#later();
     }
     attributeChangedCallback(name, before, after) {
       if (before === after || !this.isConnected) return;
+      if (name === 'demo') this.#startDemo();
       if (name === 'src') this.#load(); else this.#later();
     }
     /** Give it a flight list directly, instead of an address. */
     set data(value) { this.#turn++; this.#take(value, document.baseURI); }
+    /** Changes for this website only, on top of the list. */
+    set changes(value) { this.#changes = value; if (this.#raw) this.#take(this.#raw, this.#base); }
 
     /** Fetches the list from `src`, or reads the one written inside the tag. */
-    async #load() {
+    async #load(again = false) {
       const turn = ++this.#turn;
+      this.#readAt = Date.now();
       const src = this.getAttribute('src');
       const inside = this.querySelector('script[type="application/json"]');
       if (!src && !inside) { if (!this.#list) { this.#problem = 'No flight list yet.'; this.#later(); } return; }
@@ -234,20 +327,29 @@ dialog::backdrop{background:#000b}
           const answer = await fetch(base, { credentials: 'omit' });
           if (!answer.ok) throw new Error(`The flight list answered ${answer.status}.`);
           data = await answer.json();
+          if (inside && !again) try { this.#changes = JSON.parse(inside.textContent); } catch { console.warn('Avalon flights: the changes for this website could not be read.'); }
         } else data = JSON.parse(inside.textContent);
-        if (turn === this.#turn) this.#take(data, base);
+        if (turn !== this.#turn) return;
+        const wasLate = this.#late;
+        this.#late = false;
+        if (again && !wasLate && JSON.stringify(data) === JSON.stringify(this.#raw)) return;
+        this.#take(data, base, again);
       } catch (error) {
         if (turn !== this.#turn) return;
         console.warn('Avalon flights:', error.message);
+        // The last list stays, but it says so: "on time" may no longer be true.
+        if (again && this.#list) { if (!this.#late) { this.#late = true; this.#calmly(); } return; }
         this.#problem = "Flights couldn't be loaded. Please try again later.";
         this.#later();
       }
     }
-    #take(data, base) {
-      try { this.#list = readList(data, base); this.#problem = ''; }
+    #take(data, base, again = false) {
+      this.#raw = data; this.#base = base;
+      try { this.#list = readList(data, base, this.#changes); this.#problem = ''; this.#fresh = new Date(); this.#startDemo(); }
       catch (error) { console.warn('Avalon flights:', error.message); this.#problem = "Flights couldn't be loaded. Please try again later."; }
-      this.#later();
+      if (again) this.#calmly(); else this.#later();
     }
+    #fresh = null;
     /** Several changes in a row make one drawing. */
     #later() {
       if (this.#queued) return;
@@ -280,19 +382,22 @@ dialog::backdrop{background:#000b}
     }
 
     #draw() {
+      this.#live = [];
       const wrap = el('div', { class: 'wrap', part: 'wrap' });
       this.#look(wrap);
       const heading = this.getAttribute('heading');
       if (heading !== '') wrap.append(el('h2', { part: 'heading' }, heading ?? (this.#list?.airport ? `Upcoming flights from ${this.#list.airport}` : 'Upcoming flights')));
+      if (this.#demo) wrap.append(el('p', { class: 'demo' }, 'Demo: the clock runs fast and seats are simulated'));
       if (this.#problem) wrap.append(el('p', { class: 'note', role: 'status' }, this.#problem));
       else if (this.#list) this.#fill(wrap);
+      if (this.#late && this.#fresh) wrap.append(el('p', { class: 'by', role: 'status' }, `Not updated since ${this.#fresh.toLocaleTimeString(this.#lang(), { hour: 'numeric', minute: '2-digit' })}. Times may have changed.`));
       if (!this.#is('badge', 'off')) wrap.append(el('p', { class: 'by' }, 'Flight board by Avalon Airport'));
       this.#root.replaceChildren(el('style', {}, STYLE), wrap);
     }
 
     #fill(wrap) {
       const lang = this.#lang();
-      let flights = upcoming(this.#list.flights);
+      let flights = upcoming(this.#list.flights, this.#now());
       const only = this.getAttribute('airline');
       if (only) flights = flights.filter(f => f.airlineId === only || f.airline === only);
       const names = [...new Set(flights.map(f => f.airline).filter(Boolean))];
@@ -317,6 +422,34 @@ dialog::backdrop{background:#000b}
       img.addEventListener('error', () => img.replaceWith(runway(f.id)), { once: true });
       return img;
     }
+    /** On time, delayed, boarding or cancelled, and how long until boarding. Kept up to date by #tick. */
+    #state(f, lang) {
+      const pill = el('span', { class: 'pill' }), wait = el('span', { class: 'wait' }), was = el('span');
+      const line = el('p', { class: 'state', part: 'status' }, pill, wait, was);
+      const l = { f, show: now => {
+        // A cancellation always shows, even with the status turned off.
+        let state = boardState(f, now);
+        if (this.#is('status', 'off') && state?.[0] !== 'cancelled') state = null;
+        pill.hidden = !state; pill.className = `pill ${state?.[0] ?? ''}`; if (pill.textContent !== (state?.[1] ?? '')) pill.textContent = state?.[1] ?? '';
+        const left = this.#is('countdown', 'off') ? '' : countdown(f, now, true);
+        if (wait.textContent !== left) wait.textContent = left;
+        was.textContent = state && f.was && state[0] !== 'cancelled' ? `Was ${whenText({ ...f, start: f.was, end: null }, lang)}` : '';
+        line.hidden = !pill.textContent && !wait.textContent && !was.textContent;
+      } };
+      l.show(this.#now()); this.#live.push(l);
+      return line;
+    }
+    /** How many seats are left, with a bar that empties when the airport says how many there are. */
+    #seats(f) {
+      if (!seatText(f) || (this.#is('seats', 'off') && f.status !== 'full')) return null;
+      const text = el('span'), bar = el('i'), meter = f.total && f.status === 'open' ? el('span', { class: 'meter', 'aria-hidden': 'true' }, bar) : null;
+      this.#live.push({ f, show: () => {
+        if (text.textContent !== seatText(f)) text.textContent = seatText(f);
+        if (meter) { bar.style.width = `${f.left / f.total * 100}%`; meter.classList.toggle('low', f.left / f.total <= .25); }
+      } });
+      this.#live.at(-1).show();
+      return el('span', { class: 'seats', part: 'seats' }, text, meter);
+    }
     #title(f) {
       return el('h3', {}, this.#is('popup', 'off') ? f.title : el('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => this.#open(f) }, f.title));
     }
@@ -325,7 +458,7 @@ dialog::backdrop{background:#000b}
         ? el('a', { class: 'go', part: 'button', href: f.url, target: '_blank', rel: 'noopener', 'aria-label': `${f.button || this.getAttribute('button') || 'Book'}: ${f.title}` }, f.button || this.getAttribute('button') || 'Book') : null;
     }
     #foot(f) {
-      const facts = [f.price && el('span', { class: 'price' }, f.price), seatText(f) && el('span', { class: 'seats' }, seatText(f))].filter(Boolean);
+      const facts = [f.price && el('span', { class: 'price' }, f.price), this.#seats(f)].filter(Boolean);
       const book = this.#book(f);
       return facts.length || book ? el('div', { class: 'foot' }, ...facts, book) : null;
     }
@@ -336,12 +469,12 @@ dialog::backdrop{background:#000b}
         ? el('button', { class: 'pic', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `${f.video ? 'Watch video' : 'More about'}: ${f.title}`, onclick: () => this.#open(f) }, ...inside)
         : el('div', { class: 'pic' }, ...inside);
       return el('li', { class: `flight${f.status === 'cancelled' ? ' off' : ''}`, part: 'flight' }, pic,
-        el('div', { class: 'body' }, el('p', { class: 'time' }, whenText(f, lang)), this.#title(f),
+        el('div', { class: 'body' }, el('p', { class: 'time' }, whenText(f, lang)), this.#state(f, lang), this.#title(f),
           f.airline || f.place ? el('p', {}, [f.airline, f.place].filter(Boolean).join(' \u00b7 ')) : null,
           f.description ? el('p', { class: 'more' }, f.description) : null, this.#foot(f)));
     }
     #row(f, lang) {
-      return el('li', { class: `row${f.status === 'cancelled' ? ' off' : ''}`, part: 'flight' }, el('p', { class: 'time' }, whenText(f, lang)),
+      return el('li', { class: `row${f.status === 'cancelled' ? ' off' : ''}`, part: 'flight' }, el('div', {}, el('p', { class: 'time' }, whenText(f, lang)), this.#state(f, lang)),
         el('div', {}, this.#title(f), el('p', {}, [f.airline, f.place].filter(Boolean).join(' \u00b7 '))), this.#foot(f));
     }
 
@@ -357,14 +490,16 @@ dialog::backdrop{background:#000b}
           referrerpolicy: 'strict-origin-when-cross-origin', sandbox: 'allow-scripts allow-same-origin allow-presentation allow-popups' });
         out = el('a', { class: 'out', href: f.video.page, target: '_blank', rel: 'noopener' }, `Open the video on ${f.video.site}`);
       } else screen = this.#picture(f, f.imageAlt);
+      const before = this.#live.length;
       const box = el('dialog', { 'aria-label': f.title },
         el('div', { class: 'close' }, el('button', { type: 'button', 'aria-label': 'Close', onclick: () => box.close() }, '\u00d7')),
         el('div', { class: 'screen' }, screen),
-        el('div', { class: 'full' }, el('h3', {}, f.title), el('p', { class: 'time' }, whenText(f, this.#lang())),
+        el('div', { class: 'full' }, el('h3', {}, f.title), el('p', { class: 'time' }, whenText(f, this.#lang())), this.#state(f, this.#lang()),
           f.airline || f.place ? el('p', {}, [f.airline, f.place].filter(Boolean).join(' \u00b7 ')) : null,
           f.description ? el('p', { class: 'text' }, f.description) : null, out, this.#foot(f)));
       box.addEventListener('click', event => { if (event.target === box) box.close(); });
-      box.addEventListener('close', () => box.remove());
+      const inBox = this.#live.slice(before);
+      box.addEventListener('close', () => { box.remove(); this.#live = this.#live.filter(l => !inBox.includes(l)); });
       this.#root.querySelector('.wrap').append(box);
       box.showModal();
       if (screen.localName === 'video') screen.play().catch(() => {});
