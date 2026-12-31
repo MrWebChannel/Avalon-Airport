@@ -56,6 +56,35 @@ final class FlightListTests: XCTestCase {
         XCTAssertNotEqual(request, .publishFlights(a, to: "https://x.example/2", by: "K"))
     }
 
+    func testTheBoardFollowsTheClock() {
+        var o = offering("Hike", 2); o.boardingMinutes = 30   // starts in two days, lasts an hour
+        /// The board a number of minutes from now.
+        func at(_ minutes: Double) -> (BoardState, String?) { let t = now.addingTimeInterval(minutes * 60); return (o.board(at: t), o.countdown(at: t)) }
+        XCTAssertEqual(at(0).0, .onTime); XCTAssertEqual(at(0).1, "Boards in 1 day 23 hours")
+        XCTAssertEqual(at(2_880 - 30 - 310).1, "Boards in 5 hours 10 min"); XCTAssertEqual(at(2_880 - 42).1, "Boards in 12 min")
+        XCTAssertEqual(at(2_880 - 30).0, .boarding); XCTAssertNil(at(2_880 - 30).1)
+        XCTAssertEqual(at(2_880).0, .underWay); XCTAssertFalse(o.isOver(at: now.addingTimeInterval(2_880 * 60)))
+        // Two hours late: everything moves with it, and the planned time is kept.
+        o.delayedTo = o.start?.addingTimeInterval(7_200)
+        XCTAssertEqual(at(0).0, .delayed); XCTAssertEqual(at(0).1, "Boards in 2 days 1 hour"); XCTAssertEqual(at(2_880).0, .delayed)
+        XCTAssertFalse(o.isOver(at: now.addingTimeInterval(2_999 * 60))); XCTAssertTrue(o.isOver(at: now.addingTimeInterval(3_060 * 60)))
+        XCTAssertEqual(o.problems(), [])
+        o.status = .cancelled; XCTAssertEqual(at(0).0, .cancelled); XCTAssertNil(at(0).1); XCTAssertFalse(o.canBook)
+        o = offering("Backwards", 2); o.delayedTo = now; XCTAssertEqual(o.problems().count, 1)
+        o = offering("Course", nil); XCTAssertEqual(o.board(at: now), .anyTime); XCTAssertNil(o.countdown(at: now))
+        o = offering("No boarding", 1); XCTAssertEqual(o.countdown(at: now), "Starts in 1 day")
+    }
+
+    func testAPaidTicketFollowsADelayButNotAPrice() throws {
+        var o = offering("Hike", 2); o.url = "https://buy.stripe.com/abc"; o.price = "$45"
+        let list = FlightList(airport: airport, airlines: airlines, offerings: [o], payments: PaymentAccount(id: "10000000-0000-4000-8000-000000000001"), at: now)
+        var ticket = try XCTUnwrap(FlightTicket(for: list.flights[0], in: list, at: now))
+        o.price = "$90"; o.delayedTo = o.start?.addingTimeInterval(3_600); o.status = .cancelled
+        ticket.follow(o)
+        XCTAssertEqual(ticket.offering.price, "$45"); XCTAssertEqual(ticket.offering.delayedTo, o.delayedTo); XCTAssertEqual(ticket.offering.status, .cancelled)
+        var other = o; other.id = "x"; other.start = nil; ticket.follow(other); XCTAssertNotNil(ticket.offering.start)
+    }
+
     func testAHubFileCanPointToItsList() {
         var file = SampleCatalog.hubFiles[0]
         XCTAssertEqual(file.problems(), [])

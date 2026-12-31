@@ -2,6 +2,21 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 50 · 2026-12-30 · Claude
+
+A real airport board, in the app and on websites.
+- **On time, Delayed, Boarding, Under way, Cancelled,** worked out from the times. A delay shows the new time and the old one.
+- **"Boards in 3 days 4 hours"** counts down, by the second in the last hour on websites.
+- **Seats left** show as a bar that empties.
+- **All of an airport's flights** go on its list with one tap, including flights built in the Flight Builder.
+- **On the day:** swipe a flight to mark it 30 minutes late, on time again or cancelled, then publish.
+- **Widget page:** choose "Avalon" and every website follows the app. Change wording, pictures or links for one website, or leave a flight out. Times and cancellations always come from Avalon. Each new part has its own switch.
+- **Play demo** on that page runs a day in about a minute, always labelled as a demo.
+- Tickets in the Passport follow a delay or cancellation.
+- Not yet: seats counted from bookings. Still needs the build 48 database change to publish.
+- Core 0.27.0, schema 0.19.
+- **Test:** open the widget page and press Play demo. In the app: add all flights, give one a date, delay it by swiping, and look at Upcoming flights after publishing.
+
 ## Build 49 · 2026-12-30 · Claude
 
 A standard way to take payments with Stripe. Nothing to set up until you want it.

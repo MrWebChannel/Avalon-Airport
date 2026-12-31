@@ -10,15 +10,15 @@
     {
       "id": "sample-anti-hustle", "airlineId": "AL-HCS-SALES", "title": "Anti-Hustle",
       "description": "Persuasion and sales success without stress.\n\nSample details: a live workshop, followed by a practice plan you can use the same week.",
-      "start": "2027-01-21T18:30:00-08:00", "end": "2027-01-21T20:00:00-08:00", "timeZone": "America/Los_Angeles",
-      "place": "Online", "price": "$45", "seatsLeft": 8, "status": "open",
+      "start": "2027-01-21T18:30:00-08:00", "end": "2027-01-21T20:00:00-08:00", "timeZone": "America/Los_Angeles", "boardingMinutes": 30,
+      "place": "Online", "price": "$45", "seats": 20, "seatsLeft": 14, "status": "open",
       "video": "sample-video.mp4", "url": "https://example.com/anti-hustle"
     },
     {
       "id": "sample-lighthouse", "airlineId": "AL-HCS-LEAD", "title": "Lighthouse Leadership",
       "description": "Chrono-compassion for a chaotic world.\n\nSample details: a live session for people who lead a team.",
-      "start": "2027-02-06T10:00:00-08:00", "end": "2027-02-06T12:30:00-08:00", "timeZone": "America/Los_Angeles",
-      "place": "Los Angeles, address after booking", "price": "$60", "seatsLeft": 24, "status": "open",
+      "start": "2027-02-06T10:00:00-08:00", "end": "2027-02-06T12:30:00-08:00", "timeZone": "America/Los_Angeles", "boardingMinutes": 30, "delayedTo": "2027-02-06T11:00:00-08:00",
+      "place": "Los Angeles, address after booking", "price": "$60", "seats": 40, "seatsLeft": 24, "status": "open",
       "video": "sample-video.mp4", "url": "https://example.com/lighthouse"
     },
     {
