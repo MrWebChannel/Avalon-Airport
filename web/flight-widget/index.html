@@ -66,13 +66,15 @@ input[type=range]{width:100%;height:32px;accent-color:#c28e00}
       <label class="field"><span>Show at most</span><select id="limit"><option value="">Every upcoming flight</option><option>1</option><option>2</option><option>3</option><option>6</option><option>12</option></select></label>
       <label class="field"><span>Round corners: <output id="cornersOut"></output></span><input type="range" id="corners" min="0" max="32"></label></fieldset>
     <fieldset><legend>Picture</legend>
-      <label class="field"><span>Shape</span><select id="image"><option value="wide">Wide</option><option value="square">Square</option><option value="tall">Tall</option><option value="none">No picture</option></select></label></fieldset>
+      <label class="field"><span>Shape</span><select id="image"><option value="wide">Wide</option><option value="square">Square</option><option value="tall">Tall</option><option value="none">No picture</option></select></label>
+      <p class="small" id="noPics" hidden>The departure board shows no pictures. Choose Cards or List to see them.</p></fieldset>
     <fieldset><legend>Words</legend>
       <label class="field"><span>Font</span><select id="font"></select></label>
       <label class="field" id="otherBox"><span>Name of the Google Font</span><input id="other" placeholder="Raleway" autocomplete="off"></label>
       <label class="field"><span>Text size: <output id="fontSizeOut"></output></span><input type="range" id="fontSize" min="13" max="24"></label>
       <label class="field"><span>Heading (empty for none)</span><input id="heading"></label>
-      <label class="field"><span>Button says</span><input id="button" maxlength="40"></label></fieldset>
+      <label class="field"><span>Every button says</span><input id="button" maxlength="40"></label>
+      <p class="small" id="ownButtons" hidden></p></fieldset>
     <fieldset><legend>Colors</legend>
       <label class="color"><input type="color" id="accent"> Buttons and default pictures</label>
       <label class="color"><input type="color" id="card"> Card</label>
@@ -196,6 +198,9 @@ function show() {
   const hard = contrast(l.text, l.card) < 4.5 ? 'The text is hard to read on that card color.' : l.hasBackground && contrast(l.text, l.background) < 4.5 ? 'The heading is hard to read on the color behind the cards.' : '';
   $('warn').hidden = !hard; $('warn').textContent = hard;
   $('made').hidden = !S.sample;
+  $('noPics').hidden = l.layout !== 'board';
+  const own = S.list.flights.filter(f => f.button).map(f => f.title);
+  $('ownButtons').hidden = !own.length; $('ownButtons').textContent = `Has its own button text, set under "Your flights": ${own.join(', ')}.`;
   $('addressBox').hidden = S.from !== 'address'; $('fromInside').checked = S.from === 'inside'; $('fromAddress').checked = S.from === 'address';
   $('code').textContent = codeText();
   try { localStorage.setItem(KEEP, JSON.stringify(S)); } catch {}
@@ -209,7 +214,7 @@ function fill() {
 
 // ---- Flights ----
 const FIELDS = [['title', 'Flight'], ['airline', 'Airline'], ['start', 'Starts', 'datetime-local'], ['end', 'Ends', 'datetime-local'], ['timeZone', 'Time zone', 'zone'], ['place', 'Place'], ['price', 'Price'], ['seatsLeft', 'Seats left', 'number'],
-  ['status', 'Status', 'status'], ['url', 'Booking page (https)', 'url'], ['image', 'Picture address (https; empty for the default)', 'url'], ['imageAlt', 'What the picture shows'], ['video', 'Video: YouTube, Vimeo or .mp4 address', 'url'], ['description', 'Description', 'long']];
+  ['status', 'Status', 'status'], ['url', 'Booking page (https)', 'url'], ['button', 'Button (empty: same as the others)'], ['image', 'Picture address (https; empty for the default)', 'url'], ['imageAlt', 'What the picture shows'], ['video', 'Video: YouTube, Vimeo or .mp4 address', 'url'], ['description', 'Description', 'long']];
 const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles';
 function flightsForm(openAt = -1) {
   const box = $('flights'); box.replaceChildren();
@@ -290,6 +295,8 @@ async function begin(kept) {
   if (move) for (const f of sample.flights) for (const k of ['start', 'end']) if (f[k]) f[k] = new Date(Date.parse(f[k]) + move).toISOString();
   if (!kept?.list) try { kept = JSON.parse(localStorage.getItem(KEEP)); } catch {}
   try { if (kept?.list) { T.readList(kept.list, document.baseURI); S = { ...S, ...kept, look: { ...BASE, ...kept.look } }; } } catch {}
+  // The first sample gave two flights their own button text, which hid "Every button says".
+  for (const f of S.list?.flights || []) if ({ 'sample-anti-hustle': 'Book a seat', 'sample-moonshot': 'Start' }[f.id] === f.button) delete f.button;
   if (!S.list || S.sample) S.list = structuredClone(sample);
   fill(); flightsForm(); show();
 }

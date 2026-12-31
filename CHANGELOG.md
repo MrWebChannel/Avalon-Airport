@@ -2,6 +2,14 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 46 · 2026-12-30 · Claude
+
+Flight widget's adjusting page. Nothing changes inside the app except the build number.
+- **"Every button says" changes every button.** Two sample flights had their own text, which overrode it.
+- Each flight has its own **Button** box under "Your flights", for when one should differ. The page names the flights that do.
+- The page says that the departure board shows no pictures.
+- **Test:** type new button text and try all three layouts.
+
 ## Build 45 · 2026-12-30 · Claude
 
 A flight widget for websites. Nothing changes inside the app except the build number.
