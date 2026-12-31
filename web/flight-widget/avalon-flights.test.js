@@ -1,7 +1,7 @@
 // Checks how the widget reads a flight list. Run: node --test web/flight-widget/avalon-flights.test.js
 const test = require('node:test'), same = require('node:assert').strictEqual, throws = require('node:assert').throws;
 const fs = require('node:fs'), path = require('node:path');
-const { FORMAT, safeURL, videoFrom, readList, upcoming, whenText, seatText, boardState, countdown, CHANGES } = require('./avalon-flights.js');
+const { FORMAT, safeURL, videoFrom, readList, upcoming, whenText, seatText, boardState, countdown, CHANGES, bookingURL } = require('./avalon-flights.js');
 const BASE = 'https://site.example/flights.json';
 const read = (...flights) => readList({ format: FORMAT, flights }, BASE).flights;
 
@@ -31,6 +31,11 @@ test('no seats means full; a cancelled flight says so', () => {
   same(seatText(read({ title: 'A', seatsLeft: 1 })[0]), '1 seat left');
   same(seatText(read({ title: 'A', status: 'cancelled' })[0]), '');
   same(boardState(read({ title: 'A', status: 'cancelled' })[0])[1], 'Cancelled');
+});
+test('a private flight is never shown, and Stripe hears which flight was paid', () => {
+  same(read({ title: 'A', visibility: 'private' }, { title: 'B', visibility: 'public' }).map(f => f.title).join(), 'B');
+  same(bookingURL({ id: 'F-1', url: 'https://buy.stripe.com/test_1?locale=en' }), 'https://buy.stripe.com/test_1?locale=en&client_reference_id=web_F-1');
+  same(bookingURL({ id: 'F-1', url: 'https://buy.stripe.com.evil.example/1' }), 'https://buy.stripe.com.evil.example/1'); same(bookingURL({ id: 'a b', url: 'https://buy.stripe.com/1' }), 'https://buy.stripe.com/1');
 });
 test('the board follows the clock, the same as in the app', () => {
   const now = new Date('2027-01-15T08:00:00Z'), at = m => new Date(+now + m * 60000);

@@ -56,6 +56,15 @@ final class FlightListTests: XCTestCase {
         XCTAssertNotEqual(request, .publishFlights(a, to: "https://x.example/2", by: "K"))
     }
 
+    func testPrivateFlightsNeverLeaveAndTheRestSayTheyArePublic() throws {
+        var secret = offering("Secret", 2); secret.visibility = .isPrivate
+        let list = FlightList(airport: airport, airlines: airlines, offerings: [offering("Open", 2), secret], at: now)
+        XCTAssertEqual(list.flights.map(\.title), ["Open"])
+        let text = String(decoding: try list.json(), as: UTF8.self)
+        XCTAssertFalse(text.contains("Secret")); XCTAssertTrue(text.contains("\"visibility\":\"public\""), "What the server looks for")
+        XCTAssertNotEqual(HumanRequest.decidePublisher("1", name: "HCS", status: "approved", by: "K"), .decidePublisher("1", name: "HCS 2", status: "approved", by: "K"))
+    }
+
     func testTheBoardFollowsTheClock() {
         var o = offering("Hike", 2); o.boardingMinutes = 30   // starts in two days, lasts an hour
         /// The board a number of minutes from now.

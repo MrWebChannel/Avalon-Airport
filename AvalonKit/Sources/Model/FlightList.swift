@@ -16,6 +16,12 @@ public enum OfferingStatus: String, Codable, CaseIterable, Sendable {
     public var title: String { rawValue.capitalized }
 }
 
+/// Build 51: who may see a flight. Private ones never leave the device; the server refuses anything not marked public.
+public enum OfferingVisibility: String, Codable, Sendable {
+    case isPrivate = "private"
+    case isPublic = "public"
+}
+
 /// Build 50: what the board says about a flight right now. Worked out from its times, so it is never out of date.
 public enum BoardState: String, Codable, CaseIterable, Sendable {
     case anyTime, onTime, delayed, boarding, underWay, cancelled
@@ -60,11 +66,15 @@ public struct FlightOffering: Codable, Hashable, Sendable, Identifiable {
     public var boardingMinutes: Int?
     /// Build 50: how many seats there are, so the board can show them running out.
     public var seats: Int?
+    /// Build 51: nil in lists from before; everything on those was meant to be public.
+    public var visibility: OfferingVisibility?
 
     public init(id: String = UUID().uuidString, airlineId: String? = nil, title: String, description: String? = nil, start: Date? = nil,
                 end: Date? = nil, timeZone: String? = nil, place: String? = nil, price: String? = nil, seatsLeft: Int? = nil,
                 status: OfferingStatus? = .open, image: String? = nil, imageAlt: String? = nil, video: String? = nil, url: String? = nil,
-                button: String? = nil, delayedTo: Date? = nil, boardingMinutes: Int? = nil, seats: Int? = nil) {
+                button: String? = nil, delayedTo: Date? = nil, boardingMinutes: Int? = nil, seats: Int? = nil,
+                visibility: OfferingVisibility? = nil) {
+        self.visibility = visibility
         self.seats = seats; self.delayedTo = delayedTo; self.boardingMinutes = boardingMinutes
         self.id = id; self.airlineId = airlineId; self.title = title; self.description = description; self.start = start; self.end = end
         self.timeZone = timeZone; self.place = place; self.price = price; self.seatsLeft = seatsLeft; self.status = status
@@ -83,6 +93,8 @@ public struct FlightOffering: Codable, Hashable, Sendable, Identifiable {
 
     /// True once it is over.
     public func isOver(at now: Date) -> Bool { startsAt.map { (endsAt ?? $0) <= now } ?? false }
+
+    public var isPrivate: Bool { visibility == .isPrivate }
 
     /// What the board says at this moment.
     public func board(at now: Date) -> BoardState {
@@ -129,6 +141,13 @@ public struct FlightOffering: Codable, Hashable, Sendable, Identifiable {
         return o
     }
 
+    /// As it goes out: cleaned, and saying that it is public.
+    func asPublic() -> FlightOffering {
+        var copy = cleaned()
+        copy.visibility = .isPublic
+        return copy
+    }
+
     /// What has to be fixed before it can be published.
     public func problems() -> [String] {
         let name = title.trimmingCharacters(in: .whitespaces).isEmpty ? "A flight without a name" : title
@@ -164,15 +183,22 @@ public struct FlightList: Codable, Hashable, Sendable {
     /// Build 49: set when this airport confirms payments through its own Stripe.
     public var payments: PaymentAccount?
 
-    /// The list to publish: cleaned, without what is over, and with only the airlines that fly.
+    /// The list to publish: cleaned, without what is private or over, and with only the airlines that fly.
     public init(airport: Airport, airlines: [Airline], offerings: [FlightOffering], payments: PaymentAccount? = nil, at now: Date) {
-        let flights = offerings.map { $0.cleaned() }.filter { !$0.isOver(at: now) }
-            .sorted { ($0.startsAt ?? .distantFuture, $0.title) < ($1.startsAt ?? .distantFuture, $1.title) }
+        // Private flights stay here. The rest say that they are public, which the server insists on.
+        let open: [FlightOffering] = offerings.filter { !$0.isPrivate && !$0.isOver(at: now) }.map { $0.asPublic() }
+        let flights = open.sorted(by: Self.sooner)
         format = Self.currentFormat
         self.airport = Host(id: airport.id, name: airport.name, summary: airport.summary)
         self.airlines = airlines.filter { a in flights.contains { $0.airlineId == a.id } }.map { Carrier(id: $0.id, name: $0.displayName) }
         self.flights = flights
         self.payments = payments
+    }
+
+    /// Soonest first; flights without a date last.
+    private static func sooner(_ a: FlightOffering, _ b: FlightOffering) -> Bool {
+        let first = a.startsAt ?? Date.distantFuture, second = b.startsAt ?? Date.distantFuture
+        return first == second ? a.title < b.title : first < second
     }
 
     /// What has to be fixed before it can be published.
@@ -183,7 +209,7 @@ public struct FlightList: Codable, Hashable, Sendable {
 
     /// What is still ahead, soonest first; flights without a date come last.
     public func upcoming(at now: Date) -> [FlightOffering] {
-        flights.filter { !$0.isOver(at: now) }.sorted { ($0.startsAt ?? .distantFuture, $0.title) < ($1.startsAt ?? .distantFuture, $1.title) }
+        flights.filter { !$0.isOver(at: now) }.sorted(by: Self.sooner)
     }
 
     /// The airline's name for one offering.

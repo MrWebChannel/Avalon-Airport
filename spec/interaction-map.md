@@ -69,6 +69,7 @@ flowchart LR
   LNG -- I-28 open, I-29 invite, I-31 talk, I-32 leave or remove --> OTH
   OTH -- I-30 join or decline, I-33 suggest --> LNG
   ME -- I-40 allow a new device, I-41 remove my device --> LNG
+  HUB -- I-54 ask to publish, I-55 decide who may --> WEB
   HUB -- I-48 publish flights, I-49 take them off --> WEB
   WEB -- I-50 upcoming flights --> HUB
   HUB -- I-51 connect Stripe, I-52 buy a ticket --> PAY
@@ -129,12 +130,14 @@ flowchart LR
 | I-45 | Answer a call | Anyone in Crew Bay | The passenger and the crew see who answered | Set replies only; the first answer stands |
 | I-46 | Take over a call | Brigadier | He handles the call instead | Needs a reason the crew sees |
 | I-47 | Cancel a call | The passenger who called | The crew stops being asked | Nobody else can cancel it |
-| I-48 | Publish flights | Whoever runs the airport, signed in | The airport's flight list is on the web, and websites with the widget show it | Needs I-24 for those exact words and that address; only the account that published it can change it |
+| I-48 | Publish flights | Whoever runs the airport, signed in | The airport's flight list is on the web, and websites with the widget show it | Needs I-24 for those exact words and that address; the server checks that the airport is approved and every flight is marked public |
 | I-49 | Take flights off the web | The account that published them | The public list is gone | The draft stays on the device |
 | I-50 | Read an airport's upcoming flights | Anyone | The list, with videos and booking links | Read only; no account, key or cookie |
 | I-51 | Connect Stripe | Whoever runs the airport, signed in | Stripe can tell Avalon which tickets are paid | The airport's own Stripe; only a signing secret, encrypted on the server; never a Stripe key |
 | I-52 | Buy a ticket | Anyone | A ticket starts on the device, and Stripe's page opens | Stripe gets only the ticket's fingerprint; Avalon never sees the card or the name |
 | I-53 | Check a ticket | Avalon | Paid, refunded or not paid yet | Only the server's answer makes it paid; no answer never undoes a payment |
+| I-54 | Ask to publish | Whoever runs the airport, signed in | The airport waits for approval under its name | A new name needs a new approval; HCS asks like everyone else |
+| I-55 | Decide who may publish | An operator | The airport may publish, or its list goes off the web | Needs I-24 for that airport, that name and that answer; operators are added on the server, never in the app |
 
 ## Planned, not in the code
 

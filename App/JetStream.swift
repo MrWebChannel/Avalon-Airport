@@ -1,7 +1,7 @@
 // Map
 // Does: Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages.
 // Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, LoungeNotice, DeviceKey, DeviceTrust, CrewCalls, CrewCall, FlightList, FlightTicket
-// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47, I-48, I-49, I-51
+// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47, I-48, I-49, I-51, I-54, I-55
 
 import Foundation
 import Observation
@@ -893,14 +893,16 @@ final class JetStream {
         JetStreamConfig.url.appending(path: "storage/v1/object/public/flight-lists/\(listId).json")
     }
 
-    /// Puts a list on the web, replacing the one there. Only the account that first published it can.
+    /// Puts a list on the web. The server checks that this airport may publish and that every flight is public, and
+    /// fills in the seats that are really left.
     /// Interaction I-48: Publish flights.
     func publishFlights(_ list: FlightList, listId: String, proof: HumanProof, gate: HumanGate) async throws {
         guard let me = myId else { throw JetStreamError.notSignedIn }
         guard let problem = list.problems().first else {
             // The confirmation covers exactly these words, at this address.
             try gate.check(proof, for: .publishFlights(list, to: Self.flightListAddress(listId).absoluteString, by: me), now: Date())
-            _ = try await storage(listId, method: "POST", body: try list.json(), headers: ["x-upsert": "true", "cache-control": "max-age=60"])
+            let body = try JSONSerialization.jsonObject(with: try list.json())
+            _ = try await publishing("functions/v1/flights", ["action": "publish", "list": listId, "body": body])
             return
         }
         throw TowerError.invalid(problem)
@@ -908,15 +910,44 @@ final class JetStream {
 
     /// Takes a list off the web.
     /// Interaction I-49: Take flights off the web.
-    func unpublishFlights(listId: String) async throws { _ = try await storage(listId, method: "DELETE", body: nil) }
+    func unpublishFlights(listId: String) async throws { _ = try await publishing("functions/v1/flights", ["action": "remove", "list": listId]) }
 
-    /// One request about a public list, with errors people can act on.
-    private func storage(_ listId: String, method: String, body: Data?, headers: [String: String] = [:]) async throws -> Data {
-        do { return try await send("storage/v1/object/flight-lists/\(listId).json", method: method, body: body, headers: headers) }
+    /// Build 51: asks whether an airport may publish under this name. Answers with where the request stands.
+    /// Interaction I-54: Ask to publish.
+    func askToPublish(listId: String, name: String) async throws -> PublishStatus {
+        let data = try await publishing("rest/v1/rpc/publish_ask", ["p_id": listId, "p_name": name])
+        return try JSONDecoder().decode(PublishStatus.self, from: data)
+    }
+
+    /// Where my airport's request stands. Nil when it hasn't asked.
+    func publishState(listId: String) async throws -> PublishState? {
+        try JSONDecoder().decode([PublishState].self, from: try await publishing("rest/v1/rpc/publish_state", ["p_id": listId])).first
+    }
+
+    /// True when this account decides which airports may publish.
+    func isPublishOperator() async -> Bool {
+        (try? await publishing("rest/v1/rpc/is_publish_operator", [:])).flatMap { try? JSONDecoder().decode(Bool.self, from: $0) } ?? false
+    }
+
+    /// For operators: every airport that asked.
+    func publishRequests() async throws -> [PublishRequest] {
+        try JSONDecoder().decode([PublishRequest].self, from: try await publishing("rest/v1/rpc/publish_requests", [:]))
+    }
+
+    /// For operators: the decision. Stopping an airport takes its list off the web.
+    /// Interaction I-55: Decide who may publish.
+    func decidePublisher(_ request: PublishRequest, status: PublishStatus, proof: HumanProof, gate: HumanGate) async throws {
+        guard let me = myId else { throw JetStreamError.notSignedIn }
+        try gate.check(proof, for: .decidePublisher(request.id, name: request.airport_name, status: status.rawValue, by: me), now: Date())
+        _ = try await publishing("functions/v1/flights", ["action": "decide", "list": request.id, "name": request.airport_name, "status": status.rawValue])
+    }
+
+    /// One request about publishing. The server makes the decision and says why when it refuses.
+    private func publishing(_ path: String, _ body: [String: Any]) async throws -> Data {
+        do { return try await send(path, method: "POST", body: try JSONSerialization.data(withJSONObject: body)) }
         catch JetStreamError.server(let message) {
-            if message.localizedCaseInsensitiveContains("bucket") { throw JetStreamError.server("Publishing isn't switched on on the server yet.") }
-            if message.localizedCaseInsensitiveContains("row-level security") {
-                throw JetStreamError.server("Another account published this list, so this one can't change it. Sign in with that account.")
+            if ["could not find the function", "function was not found", "function not found"].contains(where: { message.localizedCaseInsensitiveContains($0) }) {
+                throw JetStreamError.server("Publishing isn't switched on on the server yet.")
             }
             throw JetStreamError.server(message)
         }
@@ -1143,6 +1174,27 @@ private struct DeviceKeyRow: Decodable {
 private struct MyDeviceRow: Decodable {
     var public_key: String
     var created_at: String
+}
+
+/// Build 51: whether an airport may publish.
+enum PublishStatus: String, Codable { case pending, approved, refused, suspended }
+
+/// Where my own airport stands.
+struct PublishState: Decodable, Equatable {
+    var status: PublishStatus
+    var airport_name: String
+    var live: Bool
+    /// Per flight: how many more seats were sold than there were.
+    var oversold: [String: Int]
+}
+
+/// One airport that asked, for an operator.
+struct PublishRequest: Decodable, Identifiable {
+    var id: String
+    var airport_name: String
+    var status: PublishStatus
+    var username: String?
+    var live: Bool
 }
 
 /// Whether an airport's payments are connected.

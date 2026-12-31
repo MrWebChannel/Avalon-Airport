@@ -1,6 +1,6 @@
 // What a Stripe notice means for a ticket. No network and no database here, so it can be tested on its own.
 //
-// Kept: the ticket's fingerprint, a fingerprint of the payment (to match a later refund), and paid or refunded.
+// Kept: the ticket's fingerprint, which flight, a fingerprint of the payment (to match a later refund), and paid or refunded.
 // Everything else Stripe sends (name, email, amount, card details) is dropped and never logged.
 
 const encoder = new TextEncoder();
@@ -28,6 +28,9 @@ export async function isGenuine(body, header, secret, now = Date.now()) {
   return signatures.some(s => same(s, expected));
 }
 
+/** Our mark on a payment: a ticket's fingerprint, or "web" for a website, then the flight. */
+const MARK = /^(?:([0-9a-f]{64})|web)_([A-Za-z0-9-]{1,64})$/;
+
 /** What to record, or null when the notice doesn't concern an Avalon ticket. */
 export async function meaning(event) {
   const it = event?.data?.object;
@@ -36,11 +39,12 @@ export async function meaning(event) {
   if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
     const paid = event.type === 'checkout.session.async_payment_succeeded' || ['paid', 'no_payment_required'].includes(it.payment_status);
     const payment = it.payment_intent ?? it.id;
-    if (!paid || !/^[0-9a-f]{64}$/.test(it.client_reference_id ?? '') || typeof payment !== 'string') return null;
-    return { ...base, kind: 'paid', ticket: it.client_reference_id, payment: await fingerprint(payment) };
+    const mark = MARK.exec(it.client_reference_id ?? '');
+    if (!paid || !mark || typeof payment !== 'string') return null;
+    return { ...base, kind: 'paid', ticket: mark[1] ?? null, flight: mark[2], payment: await fingerprint(payment) };
   }
   // Only a full refund ends a ticket.
   if (event.type === 'charge.refunded' && it.refunded === true && typeof it.payment_intent === 'string')
-    return { ...base, kind: 'refunded', ticket: null, payment: await fingerprint(it.payment_intent) };
+    return { ...base, kind: 'refunded', ticket: null, flight: null, payment: await fingerprint(it.payment_intent) };
   return null;
 }

@@ -51,5 +51,5 @@ See `flights.sample.json` (sample dates, prices and video). Only `title` is requ
 ## Limits
 
 - In the app: Hub, an airport, **Flights on your website**. Publish there, and copy the code or the list's address (build 48). Websites follow within a few minutes.
-- Seats left go down when whoever runs the airport changes the number. They aren't counted from bookings yet.
+- Seats left go down by themselves only for payments through the airport's connected Stripe. Otherwise whoever runs the airport changes the number.
 - Some website builders allow custom code only on paid plans.
