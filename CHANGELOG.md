@@ -2,6 +2,51 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 49 · 2026-12-30 · Claude
+
+A standard way to take payments with Stripe. Nothing to set up until you want it.
+- **Each airport uses its own Stripe.** HCS is set up like any other firm. There is no Stripe key in Avalon, and the money never passes through it.
+- **"Payments with Stripe"** (Hub, an airport, Flights on your website) walks through it: a payment link per flight, a webhook address to copy, and the signing secret to paste.
+- **Tickets in the Passport.** Buying opens Stripe's page. The ticket turns to Paid when Stripe confirms it, and to Refunded after a full refund. Practice payments are marked.
+- **Private:** Stripe and the server get only the ticket's fingerprint. Names, emails, amounts and cards are never kept.
+- **Needs, with the owner's yes:** `spec/supabase/build-49-payments.sql` and the function `supabase/functions/stripe-webhook`. Until then everything else works, and connecting says payments aren't switched on.
+- Not yet: Apple Wallet, checking tickets at the door, seats that count down, receipts for people who pay on a website.
+- Core 0.26.0, schema 0.18. New check on GitHub: `payments`.
+- **Test without Stripe:** put any booking link on a flight. **With Stripe in test mode:** connect, publish, buy with Stripe's test card, and watch the ticket turn to Paid.
+
+## Build 48 · 2026-12-30 · Claude
+
+Publish flights from the app to your websites.
+- **Hub, an airport, "Flights on your website":** add flights with a date, place, price, seats, video, picture and booking link. Start from a flight in the hub or write a new one.
+- **You confirm the exact list** (drag, then Face ID) before it goes out. Websites with the widget update by themselves within a few minutes.
+- **The code for your website** is on the same screen.
+- **"Upcoming flights"** on every airport shows its public list inside Avalon. The address can be in the hub file (`flightList`) or typed in.
+- Works the same for every airport and firm. Only the account that published a list can change it.
+- **Needs a database change first:** `spec/supabase/build-48-flight-lists.sql`, with the owner's yes. Until then Publish says it isn't switched on; everything else works.
+- Core 0.25.0, schema 0.17.
+- **Test:** add a flight, publish, copy the code into a web page. Change the price, publish again, and reload the page after a few minutes.
+
+## Build 47 · 2026-12-30 · Claude
+
+Crew Bay and the call button.
+- **Crew Bay:** a room for the crew of one Lounge. Its Captain opens it and gives each person a place: Crew, Pilot, Co-Pilot, Co-Captain or Brigadier. Passengers can't be in it and never see it.
+- **Call the crew:** a passenger taps the button in the Lounge. Crew is asked first, then the pilots, the Co-Captain and the Captain, one hour each. Missing roles are skipped. Urgent asks everyone at once.
+- **Answering:** three set replies. The passenger sees who answered; the first answer stands.
+- **The Brigadier** can take over a call at any time, with a reason the crew sees.
+- **Missed calls count.** Crew Bay's people list shows how each person does with calls, as a tier.
+- No database change. **Everyone involved needs this build.**
+- Not yet: Customs (moving something between the rooms with approval), off-duty times, and notifications while Avalon is closed (needs the paid Apple Developer account).
+- Core 0.24.0, schema 0.16.
+- **Test:** with two accounts, open a Lounge as one, invite the other as Passenger, then open its Crew Bay. The passenger's Lounge shows "Call the crew". Call, and answer from Crew Bay. With a third account as Crew, the call goes there first.
+
+## Build 46 · 2026-12-30 · Claude
+
+Flight widget's adjusting page. Nothing changes inside the app except the build number.
+- **"Every button says" changes every button.** Two sample flights had their own text, which overrode it.
+- Each flight has its own **Button** box under "Your flights", for when one should differ. The page names the flights that do.
+- The page says that the departure board shows no pictures.
+- **Test:** type new button text and try all three layouts.
+
 ## Build 45 · 2026-12-30 · Claude
 
 A flight widget for websites. Nothing changes inside the app except the build number.

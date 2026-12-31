@@ -16,6 +16,9 @@ import Model
 // introduce themselves to each other (`greetings`). Every invitation has its own id; once it has ended, no old
 // list can bring it back.
 
+/// Build 47: who a room is for. Passengers are in the Lounge, crew in Crew Bay, and nothing passes between them by itself.
+public enum RoomKind: String, Codable, Sendable { case lounge, crewBay }
+
 /// Someone in a Lounge, or invited to it.
 public struct LoungeMember: Codable, Hashable, Sendable, Identifiable {
     public var id: String            // Jet-Stream account id
@@ -34,12 +37,17 @@ public struct LoungeMember: Codable, Hashable, Sendable, Identifiable {
     /// This device only: true when the @username was looked up and belongs to this account, false when it
     /// doesn't, nil when not looked up yet.
     public var checked: Bool?
+    /// Build 47: their place in Crew Bay. Nil in a Lounge.
+    public var duty: CrewDuty?
 
     public init(id: String, name: String, username: String?, role: TowerRole, joined: Bool = false,
                 invitedBy: String? = nil, color: Int? = nil, checked: Bool? = nil) {
         self.id = id; self.name = name; self.username = username; self.role = role; self.joined = joined
         self.invitedBy = invitedBy; self.color = color; self.checked = checked
     }
+
+    /// Their role in words: the duty in Crew Bay, the role in a Lounge.
+    public var roleTitle: String { duty?.title ?? role.title }
 
     /// The name to show. Until the account behind it is checked, a name is only what someone wrote.
     public var shownName: String { checked == true ? name : "Unconfirmed person" }
@@ -70,6 +78,10 @@ public struct LoungeCard: Codable, Hashable, Sendable {
     public var members: [LoungeMember]
     /// Build 42: on an invitation, how many people are in the Lounge. Its list holds only the inviter and the invited.
     public var count: Int?
+    /// Build 47: nil is a Lounge.
+    public var kind: RoomKind?
+    /// Build 47: the Lounge whose passengers this Crew Bay looks after.
+    public var serves: String?
 }
 
 /// Build 42: something the others still have to be told, kept until it has been sent.
@@ -117,6 +129,14 @@ public struct LoungeRoom: Codable, Hashable, Sendable, Identifiable {
     public var greeted: [String]?
     /// Build 42: on an invitation, how many people are in it.
     public var count: Int?
+    /// Build 47: nil is a Lounge.
+    public var kind: RoomKind?
+    /// Build 47: the Lounge whose passengers this Crew Bay looks after.
+    public var serves: String?
+
+    public var isCrewBay: Bool { kind == .crewBay }
+    /// What to call it.
+    public var noun: String { isCrewBay ? "Crew Bay" : "Lounge" }
 
     /// Someone in this Lounge, by account.
     public func member(_ id: String) -> LoungeMember? { members.first { $0.id == id } }
@@ -142,7 +162,7 @@ public struct LoungeRoom: Codable, Hashable, Sendable, Identifiable {
             plain.joined = person.isPresent
             plain.color = nil; plain.checked = nil; plain.listedAt = nil
             return plain
-        })
+        }, count: nil, kind: kind, serves: serves)
     }
 
     /// Only a Captain or Co-Captain who has joined may invite or remove.
@@ -150,8 +170,14 @@ public struct LoungeRoom: Codable, Hashable, Sendable, Identifiable {
 
     /// The roles this person may give. There is one Captain; only the Captain names a Co-Captain.
     public func rolesToGive(_ id: String) -> [TowerRole] {
-        guard canManage(id) else { return [] }
+        guard canManage(id), !isCrewBay else { return [] }
         return id == hostId ? [.passenger, .coCaptain, .observer] : [.passenger, .observer]
+    }
+
+    /// Build 47: the same for Crew Bay. Only the Captain brings in a Co-Captain or the Brigadier.
+    public func dutiesToGive(_ id: String) -> [CrewDuty] {
+        guard canManage(id), isCrewBay else { return [] }
+        return id == hostId ? [.crew, .pilot, .coPilot, .coCaptain, .brigadier] : [.crew, .pilot, .coPilot]
     }
 
     /// True when this person may remove that one. Nobody removes the Captain.
@@ -199,29 +225,53 @@ public struct LoungeBook: Codable, Hashable, Sendable {
     /// Opens a Lounge with me as its Captain.
     /// Interaction I-28: Open a Lounge.
     @discardableResult
-    public mutating func open(id: String = UUID().uuidString, name: String, journeyTitle: String?, me: LoungeMember, at now: Date) throws -> LoungeRoom {
+    public mutating func open(id: String = UUID().uuidString, name: String, journeyTitle: String?, me: LoungeMember, at now: Date,
+                              crewBayFor loungeId: String? = nil) throws -> LoungeRoom {
         let clean = Self.clean(name)
-        guard !clean.isEmpty else { throw TowerError.invalid("Give the Lounge a name") }
+        guard !clean.isEmpty else { throw TowerError.invalid("Give the \(loungeId == nil ? "Lounge" : "Crew Bay") a name") }
+        if let loungeId {
+            guard let lounge = room(loungeId), lounge.state == .joined, lounge.hostId == me.id, !lounge.isCrewBay else {
+                throw TowerError.notAuthorized("Only the Captain of a Lounge can open its Crew Bay")
+            }
+            guard crewBay(for: loungeId) == nil else { throw TowerError.invalid("\(lounge.name) already has a Crew Bay") }
+        }
         var captain = me
         captain.role = .captain; captain.joined = true; captain.color = 0; captain.checked = true; captain.invitedBy = nil
-        let room = LoungeRoom(id: id, name: clean, journeyTitle: journeyTitle.map(Self.clean), hostId: me.id, members: [captain],
+        captain.duty = loungeId == nil ? nil : .captain
+        var room = LoungeRoom(id: id, name: clean, journeyTitle: journeyTitle.map(Self.clean), hostId: me.id, members: [captain],
                               state: .joined, inviterId: nil, since: now)
+        if let loungeId { room.kind = .crewBay; room.serves = loungeId }
         rooms.append(room)
         return room
     }
 
+    /// Build 47: the open Crew Bay for a Lounge, if this device is in it.
+    public func crewBay(for loungeId: String) -> LoungeRoom? { rooms.first { $0.isCrewBay && $0.serves == loungeId && $0.state == .joined } }
+
+    /// Build 47: something in this room needs attention.
+    public mutating func markUnread(_ roomId: String) { edit(roomId) { $0.unread += 1 } }
+
     /// Checks an invitation before it is sent, and returns the person as they would be listed.
     /// Interaction I-29: Invite someone to a Lounge.
-    public func inviting(_ person: LoungeMember, as role: TowerRole, to roomId: String, by me: String) throws -> LoungeMember {
+    public func inviting(_ person: LoungeMember, as role: TowerRole, to roomId: String, by me: String, duty: CrewDuty? = nil) throws -> LoungeMember {
         guard let room = self.room(roomId), room.state == .joined else { throw TowerError.notFound("You aren't in that Lounge") }
-        guard room.rolesToGive(me).contains(role) else { throw TowerError.notAuthorized("Only a Captain or Co-Captain can invite, and only the Captain can name a Co-Captain") }
+        if room.isCrewBay {
+            guard let duty, room.dutiesToGive(me).contains(duty) else {
+                throw TowerError.notAuthorized("Only a Captain or Co-Captain can invite, and only the Captain can name a Co-Captain or the Brigadier")
+            }
+            // Crew Bay is where the crew can talk about the trip without its passengers.
+            if let there = room.serves.flatMap(self.room)?.member(person.id), !there.role.canCommit {
+                throw TowerError.invalid("\(there.shownName) is a \(there.role.title.lowercased()) in the Lounge, so they can't be in its Crew Bay")
+            }
+        }
+        guard room.isCrewBay || (duty == nil && room.rolesToGive(me).contains(role)) else { throw TowerError.notAuthorized("Only a Captain or Co-Captain can invite, and only the Captain can name a Co-Captain") }
         guard person.username != nil else { throw TowerError.invalid("They need an @username to be invited") }
         if let there = room.member(person.id) {
             throw TowerError.invalid(there.joined ? "\(there.name) is already here" : "\(there.name) already has an invitation")
         }
-        guard room.members.count < Self.maxMembers else { throw TowerError.invalid("A Lounge holds up to \(Self.maxMembers) people") }
+        guard room.members.count < Self.maxMembers else { throw TowerError.invalid("A \(room.noun) holds up to \(Self.maxMembers) people") }
         var listed = person
-        listed.role = role; listed.joined = false; listed.checked = true; listed.listedAt = nil
+        listed.role = duty?.role ?? role; listed.duty = duty; listed.joined = false; listed.checked = true; listed.listedAt = nil
         listed.invitation = UUID().uuidString
         listed.invitedBy = room.member(me)?.label
         return listed
@@ -405,7 +455,7 @@ public struct LoungeBook: Codable, Hashable, Sendable {
             if sender == room.hostId {
                 guard inside else { forget(id); return .updated(room: id) }
                 edit(id) { $0.state = .closed }
-                return .line(room: id, text: "\(from.label) closed the Lounge")
+                return .line(room: id, text: "\(from.label) closed the \(room.noun)")
             }
             // Leaving ends one invitation. If they were invited again since, that one stands.
             if let gone = package.member, gone.id == sender, gone.key != from.key {
@@ -431,7 +481,7 @@ public struct LoungeBook: Codable, Hashable, Sendable {
                     room.state = .removed
                     if let mine = room.member(me) { Self.end(mine.key, in: &room) }
                 }
-                return .line(room: id, text: "\(from.label) removed you from the Lounge")
+                return .line(room: id, text: "\(from.label) removed you from the \(room.noun)")
             }
             let name = room.member(target)?.label ?? "Someone"
             drop(target, from: id)
@@ -447,6 +497,9 @@ public struct LoungeBook: Codable, Hashable, Sendable {
 
         case .loungeInvite, .loungeRoster:
             return .ignored   // handled above
+
+        case .callBoard, .crewCall, .crewAnswer, .crewCancel:
+            return .ignored   // CrewCalls handles these
         }
     }
 
@@ -464,10 +517,11 @@ public struct LoungeBook: Codable, Hashable, Sendable {
                 let present = person.joined
                 if person.id == room.hostId { person.role = .captain }
                 else if person.role == .captain || (person.role == .coCaptain && sender != room.hostId) { person.role = .passenger }
+                Self.settleDuty(&person, in: room, from: sender)
                 if let i = room.members.firstIndex(where: { $0.id == person.id }) {
                     let known = room.members[i]
                     if known.key == person.key {
-                        if sender == room.hostId { room.members[i].role = person.role }
+                        if sender == room.hostId { room.members[i].role = person.role; room.members[i].duty = person.duty }
                         guard present, !known.isPresent else { continue }
                         if person.id == sender { room.members[i].joined = true } else { room.members[i].listedAt = now }
                         said = (person.id, true)
@@ -513,8 +567,10 @@ public struct LoungeBook: Codable, Hashable, Sendable {
                               hostId: card.hostId, members: [], state: .invited, inviterId: sender, since: now)
         room.count = min(max(card.count ?? card.members.filter(\.joined).count, 1), Self.maxMembers)
         room.removedIds = self.room(card.id)?.removedIds ?? []
+        room.kind = card.kind; room.serves = card.kind == .crewBay ? card.serves : nil
         for var person in [inviter, mine] {
             person.listedAt = nil
+            Self.settleDuty(&person, in: room, from: sender)
             if person.id == me { person.joined = false; person.checked = true } else { Self.check(&person, verified) }
             Self.add(person, to: &room)
         }
@@ -536,6 +592,15 @@ public struct LoungeBook: Codable, Hashable, Sendable {
         guard !room.removedIds.contains(key) else { return }
         room.removedIds.append(key)
         if room.removedIds.count > 500 { room.removedIds.removeFirst() }
+    }
+
+    /// Build 47: keeps role and duty in step, whatever a sender wrote: one Captain, and only he names the Brigadier.
+    private static func settleDuty(_ person: inout LoungeMember, in room: LoungeRoom, from sender: String) {
+        guard room.isCrewBay else { person.duty = nil; return }
+        if person.id == room.hostId { person.duty = .captain }
+        else if person.role == .coCaptain { person.duty = .coCaptain }
+        else if person.duty == nil || person.duty?.role.canCommit == true || (person.duty == .brigadier && sender != room.hostId) { person.duty = .crew }
+        person.role = person.duty?.role ?? .observer
     }
 
     /// Uses the account lookup for this person, if there is one.

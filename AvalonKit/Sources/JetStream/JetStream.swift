@@ -1,6 +1,6 @@
 // Map
 // Does: One message package: what kind it is and what it carries.
-// Domain: JetStreamPackage
+// Domain: JetStreamPackage, CrewCall, CallBoard, CallAnswer
 // Interactions: I-26, I-27
 
 import Foundation
@@ -27,6 +27,15 @@ public enum JetStreamKind: String, Codable, Sendable {
     case loungeJoin, loungeDecline, loungeLeave, loungeRemove
     /// A member asks the Captain to invite someone.
     case loungeSuggest
+    // Build 47: Crew Bay calls. `thread` is the Crew Bay's id, except for a call board sent to the Lounge. Rules in CrewCalls.swift.
+    /// From the Captain: who answers calls from this Lounge, and (to the crew only) who may call.
+    case callBoard
+    /// A passenger calls the crew.
+    case crewCall
+    /// Someone in Crew Bay answers, or the Brigadier takes over.
+    case crewAnswer
+    /// The passenger no longer needs help.
+    case crewCancel
 }
 
 /// One YAML package carried by Jet-Stream.
@@ -45,6 +54,11 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
     public var member: LoungeMember?
     /// Build 43: this package's own number, sealed inside it, so a copy of it is recognized.
     public var packageId: String?
+    /// Build 47: for Crew Bay packages only.
+    public var board: CallBoard?
+    public var call: CrewCall?
+    public var callId: String?
+    public var answer: CallAnswer?
 
     public init(kind: JetStreamKind, thread: String, threadTitle: String? = nil,
                 fromName: String, text: String, sentAt: Date) {
@@ -52,6 +66,9 @@ public struct JetStreamPackage: Codable, Hashable, Sendable {
         self.fromName = fromName; self.text = text; self.sentAt = sentAt
         packageId = UUID().uuidString
     }
+
+    /// Build 47: handled by CrewCalls instead of LoungeBook.
+    public var isAboutCalls: Bool { [.callBoard, .crewCall, .crewAnswer, .crewCancel].contains(kind) }
 
     /// Jet-Stream rejects anything over 256 KB.
     public static let maxBytes = 262_144

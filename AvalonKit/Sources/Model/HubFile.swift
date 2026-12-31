@@ -80,7 +80,7 @@ public struct HubFile: Codable, Identifiable, Hashable, Sendable {
         parts += hubs.map { "hub=\($0.id)|\($0.name)" }.sorted()
         for p in packages.sorted(by: { $0.id < $1.id }) {
             parts.append("package=\(p.id)|\(p.hubId)|\(p.version)")
-            parts += p.airports.map { "airport=\($0.id)|\($0.name)|\($0.airlineIds.joined(separator: ","))" + ($0.brigadier.map { "|brigadier=\($0)" } ?? "") }.sorted()
+            parts += p.airports.map { "airport=\($0.id)|\($0.name)|\($0.airlineIds.joined(separator: ","))" + ($0.brigadier.map { "|brigadier=\($0)" } ?? "") + ($0.flightList.map { "|flights=\($0)" } ?? "") }.sorted()
             parts += p.airlines.map { "airline=\($0.id)|\($0.name)" + ($0.firm.map { "|firm=\($0)" } ?? "") }.sorted()
             parts += p.flights.map { "flight=\($0.id)|\($0.airlineId)|\($0.title)|\($0.url ?? "")" }.sorted()
             parts += p.journeyTemplates.map { "template=\($0.id)|\($0.steps.count)" }.sorted()
@@ -118,6 +118,9 @@ public struct HubFile: Codable, Identifiable, Hashable, Sendable {
                 for id in a.airlineIds where !airlineIds.contains(id) {
                     out.append("Airport \(a.name) lists unknown airline \(id)")
                 }
+            }
+            for a in p.airports where a.flightList != nil && FlightList.webAddress(a.flightList) == nil {
+                out.append("Airport \(a.name): its flight list must start with https://")
             }
             for f in p.flights where !airlineIds.contains(f.airlineId) {
                 out.append("Flight \(f.title) belongs to unknown airline \(f.airlineId)")

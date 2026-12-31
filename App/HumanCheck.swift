@@ -265,6 +265,7 @@ private extension HumanAction {
         case .approveFlight: return "airplane.departure"
         case .inviteToLounge: return "person.crop.circle.badge.plus"
         case .joinLounge: return "cup.and.saucer"
+        case .publishFlights: return "globe"
         }
     }
 }

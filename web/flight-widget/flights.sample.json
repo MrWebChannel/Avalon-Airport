@@ -12,7 +12,7 @@
       "description": "Persuasion and sales success without stress.\n\nSample details: a live workshop, followed by a practice plan you can use the same week.",
       "start": "2027-01-21T18:30:00-08:00", "end": "2027-01-21T20:00:00-08:00", "timeZone": "America/Los_Angeles",
       "place": "Online", "price": "$45", "seatsLeft": 8, "status": "open",
-      "video": "sample-video.mp4", "url": "https://example.com/anti-hustle", "button": "Book a seat"
+      "video": "sample-video.mp4", "url": "https://example.com/anti-hustle"
     },
     {
       "id": "sample-lighthouse", "airlineId": "AL-HCS-LEAD", "title": "Lighthouse Leadership",
@@ -24,7 +24,7 @@
     {
       "id": "sample-moonshot", "airlineId": "AL-HCS-HUMAN", "title": "Moonshot-Missions",
       "description": "Finding your passion.\n\nSample details: a course you take at your own speed, with 1-on-1 coaching.",
-      "place": "Online course", "price": "Free", "status": "open", "url": "https://example.com/moonshot", "button": "Start"
+      "place": "Online course", "price": "Free", "status": "open", "url": "https://example.com/moonshot"
     }
   ]
 }

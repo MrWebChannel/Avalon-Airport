@@ -481,6 +481,14 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
   - **Nothing is lost offline (build 42).** Removals, lists and introductions that couldn't be sent are kept (`LoungeNotice`) and tried again on every check.
   - Removing someone or leaving needs no confirmation. When the Captain leaves, the Lounge closes and becomes read only. New members don't see earlier messages.
   - Package kinds: `lounge`, `loungeInvite`, `loungeRoster`, `loungeJoin`, `loungeDecline`, `loungeLeave`, `loungeRemove`, `loungeSuggest`.
+- **Crew Bay (build 47).** A second kind of room, opened by a Lounge's Captain for its crew. Same invitations and sealing as a Lounge, but each person gets a duty: Crew, Pilot, Co-Pilot, Co-Captain, Captain or Brigadier. Passengers and observers of that Lounge can't be in it, and nothing written in one room reaches the other.
+  - **The call button.** A passenger's call goes to Crew Bay, not to the Captain first. Ladder: Crew, Pilot and Co-Pilot, Co-Captain, Captain; one hour each; a step nobody holds is skipped. Anyone in Crew Bay may answer early. After the last hour everyone can still answer. An urgent call asks every step at once.
+  - **No server clock.** The call reaches every crew device at once with the time it was made, and each device works out whose turn it is. A device that has the call reminds its person when their turn comes. Without push notifications, crew whose Avalon was closed when the call was made see it when they next open it.
+  - **The Captain's list (`CallBoard`)** says who answers and who may call, and is sent again when either room changes. Crew devices ignore calls from anyone not on it. Passengers get the names and duties of the crew, never the room.
+  - **Set replies.** The crew answers with one of three phrases, so nothing from Crew Bay reaches a passenger unapproved until Customs exists.
+  - **Missed calls.** An hour that passes unanswered counts for each person on that step. Crew Bay's people list shows a tier (New until three calls), never a number. This is per person on this device; it isn't part of an airline's trust yet.
+  - **The Brigadier** isn't on the ladder. He can answer, or take over a call someone else has, with a reason the crew sees.
+  - Package kinds: `callBoard`, `crewCall`, `crewAnswer`, `crewCancel`. Builds before 47 leave them waiting.
 - Lounge messages are stored on each device; airlines never receive them. End-to-end encrypted since build 36 (below).
 - **Sealed packages (build 36).** Each device makes its own key pair and publishes only the public half (`device_keys`). A package is sealed on the sender's device, once per recipient device (HPKE, Curve25519, authenticated by the sender's device key), and tied to both accounts. The database refuses anything that isn't sealed.
 - **What the server still sees:** account email, display name and @username (needed to sign in and be found), who sends to whom, when, and a rough size. Never the text, the thread or its title.
@@ -497,7 +505,21 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - A flight list is public. It never holds Passengers, contacts, journeys or anything from Jet-Stream. A private address is written as "address after booking".
 - Pictures and videos are https links. The widget draws a default picture when there is none.
 - The widget only reads. It has no key, sets no cookie and reports nothing.
-- Planned (P-07): the app publishes the list, after the Captain approves that exact text. Where it is hosted is not decided.
+- **Publishing (build 48).** The app keeps a draft per airport on the device. Publishing needs the verified-human check, which covers every word of the list and its address. The list is one JSON file with a random address in a public Supabase bucket (`flight-lists`), apart from Jet-Stream. Anyone with the address can read it; nobody can browse for others; only the account that first published it can change or remove it; up to 25 lists per account (`spec/supabase/build-48-flight-lists.sql`).
+- Every airport works the same way. A hub file may hold the address (`flightList` on an Airport), and then everyone with that file sees Upcoming flights in the app.
+
+## Payments (build 49)
+
+Every airport brings its own Stripe account. HCS is set up the same way as any other firm. Avalon has no Stripe key, takes no cut and never touches the money.
+
+- **Paying:** a payment link made in Stripe (`buy.stripe.com/...`) goes in an offering's booking link. That works on websites and in the app with nothing connected.
+- **Tickets:** when the airport also connects Stripe's notices, a buyer in the app gets a ticket in the Passport tab. The ticket is a random code on the buyer's device. Stripe gets only its SHA-256 fingerprint (`client_reference_id`), and the server learns only "this fingerprint was paid".
+- **Kept on the server** (`private.payments`): the ticket's fingerprint, the payment's fingerprint (to match a refund), paid or refunded, test or live, and when. Name, email, amount and card details arrive in Stripe's notice and are dropped, never stored or logged.
+- **The signing secret** (`whsec_...`) checks that a notice is really from Stripe. It is encrypted in Supabase Vault; no app or account can read it back. It can't move money or read a Stripe account.
+- **Only a full refund** ends a ticket. A repeated notice changes nothing.
+- **Known limits:** a ticket isn't matched to the exact price, so for expensive flights compare with Stripe before letting someone in. Seats don't count down by themselves. People who pay on a website get Stripe's receipt, not an Avalon ticket. Deleting the app deletes its tickets.
+- Server parts: `spec/supabase/build-49-payments.sql` and `supabase/functions/stripe-webhook` (deployed with `verify_jwt` off, because Stripe signs its notices instead of signing in).
+- **Apple's rules:** selling digital courses inside an iPhone app may need Apple's own in-app purchase. Settle that before selling courses this way; in-person events and coaching sessions are different.
 
 ## MVP limits
 

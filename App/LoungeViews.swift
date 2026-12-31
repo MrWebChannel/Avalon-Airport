@@ -122,7 +122,7 @@ struct LoungePersonLabel: View {
                 Text(member.shownName).bold()
                 if isMe { Text("You").font(.caption).foregroundStyle(.secondary) }
             }
-            Text([member.checked == true ? member.username.map { "@\($0)" } : nil, member.role.title, member.joined ? nil : member.isPresent ? "joined, not confirmed by their device yet" : "invited"].compactMap { $0 }.joined(separator: " · "))
+            Text([member.checked == true ? member.username.map { "@\($0)" } : nil, member.roleTitle, member.joined ? nil : member.isPresent ? "joined, not confirmed by their device yet" : "invited"].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption).foregroundStyle(.secondary)
             if member.checked != true {
                 Label(member.checked == false ? "This name couldn't be matched to an account" : "Checking their account",
@@ -140,8 +140,12 @@ struct LoungePersonLabel: View {
 struct LoungeListView: View {
     @Environment(JetStream.self) private var jet
     @State private var opening = false
+    @State private var openingBay = false
 
-    private var current: [LoungeRoom] { jet.book.rooms.filter { $0.state == .joined } }
+    private var current: [LoungeRoom] { jet.book.rooms.filter { $0.state == .joined && !$0.isCrewBay } }
+    private var bays: [LoungeRoom] { jet.book.rooms.filter { $0.state == .joined && $0.isCrewBay } }
+    /// Lounges I'm Captain of that have no Crew Bay yet.
+    private var withoutBay: [LoungeRoom] { current.filter { $0.hostId == jet.myId && jet.book.crewBay(for: $0.id) == nil } }
     private var over: [LoungeRoom] { jet.book.rooms.filter { [.left, .removed, .closed].contains($0.state) } }
 
     var body: some View {
@@ -163,6 +167,25 @@ struct LoungeListView: View {
                 Text("Your Lounges")
             } footer: {
                 Text("Only people who were invited and accepted see a Lounge. Airlines and their agents never do.")
+            }
+            if !bays.isEmpty || !withoutBay.isEmpty {
+                Section {
+                    ForEach(bays) { room in
+                        NavigationLink { LoungeRoomView(roomId: room.id) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                LoungeRow(room: room)
+                                CrewCallsWaiting(bayId: room.id)
+                            }
+                        }
+                    }
+                    if !withoutBay.isEmpty {
+                        Button { openingBay = true } label: { Label("Open a Crew Bay", systemImage: "plus.circle") }
+                    }
+                } header: {
+                    Text("Crew Bay")
+                } footer: {
+                    Text("Where the crew talks without the passengers, and where their calls arrive. Passengers never see it.")
+                }
             }
             if !over.isEmpty || !jet.earlierMessages.isEmpty {
                 Section("Read only") {
@@ -207,6 +230,7 @@ struct LoungeListView: View {
             }
         }
         .sheet(isPresented: $opening) { OpenLoungeView() }
+        .sheet(isPresented: $openingBay) { OpenCrewBayView(lounges: withoutBay) }
         .modifier(FastCheck())
     }
 }
@@ -236,7 +260,7 @@ struct LoungeRow: View {
         switch room.state {
         case .joined, .invited:
             let waiting = room.members.count - room.presentMembers.count
-            return "\(room.presentMembers.count) in the Lounge" + (waiting > 0 ? ", \(waiting) invited" : "")
+            return "\(room.presentMembers.count) in the \(room.noun)" + (waiting > 0 ? ", \(waiting) invited" : "")
         case .left: return "You left"
         case .removed: return "You were removed"
         case .closed: return "Closed by the Captain"
@@ -252,6 +276,7 @@ struct LoungeInvitationCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if room.isCrewBay { Label("Crew Bay", systemImage: "person.badge.shield.checkmark").font(.caption.bold()).foregroundStyle(.secondary) }
             Text(room.name).font(.headline)
             if let journey = room.journeyTitle, journey != room.name { Text("Journey: \(journey)").font(.subheadline) }
             if let inviter = room.inviter {
@@ -262,7 +287,7 @@ struct LoungeInvitationCard: View {
                 }
             }
             if let me = jet.myId.flatMap(room.member) {
-                Text("You would join as \(me.role.title). \(room.count ?? room.joinedMembers.count) in the Lounge now. You'll see who once you join.")
+                Text("You would join as \(me.roleTitle). \(room.count ?? room.joinedMembers.count) in the \(room.noun) now. You'll see who once you join.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             HStack {
@@ -396,7 +421,7 @@ struct LoungeRoomView: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Shows the people in this Lounge")
+            .accessibilityHint("Shows the people in this \(room.noun)")
             if let notice = jet.noticeMessage {
                 HStack(alignment: .top) {
                     Label(notice, systemImage: "key.horizontal").font(.caption)
@@ -404,6 +429,7 @@ struct LoungeRoomView: View {
                     Button("OK") { jet.noticeMessage = nil }.font(.caption.bold())
                 }
             }
+            if room.isCrewBay { CrewBayCallList(bayId: room.id) } else { CallCrewBar(room: room) }
         }
         .padding(.horizontal).padding(.vertical, 8)
         .background(.bar)
@@ -412,7 +438,7 @@ struct LoungeRoomView: View {
     @ViewBuilder private func composer(_ room: LoungeRoom) -> some View {
         Group {
             if room.state != .joined {
-                Text("This Lounge is read only for you now.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                Text("This \(room.noun) is read only for you now.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
             } else if room.presentMembers.count < 2 {
                 VStack(spacing: 8) {
                     Text(room.members.count > 1 ? "Waiting for someone to accept." : "Nobody else is here yet.")
@@ -518,7 +544,7 @@ struct LoungeEntry: View {
 
     private var detail: String {
         guard let sender else { return room == nil ? "" : "no longer here" }
-        return [sender.checked == true ? sender.username.map { "@\($0)" } : nil, sender.role.title].compactMap { $0 }.joined(separator: " · ")
+        return [sender.checked == true ? sender.username.map { "@\($0)" } : nil, sender.roleTitle].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var deliveryText: String {
@@ -615,6 +641,7 @@ struct LoungePeopleView: View {
                         LoungeAvatar(person, size: 38)
                         VStack(alignment: .leading, spacing: 2) {
                             LoungePersonLabel(member: person, isMe: person.id == me)
+                            if room.isCrewBay { CrewRecordLabel(personId: person.id) }
                             let keys = person.id == me ? jet.myKeys : jet.keys(of: person.id)
                             if !keys.isEmpty {
                                 Text("Security code \(JetStreamSeal.securityCode(for: keys))")
@@ -628,7 +655,7 @@ struct LoungePeopleView: View {
                         Spacer()
                         if room.state == .joined, room.canRemove(person.id, by: me) {
                             Menu {
-                                Button(person.joined ? "Remove from the Lounge" : "Take back the invitation", role: .destructive) {
+                                Button(person.joined ? "Remove from the \(room.noun)" : "Take back the invitation", role: .destructive) {
                                     Task { await jet.remove(person, from: roomId) }
                                 }
                             } label: { Label("Manage \(person.name)", systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
@@ -664,7 +691,7 @@ struct LoungePeopleView: View {
                     if !room.canManage(me) { Text("Only the Captain and Co-Captains can invite. They'll see your suggestion.") }
                 }
                 Section {
-                    Button(room.hostId == me ? "Close this Lounge" : "Leave this Lounge", role: .destructive) { confirmLeave = true }
+                    Button(room.hostId == me ? "Close this \(room.noun)" : "Leave this \(room.noun)", role: .destructive) { confirmLeave = true }
                 }
             }
         }
@@ -679,7 +706,7 @@ struct LoungePeopleView: View {
         }
         .confirmationDialog(room.hostId == me ? "Close it for everyone? The conversation becomes read only." : "Leave? You keep what was said, read only.",
                             isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button(room.hostId == me ? "Close the Lounge" : "Leave", role: .destructive) { Task { await jet.leave(roomId); dismiss() } }
+            Button(room.hostId == me ? "Close the \(room.noun)" : "Leave", role: .destructive) { Task { await jet.leave(roomId); dismiss() } }
         }
         .modifier(SheetAlert())
     }
@@ -694,10 +721,14 @@ struct InviteView: View {
     let close: () -> Void
     @State private var found: LoungeMember?
     @State private var role: TowerRole = .passenger
+    /// Build 47: their place in Crew Bay.
+    @State private var duty: CrewDuty = .crew
     @State private var working = false
 
     private var room: LoungeRoom? { jet.book.room(roomId) }
     private var roles: [TowerRole] { room?.rolesToGive(jet.myId ?? "") ?? [] }
+    private var duties: [CrewDuty] { room?.dutiesToGive(jet.myId ?? "") ?? [] }
+    private var cannotInvite: Bool { roles.isEmpty && duties.isEmpty }
 
     var body: some View {
         Form {
@@ -732,29 +763,32 @@ struct InviteView: View {
                     if !roles.isEmpty {
                         Picker("As", selection: $role) { ForEach(roles, id: \.self) { Text($0.title).tag($0) } }
                     }
+                    if !duties.isEmpty {
+                        Picker("As", selection: $duty) { ForEach(duties, id: \.self) { Text($0.title).tag($0) } }
+                    }
                 }
                 Section {
-                    if roles.isEmpty {
+                    if cannotInvite {
                         Button("Suggest \(found.name)") {
                             Task { await jet.suggest(username: found.username ?? "", in: roomId); if jet.errorMessage == nil { close() } }
                         }
                     } else {
                         Button("Invite \(found.name)") {
-                            let (person, chosen) = (found, role)
+                            let (person, chosen, place) = (found, role, duties.isEmpty ? nil : duty)
                             // The check opens in its own window, above this sheet as it closes.
-                            model.confirm(jet.inviteRequest(person, as: chosen, to: room)) { proof in
-                                Task { await jet.invite(person, as: chosen, to: roomId, proof: proof, gate: model.human) }
+                            model.confirm(jet.inviteRequest(person, as: chosen, duty: place, to: room)) { proof in
+                                Task { await jet.invite(person, as: chosen, duty: place, to: roomId, proof: proof, gate: model.human) }
                             }
                             close()
                         }
                         .bold()
                     }
                 } footer: {
-                    if !roles.isEmpty { Text("You confirm it's you, and they have to accept before they see anything.") }
+                    if !cannotInvite { Text("You confirm it's you, and they have to accept before they see anything.") }
                 }
             }
         }
-        .navigationTitle(roles.isEmpty ? "Suggest someone" : "Invite")
+        .navigationTitle(cannotInvite ? "Suggest someone" : "Invite")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -241,6 +241,12 @@ struct AirportDetailView: View {
                     Text("Owns this airport and answers for the whole journey, across its airlines.")
                 }
             }
+            Section {
+                NavigationLink { UpcomingFlightsView(airport: airport) } label: { Label("Upcoming flights", systemImage: "calendar") }
+                NavigationLink { FlightListEditorView(file: file, airport: airport) } label: { Label("Flights on your website", systemImage: "globe") }
+            } footer: {
+                Text("\"Flights on your website\" is for whoever runs this airport.")
+            }
             if airlines.isEmpty {
                 Text("No airlines in this airport yet.").font(.footnote).foregroundStyle(.secondary)
             }

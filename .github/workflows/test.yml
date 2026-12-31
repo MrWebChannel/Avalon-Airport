@@ -22,6 +22,14 @@ jobs:
       - name: The web flight widget reads flight lists safely
         run: node --test web/flight-widget/avalon-flights.test.js
 
+  payments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stripe's notices are checked and keep nothing personal
+        run: node --test supabase/functions/stripe-webhook/notice.test.mjs
+
   test:
     runs-on: macos-15
     timeout-minutes: 20
