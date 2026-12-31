@@ -889,7 +889,7 @@ final class JetStream {
     // MARK: Public flight lists (build 48)
 
     /// Where a list can be read by anyone. Kept apart from messages.
-    static func flightListAddress(_ listId: String) -> URL {
+    nonisolated static func flightListAddress(_ listId: String) -> URL {
         JetStreamConfig.url.appending(path: "storage/v1/object/public/flight-lists/\(listId).json")
     }
 
@@ -925,7 +925,7 @@ final class JetStream {
     // MARK: Payments (build 49)
 
     /// Where Stripe sends an airport's notices.
-    static func noticeAddress(_ accountId: String) -> URL {
+    nonisolated static func noticeAddress(_ accountId: String) -> URL {
         JetStreamConfig.url.appending(path: "functions/v1/stripe-webhook").appending(queryItems: [URLQueryItem(name: "account", value: accountId)])
     }
 
