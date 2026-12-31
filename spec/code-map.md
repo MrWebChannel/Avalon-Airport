@@ -84,6 +84,15 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | I-40 | Allow a person's new device | `allowDevices` | [App/JetStream.swift](../App/JetStream.swift) |
 | I-41 | Remove one of your devices | `removeDevice` | [App/JetStream.swift](../App/JetStream.swift) |
 | I-42 | Settle a promised item | `settle` | [AvalonKit/Sources/Engine/FlightTower.swift](../AvalonKit/Sources/Engine/FlightTower.swift) |
+| I-43 | Open a Crew Bay | `openCrewBay` | [App/JetStream.swift](../App/JetStream.swift) |
+| I-44 | Call the crew | `calling` | [AvalonKit/Sources/JetStream/CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) |
+| I-44 | Call the crew | `callCrew` | [App/JetStream.swift](../App/JetStream.swift) |
+| I-45 | Answer a call | `answering` | [AvalonKit/Sources/JetStream/CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) |
+| I-45 | Answer a call | `answer` | [App/JetStream.swift](../App/JetStream.swift) |
+| I-46 | Take over a call | `answering` | [AvalonKit/Sources/JetStream/CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) |
+| I-46 | Take over a call | `answer` | [App/JetStream.swift](../App/JetStream.swift) |
+| I-47 | Cancel a call | `cancel` | [AvalonKit/Sources/JetStream/CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) |
+| I-47 | Cancel a call | `cancelCall` | [App/JetStream.swift](../App/JetStream.swift) |
 
 ## From a domain object to the code
 
@@ -103,9 +112,15 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | `BTS3Ring` | [AvalonKit/Sources/Model/Orbit.swift](../AvalonKit/Sources/Model/Orbit.swift) | OrbitView.swift, OrbitScreen.swift |
 | `BusinessAddress` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | ProviderMap.swift |
 | `BusinessContact` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | AddressBook.swift, NamePictures.swift |
+| `CallAnswer` | [AvalonKit/Sources/JetStream/CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) | JetStream.swift, CrewBayViews.swift |
+| `CallBoard` | [AvalonKit/Sources/JetStream/CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) | JetStream.swift |
+| `CallRung` | [AvalonKit/Sources/JetStream/CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) | CrewBayViews.swift |
 | `Connector` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | GroundCrew.swift, Services.swift |
 | `Credential` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | FlightTower.swift, Manifest+Tower.swift, TowerViews.swift |
 | `CredentialRule` | [AvalonKit/Sources/Model/PassportRules.swift](../AvalonKit/Sources/Model/PassportRules.swift) | - |
+| `CrewCall` | [AvalonKit/Sources/JetStream/CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) | JetStream.swift, CrewBayViews.swift, JetStream.swift |
+| `CrewCalls` | [AvalonKit/Sources/JetStream/CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) | JetStream.swift |
+| `CrewDuty` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | - |
 | `CrewMember` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | BoardViews.swift, NamePictures.swift |
 | `Deliverable` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | FlightTower.swift, LegCards.swift, TowerViews.swift |
 | `DeliverableNotice` | [AvalonKit/Sources/Model/Models.swift](../AvalonKit/Sources/Model/Models.swift) | ProviderView.swift |
@@ -142,7 +157,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | `LoungeCard` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | - |
 | `LoungeMember` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | JetStream.swift, LoungeViews.swift |
 | `LoungeNotice` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | JetStream.swift |
-| `LoungeRoom` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | JetStream.swift, LoungeViews.swift |
+| `LoungeRoom` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | CrewBayViews.swift, JetStream.swift, LoungeViews.swift |
 | `LoungeSuggestion` | [AvalonKit/Sources/JetStream/LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | LoungeViews.swift |
 | `Manifest` | [AvalonKit/Sources/Model/Manifest.swift](../AvalonKit/Sources/Model/Manifest.swift) | Manifest+Tower.swift, Manifest+YAML.swift, AppModel.swift, ProviderView.swift |
 | `ManifestLink` | [AvalonKit/Sources/Model/PassportParts.swift](../AvalonKit/Sources/Model/PassportParts.swift) | Passport.swift, PassportModel.swift, PassportViews.swift |
@@ -199,6 +214,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 
 | File | What it does | Interactions |
 |---|---|---|
+| [CrewCalls.swift](../AvalonKit/Sources/JetStream/CrewCalls.swift) | The call button: who is asked, in what order and for how long, who answered, and who missed a call. | I-44, I-45, I-46, I-47 |
 | [DeviceTrust.swift](../AvalonKit/Sources/JetStream/DeviceTrust.swift) | Which of a person's devices get my messages. A new one waits until I allow it. | I-26, I-40 |
 | [JetStream.swift](../AvalonKit/Sources/JetStream/JetStream.swift) | One message package: what kind it is and what it carries. | I-26, I-27 |
 | [LoungeRooms.swift](../AvalonKit/Sources/JetStream/LoungeRooms.swift) | The rules of Lounges: who may invite, join, speak or remove, and what an arriving package may change. | I-27, I-28, I-29, I-30, I-32, I-33 |
@@ -267,6 +283,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | [AuthorityViews.swift](../App/AuthorityViews.swift) | Screens for asking a human for permission, and for answering. | I-20, I-21 |
 | [AvalonApp.swift](../App/AvalonApp.swift) | Where the app starts: the splash, first-run setup, the five tabs and app-wide alerts. | - |
 | [BoardViews.swift](../App/BoardViews.swift) | The flight board, one leg's details, adding crew, changing a status, and the list of stops. | I-07, I-08, I-10, I-19, I-42 |
+| [CrewBayViews.swift](../App/CrewBayViews.swift) | The call button in a Lounge, and what the crew sees in Crew Bay: open calls, whose turn it is, answering. | I-43, I-44, I-45, I-46, I-47 |
 | [FindViews.swift](../App/FindViews.swift) | Find (Command-K) across hubs and journeys, and a hub's map of airports. | I-19 |
 | [FlightBuilderEditors.swift](../App/FlightBuilderEditors.swift) | The forms for filling in a placed tile: a question, media, a quiz or a place. | I-01 |
 | [FlightBuilderStore.swift](../App/FlightBuilderStore.swift) | Keeps the flights someone is building, sends one to a Captain, and records the reply. | I-01, I-02, I-04 |
@@ -277,7 +294,7 @@ Which code does what. **Made by `scripts/maps.py` from the code itself; don't ed
 | [HubViews.swift](../App/HubViews.swift) | The Hub tab: providers, hubs, airports, airlines and flights, and where hub files are managed. | I-05, I-06 |
 | [HumanCheck.swift](../App/HumanCheck.swift) | The "Confirm it's you" screen: drag the item, then Face ID, Touch ID or passcode signs it. | I-24 |
 | [InstrumentsModel.swift](../App/InstrumentsModel.swift) | The Altitude screen: how complex the journey is, its dials, and plain advisories. | I-19 |
-| [JetStream.swift](../App/JetStream.swift) | Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages. | I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41 |
+| [JetStream.swift](../App/JetStream.swift) | Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages. | I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47 |
 | [JourneyScreens.swift](../App/JourneyScreens.swift) | The different pictures of a journey, and the departures board. | I-19 |
 | [LegCards.swift](../App/LegCards.swift) | The Route picture with a card for each leg: status, who it waits on, what it delivers, and Forms to sign. | I-14, I-19 |
 | [LoungeViews.swift](../App/LoungeViews.swift) | The Lounge tab: the list of Lounges, invitations, the conversation, the people, and inviting. | I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41 |

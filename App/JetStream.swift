@@ -1,7 +1,7 @@
 // Map
 // Does: Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages.
-// Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, LoungeNotice, DeviceKey, DeviceTrust
-// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41
+// Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, LoungeNotice, DeviceKey, DeviceTrust, CrewCalls, CrewCall
+// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47
 
 import Foundation
 import Observation
@@ -76,6 +76,8 @@ final class JetStream {
     private(set) var session: Session?
     /// Build 37: this account's Lounges, invitations and blocked people (rules in AvalonKit, LoungeRooms.swift).
     private(set) var book = LoungeBook()
+    /// Build 47: calls to the crew, and the Captain's lists of who answers them (rules in AvalonKit, CrewCalls.swift).
+    private(set) var calls = CrewCalls()
     /// Which devices I accept per person (build 43). A new one gets nothing until I allow it.
     private(set) var trust = DeviceTrust()
     /// The devices signed in to my own account.
@@ -219,7 +221,8 @@ final class JetStream {
     func signOut() {
         session = nil
         newEpoch()
-        book = LoungeBook(); messages = []; trust = DeviceTrust(); openRoomId = nil   // still on the device, for this account's next sign-in
+        calls.calls.forEach { CallAlerts.cancel($0.id) }
+        book = LoungeBook(); messages = []; trust = DeviceTrust(); calls = CrewCalls(); openRoomId = nil   // still on the device, for this account's next sign-in
         Keychain.delete(account: sessionAccount)
         setProfilePhoto(nil)
     }
@@ -419,30 +422,30 @@ final class JetStream {
     /// Opens a Lounge with me as its Captain. Nobody else is in it until they accept an invitation.
     /// Interaction I-28: Open a Lounge.
     @discardableResult
-    func openLounge(name: String, journeyTitle: String?) -> String? {
+    func openLounge(name: String, journeyTitle: String?, crewBayFor loungeId: String? = nil) -> String? {
         guard let me else { errorMessage = JetStreamError.notSignedIn.localizedDescription; return nil }
         guard me.username != nil else { errorMessage = "Your account needs an @username before you can invite people."; return nil }
         do {
-            let room = try book.open(name: name, journeyTitle: journeyTitle, me: me, at: Date())
-            addLine("You opened this Lounge", to: room.id)
+            let room = try book.open(name: name, journeyTitle: journeyTitle, me: me, at: Date(), crewBayFor: loungeId)
+            addLine("You opened this \(room.noun)", to: room.id)
             saveStore()
             return room.id
         } catch { errorMessage = error.localizedDescription; return nil }
     }
 
     /// What I'm asked to confirm before an invitation goes out.
-    func inviteRequest(_ person: LoungeMember, as role: TowerRole, to room: LoungeRoom) -> HumanRequest {
-        .inviteToLounge(person.id, person: person.label, role: role, roomId: room.id, room: room.name, by: myId ?? "")
+    func inviteRequest(_ person: LoungeMember, as role: TowerRole, duty: CrewDuty? = nil, to room: LoungeRoom) -> HumanRequest {
+        .inviteToLounge(person.id, person: person.label, role: role, roomId: room.id, room: room.name, by: myId ?? "", duty: duty)
     }
 
     /// Invites one person, once the person holding this device has confirmed it.
     /// Interaction I-29: Invite someone to a Lounge.
-    func invite(_ person: LoungeMember, as role: TowerRole, to roomId: String, proof: HumanProof, gate: HumanGate) async {
+    func invite(_ person: LoungeMember, as role: TowerRole, duty: CrewDuty? = nil, to roomId: String, proof: HumanProof, gate: HumanGate) async {
         do {
             guard let me, let room = book.room(roomId) else { throw JetStreamError.notSignedIn }
             let others = room.presentMembers.map(\.id).filter { $0 != me.id }
-            let listed = try book.inviting(person, as: role, to: roomId, by: me.id)
-            try gate.check(proof, for: inviteRequest(person, as: role, to: room), now: Date())
+            let listed = try book.inviting(person, as: role, to: roomId, by: me.id, duty: duty)
+            try gate.check(proof, for: inviteRequest(person, as: role, duty: duty, to: room), now: Date())
             book.addInvited(listed, to: roomId)
             guard let updated = book.room(roomId) else { return }
             do {
@@ -454,7 +457,7 @@ final class JetStream {
                 book.drop(person.id, from: roomId)   // the invitation never left
                 throw error
             }
-            addLine("You invited \(person.label) as \(role.title)", to: roomId)
+            addLine("You invited \(person.label) as \(listed.roleTitle)", to: roomId)
             book.add(LoungeNotice(roomId: roomId, kind: .loungeRoster, member: listed, to: others))
             saveStore()
             try? await sendNotices()   // kept and tried again if this fails
@@ -465,7 +468,7 @@ final class JetStream {
     func joinRequest(_ room: LoungeRoom) -> HumanRequest {
         let mine = myId.flatMap(room.member)
         return .joinLounge(room.id, room: room.name, as: mine?.role ?? .passenger, invitation: mine?.invitation ?? "",
-                           inviterId: room.inviterId ?? "", inviter: room.inviter?.label ?? "someone", by: myId ?? "")
+                           inviterId: room.inviterId ?? "", inviter: room.inviter?.label ?? "someone", by: myId ?? "", duty: mine?.duty)
     }
 
     /// Joins a Lounge, once confirmed. The inviter and the Captain are told; their list then brings the others, who
@@ -490,6 +493,7 @@ final class JetStream {
                 book.reopenInvitation(room.id, me: me)
                 throw error
             }
+            if current.isCrewBay { CallAlerts.askPermission() }
             addLine("You joined, invited by \(current.inviter?.label ?? "someone")", to: room.id)
             saveStore()
         } catch { errorMessage = error.localizedDescription }
@@ -519,8 +523,9 @@ final class JetStream {
             let people = (room.hostId == me ? room.members : room.presentMembers).map(\.id).filter { $0 != me }
             _ = try await deliver(.event(.loungeLeave, room: room, from: myName, member: room.member(me), at: Date()), to: people)
             book.leave(roomId, me: me)
-            addLine(room.hostId == me ? "You closed this Lounge" : "You left", to: roomId)
+            addLine(room.hostId == me ? "You closed this \(room.noun)" : "You left", to: roomId)
             saveStore()
+            try? await sendNotices()   // passengers hear that nobody answers calls any more
         } catch { errorMessage = error.localizedDescription }
     }
 
@@ -551,9 +556,83 @@ final class JetStream {
         } catch { errorMessage = error.localizedDescription }
     }
 
+    // MARK: Crew Bay (build 47)
+
+    /// Opens the Crew Bay of a Lounge I'm Captain of. The crew comes in by invitation, like anyone else.
+    /// Interaction I-43: Open a Crew Bay.
+    @discardableResult
+    func openCrewBay(name: String, for lounge: LoungeRoom) -> String? {
+        CallAlerts.askPermission()
+        return openLounge(name: name, journeyTitle: lounge.journeyTitle, crewBayFor: lounge.id)
+    }
+
+    /// Calls the crew from a Lounge. Every crew device gets it now; each asks its person only when their turn comes.
+    /// Interaction I-44: Call the crew.
+    func callCrew(from loungeId: String, note: String, urgent: Bool) async -> Bool {
+        do {
+            guard let me = myId else { throw JetStreamError.notSignedIn }
+            let call = try calls.calling(from: loungeId, note: note, urgent: urgent, me: me, name: myName, at: Date())
+            var package = JetStreamPackage(kind: .crewCall, thread: call.bayId, fromName: myName, text: "", sentAt: call.openedAt)
+            package.call = call
+            let sent = try await deliver(package, to: call.rungs.map(\.id))
+            guard !sent.rows.isEmpty else { throw JetStreamError.server("Nobody in the crew can be reached yet. They need to open the latest Avalon once.") }
+            calls.add(call)
+            addLine("You called the crew" + (urgent ? ", urgent" : "") + (call.note.isEmpty ? "" : ": \(call.note)"), to: loungeId)
+            saveStore()
+            return true
+        } catch { errorMessage = error.localizedDescription; return false }
+    }
+
+    /// Answers a passenger's call. The passenger and the rest of the crew hear it.
+    /// Interaction I-45: Answer a call.
+    /// Interaction I-46: Take over a call.
+    func answer(_ call: CrewCall, reply: CallReply, reason: String? = nil) async {
+        do {
+            guard let me = myId else { throw JetStreamError.notSignedIn }
+            let answer = try calls.answering(call.id, reply: reply, reason: reason, me: me, at: Date())
+            var package = JetStreamPackage(kind: .crewAnswer, thread: call.bayId, fromName: myName, text: "", sentAt: answer.at)
+            package.callId = call.id; package.answer = answer
+            let sent = try await deliver(package, to: ([call.callerId] + call.rungs.map(\.id)).filter { $0 != me })
+            guard !sent.missed.contains(call.callerId) else { throw JetStreamError.server("\(call.callerName)'s device can't be reached right now. Try again in a moment.") }
+            calls.record(answer, for: call.id)
+            CallAlerts.cancel(call.id)
+            addLine(answer.reason.map { "You took over \(call.callerName)'s call: \($0)" } ?? "You answered \(call.callerName): \(reply.title)", to: call.bayId)
+            saveStore()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    /// Cancels my own call.
+    /// Interaction I-47: Cancel a call.
+    func cancelCall(_ call: CrewCall) async {
+        do {
+            var package = JetStreamPackage(kind: .crewCancel, thread: call.bayId, fromName: myName, text: "", sentAt: Date())
+            package.callId = call.id
+            _ = try await deliver(package, to: call.rungs.map(\.id))
+            calls.cancel(call.id, at: Date())
+            addLine("You cancelled the call", to: call.loungeId)
+            saveStore()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    /// Sounds once for each open call when it is my turn, or sets a reminder for when my turn comes.
+    private func soundForCalls() {
+        guard let me = myId else { return }
+        for call in calls.calls {
+            guard call.isOpen, let turn = call.turn(of: me), call.callerId != me else {
+                if calls.alerted.contains(call.id) { CallAlerts.cancel(call.id) }
+                continue
+            }
+            guard !calls.alerted.contains(call.id) else { continue }
+            CallAlerts.schedule(call.id, at: turn, urgent: call.urgent)
+            calls.markAlerted(call.id)
+            saveStore()
+        }
+    }
+
     /// Deletes a Lounge that is over, with its conversation, from this device.
     func forget(_ roomId: String) {
         book.forget(roomId)
+        calls.forget(roomId)
         messages.removeAll { $0.thread == roomId }
         saveStore()
     }
@@ -577,10 +656,16 @@ final class JetStream {
         sendingNotices = true
         let started = epoch
         defer { if epoch == started { sendingNotices = false } }
+        // Build 47: the Captain's lists for the call button follow who is in the two rooms.
+        if let me = myId {
+            let lists = calls.refreshBoards(book: book, me: me)
+            if !lists.isEmpty { lists.forEach { book.add($0) }; saveStore() }
+        }
         for notice in book.notices ?? [] {
             guard let room = book.room(notice.roomId) else { book.sent(notice.id); continue }
             var package = JetStreamPackage.event(notice.kind, room: room, from: myName, member: notice.member,
                                                  withCard: notice.kind == .loungeRoster, at: Date())
+            if notice.kind == .callBoard { package.board = calls.board(toRoom: notice.roomId) }
             if let id = notice.messageId {
                 guard let message = messages.first(where: { $0.id == id }) else { book.sent(notice.id); continue }
                 package = try .lounge(text: message.text, from: myName, thread: room.id, threadTitle: room.name, at: message.at)
@@ -725,9 +810,15 @@ final class JetStream {
                 guard let verified = try? await lookUpPeople(in: package, from: row.sender_id) else { break }
                 handled.append(row.id)
                 book.remember(package, from: row.sender_id)
-                let before = book.room(package.thread)
-                let outcome = book.receive(package, from: row.sender_id, me: me, at: Date(), verified: verified)
-                followUp(package, from: row.sender_id, before: before, me: me)
+                let outcome: LoungeOutcome
+                if package.isAboutCalls {
+                    outcome = calls.receive(package, from: row.sender_id, me: me, book: book, at: Date())
+                    if case .line(let room, _) = outcome, room != openRoomId { book.markUnread(room) }
+                } else {
+                    let before = book.room(package.thread)
+                    outcome = book.receive(package, from: row.sender_id, me: me, at: Date(), verified: verified)
+                    followUp(package, from: row.sender_id, before: before, me: me)
+                }
                 if outcome != .ignored { accepted.append(row.id); trust.meet(row.sender_id, with: listed) }
                 switch outcome {
                 case .message(let room):
@@ -748,6 +839,7 @@ final class JetStream {
                 guard saveStore() else { loadStore(); return }
                 try await markReceived(handled, accepted: accepted, device: key.publicKey)
             }
+            soundForCalls()
             try await sendNotices()
             if !book.unchecked.isEmpty {
                 try await checkPeople()
@@ -871,6 +963,8 @@ final class JetStream {
         var keys: [String: [String]]?
         var trust: DeviceTrust?
         var messages: [LoungeChatMessage]
+        /// Build 47.
+        var calls: CrewCalls?
     }
 
     /// How build 36 and earlier saved messages.
@@ -890,7 +984,7 @@ final class JetStream {
     private func saveStore() -> Bool {
         guard let storeURL else { return false }
         do {
-            try SavedFile.writeJSON(Store(book: book, trust: trust, messages: messages), to: storeURL, options: .completeFileProtection)
+            try SavedFile.writeJSON(Store(book: book, trust: trust, messages: messages, calls: calls), to: storeURL, options: .completeFileProtection)
             return true
         } catch {
             errorMessage = "Your Lounges couldn't be saved on this device. \(error.localizedDescription)"
@@ -900,11 +994,12 @@ final class JetStream {
 
     /// Reads them back, moving messages from build 36 and earlier.
     private func loadStore() {
-        book = LoungeBook(); messages = []; trust = DeviceTrust()
+        book = LoungeBook(); messages = []; trust = DeviceTrust(); calls = CrewCalls()
         guard let storeURL else { return }
         if let store = SavedFile.loadJSON(Store.self, from: storeURL) {
             book = store.book; messages = store.messages
             trust = store.trust ?? DeviceTrust(allowed: store.keys ?? [:])
+            calls = store.calls ?? CrewCalls()
             return
         }
         guard !storeLocked, !FileManager.default.fileExists(atPath: storeURL.path) else {

@@ -2,6 +2,19 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 47 · 2026-12-30 · Claude
+
+Crew Bay and the call button.
+- **Crew Bay:** a room for the crew of one Lounge. Its Captain opens it and gives each person a place: Crew, Pilot, Co-Pilot, Co-Captain or Brigadier. Passengers can't be in it and never see it.
+- **Call the crew:** a passenger taps the button in the Lounge. Crew is asked first, then the pilots, the Co-Captain and the Captain, one hour each. Missing roles are skipped. Urgent asks everyone at once.
+- **Answering:** three set replies. The passenger sees who answered; the first answer stands.
+- **The Brigadier** can take over a call at any time, with a reason the crew sees.
+- **Missed calls count.** Crew Bay's people list shows how each person does with calls, as a tier.
+- No database change. **Everyone involved needs this build.**
+- Not yet: Customs (moving something between the rooms with approval), off-duty times, and notifications while Avalon is closed (needs the paid Apple Developer account).
+- Core 0.24.0, schema 0.16.
+- **Test:** with two accounts, open a Lounge as one, invite the other as Passenger, then open its Crew Bay. The passenger's Lounge shows "Call the crew". Call, and answer from Crew Bay. With a third account as Crew, the call goes there first.
+
 ## Build 46 · 2026-12-30 · Claude
 
 Flight widget's adjusting page. Nothing changes inside the app except the build number.

@@ -1,4 +1,4 @@
-# Domain map v0.15 (builds 1 to 44)
+# Domain map v0.16 (builds 1 to 47)
 
 The things Avalon is made of. **Each box has the same name as its Swift type**, so a box can be searched for in Xcode. The rules behind them are in [domain-model.md](domain-model.md); what happens between them is in the [interaction map](interaction-map.md); which file holds each one is in [code-map.md](code-map.md).
 
@@ -168,6 +168,15 @@ LoungeBook "1" --> "*" LoungeRoom
 LoungeRoom "1" --> "*" LoungeMember
 LoungeRoom "1" --> "*" LoungeSuggestion
 LoungeBook "1" --> "*" LoungeNotice : still to send
+CrewCalls "1" --> "*" CrewCall
+CrewCalls "1" --> "*" CallBoard : from the Captain
+CallBoard "1" --> "*" CallRung : who answers
+CrewCall "1" --> "*" CallRung : the ladder
+CrewCall "1" --> "*" CallAnswer
+CallRung --> CrewDuty
+LoungeMember --> "0..1" CrewDuty : in Crew Bay
+CrewCalls ..> LoungeRoom : a Crew Bay
+CrewCalls ..> TrustTier : who answers
 LoungeRoom ..> LoungeCard : as it travels
 JetStreamPackage --> "0..1" LoungeCard
 DeviceKey ..> JetStreamPackage : seals and opens
@@ -210,6 +219,12 @@ class LoungeMember:::lounge
 class LoungeSuggestion:::lounge
 class LoungeNotice:::lounge
 class LoungeCard:::lounge
+class CrewCalls:::lounge
+class CrewCall:::lounge
+class CallBoard:::lounge
+class CallRung:::lounge
+class CallAnswer:::lounge
+class CrewDuty:::lounge
 classDef core fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
 classDef passport fill:#B8ACFB,stroke:#7D6DD4,color:#231266
 classDef trust fill:#FFE08A,stroke:#C9A53A,color:#4A3800
@@ -217,4 +232,4 @@ classDef safety fill:#FFC6C6,stroke:#E08080,color:#5E1414
 classDef lounge fill:#81E7DE,stroke:#25B6A9,color:#0E4343
 ```
 
-**Not in the code yet:** Crew Bay, Customs between rooms, ticket, event page, and the Brigadier's override. `Airport.brigadier` is a name only.
+**Not in the code yet:** Customs between rooms, ticket, event page, and the Brigadier's override of a Captain's decisions. `Airport.brigadier` is a name only.

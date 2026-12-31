@@ -129,16 +129,18 @@ public extension HumanRequest {
     }
 
     /// Build 37. `memberId` is the Jet-Stream account confirming.
-    static func inviteToLounge(_ personId: String, person: String, role: TowerRole, roomId: String, room: String, by memberId: String) -> HumanRequest {
-        HumanRequest(action: .inviteToLounge, item: "Invite \(person) to the Lounge \(room) as \(role.title)",
-                     content: [personId, role.rawValue, roomId], memberId: memberId)
+    static func inviteToLounge(_ personId: String, person: String, role: TowerRole, roomId: String, room: String, by memberId: String,
+                               duty: CrewDuty? = nil) -> HumanRequest {
+        // Build 47: in Crew Bay the duty is what counts, so it is part of what is signed.
+        HumanRequest(action: .inviteToLounge, item: "Invite \(person) to the \(duty == nil ? "Lounge" : "Crew Bay") \(room) as \(duty?.title ?? role.title)",
+                     content: [personId, role.rawValue, roomId] + (duty.map { [$0.rawValue] } ?? []), memberId: memberId)
     }
 
     /// Confirm joining a Lounge. Build 42: covers the exact invitation and role, so neither can change meanwhile.
     static func joinLounge(_ roomId: String, room: String, as role: TowerRole, invitation: String, inviterId: String,
-                           inviter: String, by memberId: String) -> HumanRequest {
-        HumanRequest(action: .joinLounge, item: "Join the Lounge \(room) as \(role.title), invited by \(inviter)",
-                     content: [roomId, inviterId, role.rawValue, invitation], memberId: memberId)
+                           inviter: String, by memberId: String, duty: CrewDuty? = nil) -> HumanRequest {
+        HumanRequest(action: .joinLounge, item: "Join the \(duty == nil ? "Lounge" : "Crew Bay") \(room) as \(duty?.title ?? role.title), invited by \(inviter)",
+                     content: [roomId, inviterId, role.rawValue, invitation] + (duty.map { [$0.rawValue] } ?? []), memberId: memberId)
     }
 
     /// Confirm installing an engine on a journey.

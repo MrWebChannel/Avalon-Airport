@@ -62,6 +62,8 @@ flowchart LR
   ME -- I-24 confirm it's you --> LNG
   LNG -- I-25 sign in, I-26 seal and send --> JET
   JET -- I-27 check and open --> LNG
+  LNG -- I-43 open a Crew Bay, I-45 answer a call, I-46 take over --> OTH
+  OTH -- I-44 call the crew, I-47 cancel --> LNG
   LNG -- I-28 open, I-29 invite, I-31 talk, I-32 leave or remove --> OTH
   OTH -- I-30 join or decline, I-33 suggest --> LNG
   ME -- I-40 allow a new device, I-41 remove my device --> LNG
@@ -116,17 +118,21 @@ flowchart LR
 | I-40 | Allow a person's new device | The person | Messages go to that person's new device too | Nothing goes there before the yes; both screens show the same security code |
 | I-41 | Remove one of your devices | The person | A lost phone gets no new messages | Only your own devices; not the one in your hand |
 | I-42 | Settle a promised item | Captain or Co-Captain | Marks something a leg promised as done, or waives it with a reason | The journey arrives only when nothing promised is open; a waiver needs a reason |
+| I-43 | Open a Crew Bay | Captain | A room for the crew of one Lounge | Only that Lounge's Captain; passengers can't be in it |
+| I-44 | Call the crew | A passenger | A call that starts at Crew and climbs: Pilot, Co-Captain, Captain, one hour each | Only people the Captain lists; one open call at a time; urgent asks everyone at once |
+| I-45 | Answer a call | Anyone in Crew Bay | The passenger and the crew see who answered | Set replies only; the first answer stands |
+| I-46 | Take over a call | Brigadier | He handles the call instead | Needs a reason the crew sees |
+| I-47 | Cancel a call | The passenger who called | The crew stops being asked | Nobody else can cancel it |
 
 ## Planned, not in the code
 
 | # | Interaction | Roadmap |
 |---|---|---|
-| P-01 | Crew Bay and the call button (crew, pilot, Co-Captain, Captain; one hour each) | Step 4 |
 | P-02 | Customs: cross between the Lounge and Crew Bay with the Captain's approval | Step 4 |
 | P-03 | Hyper-Learning: send a course pack, bring back chosen work | Step 5 |
 | P-04 | Pay with Stripe and get a Passport ticket | Step 6 |
 | P-05 | Event page, QR code and phone bump | Step 7 |
-| P-06 | The Brigadier overrides a Captain | After Crew Bay |
+| P-06 | The Brigadier overrides a Captain's decisions on a flight (taking over a call is I-46) | After Customs |
 | P-07 | Publish an Airport's flights to its public flight list, for the web widget (the Captain approves the exact text) | Step 8 |
 
 A planned interaction gets the next free I-number when it is built. Numbers are never reused.

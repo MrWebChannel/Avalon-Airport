@@ -1,6 +1,6 @@
 // Map
 // Does: The domain model: hubs, airports, airlines, flights, journeys, legs, people, proposals and records.
-// Domain: Hub, Airport, Airline, Flight, FlightWaypoint, HubPackage, JourneyTemplate, JourneyStep, Journey, BoardingPass, Waypoint, Deliverable, WaitingOn, Destination, TowerMember, CrewMember, BusinessContact, BusinessAddress, Credential, StorageGrant, Connector, Repository, Proposal, StatusChange, DeliverableNotice, ActionRequest, ActionRecord, Finding, AtlasEntry, EngineDescriptor, SettledItem
+// Domain: Hub, Airport, Airline, Flight, FlightWaypoint, HubPackage, JourneyTemplate, JourneyStep, Journey, BoardingPass, Waypoint, Deliverable, WaitingOn, Destination, TowerMember, CrewMember, BusinessContact, BusinessAddress, Credential, StorageGrant, Connector, Repository, Proposal, StatusChange, DeliverableNotice, ActionRequest, ActionRecord, Finding, AtlasEntry, EngineDescriptor, SettledItem, CrewDuty
 // Interactions: none
 
 import Foundation
@@ -55,6 +55,42 @@ public enum TowerRole: String, Codable, CaseIterable, Sendable {
 
 /// An airline person's role on a leg.
 public enum CrewRole: String, Codable, CaseIterable, Sendable { case pilot, coPilot, crew }
+
+/// Build 47: someone's place in Crew Bay, which decides when a passenger's call reaches them.
+public enum CrewDuty: String, Codable, CaseIterable, Sendable {
+    case crew, pilot, coPilot, coCaptain, captain, brigadier
+
+    /// The step on the ladder: 4 is asked first, 1 last. The Brigadier isn't on it: he can step in at any time.
+    public var level: Int? {
+        switch self {
+        case .crew: return 4
+        case .pilot, .coPilot: return 3
+        case .coCaptain: return 2
+        case .captain: return 1
+        case .brigadier: return nil
+        }
+    }
+    /// What they may do in the room itself.
+    public var role: TowerRole {
+        switch self {
+        case .captain: return .captain
+        case .coCaptain: return .coCaptain
+        default: return .observer
+        }
+    }
+    /// For people to read.
+    public var title: String {
+        switch self {
+        case .crew: return "Crew"
+        case .pilot: return "Pilot"
+        case .coPilot: return "Co-Pilot"
+        case .coCaptain: return "Co-Captain"
+        case .captain: return "Captain"
+        case .brigadier: return "Brigadier"
+        }
+    }
+}
+
 /// A person or an AI agent. Both can only propose.
 public enum CrewKind: String, Codable, Sendable { case human, agent }
 
