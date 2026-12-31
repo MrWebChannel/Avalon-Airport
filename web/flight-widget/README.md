@@ -42,6 +42,6 @@ See `flights.sample.json` (sample dates, prices and video). Only `title` is requ
 
 ## Limits
 
-- The app does not publish flights yet. The list is made on the adjusting page or by hand.
+- In the app: Hub, an airport, **Flights on your website**. Publish there, and copy the code or the list's address (build 48). Websites follow within a few minutes.
 - Seats left don't count down by themselves.
 - Some website builders allow custom code only on paid plans.

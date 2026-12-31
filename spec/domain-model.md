@@ -505,7 +505,8 @@ Jet-Stream is a Supabase project that carries YAML packages between Avalon apps.
 - A flight list is public. It never holds Passengers, contacts, journeys or anything from Jet-Stream. A private address is written as "address after booking".
 - Pictures and videos are https links. The widget draws a default picture when there is none.
 - The widget only reads. It has no key, sets no cookie and reports nothing.
-- Planned (P-07): the app publishes the list, after the Captain approves that exact text. Where it is hosted is not decided.
+- **Publishing (build 48).** The app keeps a draft per airport on the device. Publishing needs the verified-human check, which covers every word of the list and its address. The list is one JSON file with a random address in a public Supabase bucket (`flight-lists`), apart from Jet-Stream. Anyone with the address can read it; nobody can browse for others; only the account that first published it can change or remove it; up to 25 lists per account (`spec/supabase/build-48-flight-lists.sql`).
+- Every airport works the same way. A hub file may hold the address (`flightList` on an Airport), and then everyone with that file sees Upcoming flights in the app.
 
 ## MVP limits
 

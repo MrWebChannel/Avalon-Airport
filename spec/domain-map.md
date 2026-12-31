@@ -1,4 +1,4 @@
-# Domain map v0.16 (builds 1 to 47)
+# Domain map v0.17 (builds 1 to 48)
 
 The things Avalon is made of. **Each box has the same name as its Swift type**, so a box can be searched for in Xcode. The rules behind them are in [domain-model.md](domain-model.md); what happens between them is in the [interaction map](interaction-map.md); which file holds each one is in [code-map.md](code-map.md).
 
@@ -15,6 +15,9 @@ HubPackage --> "*" JourneyTemplate
 HubPackage --> "*" EngineDescriptor
 Hub "1" --> "*" Airport : domains
 Airport "1" --> "*" Airline : providers
+Airport "1" --> "0..1" FlightList : public
+FlightList "1" --> "*" FlightOffering
+FlightOffering ..> Flight : one occasion of
 Airline "1" --> "*" Flight : services
 Airline --> "0..1" BusinessContact : card
 Airline --> "0..1" BusinessAddress
@@ -65,6 +68,8 @@ class Hub:::core
 class HubIdentity:::core
 class HubFile:::core
 class HubPackage:::core
+class FlightList:::core
+class FlightOffering:::core
 class Airport:::core {
 +brigadier
 }

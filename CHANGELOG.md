@@ -2,6 +2,18 @@
 
 One entry per build, newest first. The build number matches `AvalonVersion.build` and the splash screen.
 
+## Build 48 · 2026-12-30 · Claude
+
+Publish flights from the app to your websites.
+- **Hub, an airport, "Flights on your website":** add flights with a date, place, price, seats, video, picture and booking link. Start from a flight in the hub or write a new one.
+- **You confirm the exact list** (drag, then Face ID) before it goes out. Websites with the widget update by themselves within a few minutes.
+- **The code for your website** is on the same screen.
+- **"Upcoming flights"** on every airport shows its public list inside Avalon. The address can be in the hub file (`flightList`) or typed in.
+- Works the same for every airport and firm. Only the account that published a list can change it.
+- **Needs a database change first:** `spec/supabase/build-48-flight-lists.sql`, with the owner's yes. Until then Publish says it isn't switched on; everything else works.
+- Core 0.25.0, schema 0.17.
+- **Test:** add a flight, publish, copy the code into a web page. Change the price, publish again, and reload the page after a few minutes.
+
 ## Build 47 · 2026-12-30 · Claude
 
 Crew Bay and the call button.

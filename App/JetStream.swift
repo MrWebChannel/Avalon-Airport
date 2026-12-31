@@ -1,7 +1,7 @@
 // Map
 // Does: Messages between people: the account, this device's sealing key, Lounges, sending, and checking for new packages.
-// Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, LoungeNotice, DeviceKey, DeviceTrust, CrewCalls, CrewCall
-// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47
+// Domain: JetStreamPackage, LoungeBook, LoungeRoom, LoungeMember, LoungeNotice, DeviceKey, DeviceTrust, CrewCalls, CrewCall, FlightList
+// Interactions: I-25, I-26, I-27, I-28, I-29, I-30, I-31, I-32, I-33, I-40, I-41, I-43, I-44, I-45, I-46, I-47, I-48, I-49
 
 import Foundation
 import Observation
@@ -886,11 +886,47 @@ final class JetStream {
         if changed { saveStore() }
     }
 
+    // MARK: Public flight lists (build 48)
+
+    /// Where a list can be read by anyone. Kept apart from messages.
+    static func flightListAddress(_ listId: String) -> URL {
+        JetStreamConfig.url.appending(path: "storage/v1/object/public/flight-lists/\(listId).json")
+    }
+
+    /// Puts a list on the web, replacing the one there. Only the account that first published it can.
+    /// Interaction I-48: Publish flights.
+    func publishFlights(_ list: FlightList, listId: String, proof: HumanProof, gate: HumanGate) async throws {
+        guard let me = myId else { throw JetStreamError.notSignedIn }
+        guard let problem = list.problems().first else {
+            // The confirmation covers exactly these words, at this address.
+            try gate.check(proof, for: .publishFlights(list, to: Self.flightListAddress(listId).absoluteString, by: me), now: Date())
+            _ = try await storage(listId, method: "POST", body: try list.json(), headers: ["x-upsert": "true", "cache-control": "max-age=60"])
+            return
+        }
+        throw TowerError.invalid(problem)
+    }
+
+    /// Takes a list off the web.
+    /// Interaction I-49: Take flights off the web.
+    func unpublishFlights(listId: String) async throws { _ = try await storage(listId, method: "DELETE", body: nil) }
+
+    /// One request about a public list, with errors people can act on.
+    private func storage(_ listId: String, method: String, body: Data?, headers: [String: String] = [:]) async throws -> Data {
+        do { return try await send("storage/v1/object/flight-lists/\(listId).json", method: method, body: body, headers: headers) }
+        catch JetStreamError.server(let message) {
+            if message.localizedCaseInsensitiveContains("bucket") { throw JetStreamError.server("Publishing isn't switched on on the server yet.") }
+            if message.localizedCaseInsensitiveContains("row-level security") {
+                throw JetStreamError.server("Another account published this list, so this one can't change it. Sign in with that account.")
+            }
+            throw JetStreamError.server(message)
+        }
+    }
+
     // MARK: HTTPS
 
     /// One HTTPS request to the server. Everything Jet-Stream does goes through here.
     private func send(_ path: String, method: String = "GET", query: [URLQueryItem] = [], body: Data? = nil,
-                      auth: Bool = true, prefer: String? = nil) async throws -> Data {
+                      auth: Bool = true, prefer: String? = nil, headers: [String: String] = [:]) async throws -> Data {
         var components = URLComponents(url: JetStreamConfig.url.appending(path: path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty {
             components.queryItems = query
@@ -902,6 +938,7 @@ final class JetStream {
         request.setValue(JetStreamConfig.publishableKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let prefer { request.setValue(prefer, forHTTPHeaderField: "Prefer") }
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         // Build 43: an answer that arrives after signing out or switching accounts belongs to nobody here.
         let started = epoch
         if auth { request.setValue("Bearer \(try await validAccessToken())", forHTTPHeaderField: "Authorization") }

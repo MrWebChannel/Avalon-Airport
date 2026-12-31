@@ -18,6 +18,8 @@ public enum HumanAction: String, Codable, CaseIterable, Sendable {
     case installEngine, addCrew, shareAccess, changeAutoApprove, importHub, approveFlight
     /// Build 37.
     case inviteToLounge, joinLounge
+    /// Build 48.
+    case publishFlights
 }
 
 /// What the person is asked to confirm. The tower rebuilds this from the real item, so a signature given for
@@ -141,6 +143,16 @@ public extension HumanRequest {
                            inviter: String, by memberId: String, duty: CrewDuty? = nil) -> HumanRequest {
         HumanRequest(action: .joinLounge, item: "Join the \(duty == nil ? "Lounge" : "Crew Bay") \(room) as \(duty?.title ?? role.title), invited by \(inviter)",
                      content: [roomId, inviterId, role.rawValue, invitation] + (duty.map { [$0.rawValue] } ?? []), memberId: memberId)
+    }
+
+    /// Confirm making a flight list public (build 48). Covers every word of it, and where it goes.
+    static func publishFlights(_ list: FlightList, to address: String, by memberId: String) -> HumanRequest {
+        /// What is signed.
+        struct Item: Encodable { var list: FlightList; var address: String }
+        let count = list.flights.count
+        return HumanRequest(action: .publishFlights,
+                            item: "Publish \(count) flight\(count == 1 ? "" : "s") from \(list.airport.name) for everyone to see",
+                            content: Item(list: list, address: address), memberId: memberId)
     }
 
     /// Confirm installing an engine on a journey.

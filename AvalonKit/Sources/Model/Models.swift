@@ -254,8 +254,11 @@ public struct Airport: Codable, Identifiable, Hashable, Sendable {
     public var contact: BusinessContact?
     /// Build 39: who owns the airport and answers for the whole journey, as they want to be named.
     public var brigadier: String?
+    /// Build 48: where its public flight list is (https), so everyone with this hub file sees what's coming up.
+    public var flightList: String?
     public init(id: String, name: String, summary: String? = nil, airlineIds: [String] = [], contact: BusinessContact? = nil,
-                brigadier: String? = nil) {
+                brigadier: String? = nil, flightList: String? = nil) {
+        self.flightList = flightList
         self.id = id; self.name = name; self.summary = summary; self.airlineIds = airlineIds; self.contact = contact
         self.brigadier = brigadier
     }

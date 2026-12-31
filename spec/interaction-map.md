@@ -36,6 +36,7 @@ flowchart LR
   WATCH[Apple Watch]
   WID[Widgets]
   TV[Apple TV]
+  WEB[Public flight list and websites]
 
   PIL -- I-01 build --> FB
   FB -- I-02 send --> REV
@@ -67,6 +68,8 @@ flowchart LR
   LNG -- I-28 open, I-29 invite, I-31 talk, I-32 leave or remove --> OTH
   OTH -- I-30 join or decline, I-33 suggest --> LNG
   ME -- I-40 allow a new device, I-41 remove my device --> LNG
+  HUB -- I-48 publish flights, I-49 take them off --> WEB
+  WEB -- I-50 upcoming flights --> HUB
   WATCH -. I-34 sign on the watch, pairing planned .-> PAS
   TWR -- I-35 summary --> WID
   TWR -. I-36 demo journeys until sync .-> TV
@@ -123,6 +126,9 @@ flowchart LR
 | I-45 | Answer a call | Anyone in Crew Bay | The passenger and the crew see who answered | Set replies only; the first answer stands |
 | I-46 | Take over a call | Brigadier | He handles the call instead | Needs a reason the crew sees |
 | I-47 | Cancel a call | The passenger who called | The crew stops being asked | Nobody else can cancel it |
+| I-48 | Publish flights | Whoever runs the airport, signed in | The airport's flight list is on the web, and websites with the widget show it | Needs I-24 for those exact words and that address; only the account that published it can change it |
+| I-49 | Take flights off the web | The account that published them | The public list is gone | The draft stays on the device |
+| I-50 | Read an airport's upcoming flights | Anyone | The list, with videos and booking links | Read only; no account, key or cookie |
 
 ## Planned, not in the code
 
@@ -133,6 +139,5 @@ flowchart LR
 | P-04 | Pay with Stripe and get a Passport ticket | Step 6 |
 | P-05 | Event page, QR code and phone bump | Step 7 |
 | P-06 | The Brigadier overrides a Captain's decisions on a flight (taking over a call is I-46) | After Customs |
-| P-07 | Publish an Airport's flights to its public flight list, for the web widget (the Captain approves the exact text) | Step 8 |
 
 A planned interaction gets the next free I-number when it is built. Numbers are never reused.
