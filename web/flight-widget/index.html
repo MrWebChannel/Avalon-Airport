@@ -31,8 +31,8 @@ header p{margin:6px 0 0;max-width:62ch}
 .desk{display:grid;grid-template-columns:330px minmax(0,1fr);gap:28px;padding:22px 16px 34px;align-items:start}
 .stage{position:sticky;top:12px;order:2}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
-.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.seg button{flex:1;min-height:44px;padding:6px 14px;border:0;background:none;font-weight:600}
+.seg{display:flex;flex:none;max-width:100%;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1 0 auto;white-space:nowrap;min-height:44px;padding:6px 14px;border:0;background:none;font-weight:600}
 .seg button+button{border-left:1px solid var(--line)}
 .seg [aria-pressed=true]{background:var(--sign);color:#111}
 #site{margin:0 auto;padding:20px;border-radius:8px;background:#fff;color:#17191c;font-family:Arial,sans-serif;box-shadow:0 0 0 1px var(--line);max-height:calc(100vh - 90px);overflow:auto}
