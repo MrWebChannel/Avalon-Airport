@@ -141,6 +141,13 @@ public struct FlightOffering: Codable, Hashable, Sendable, Identifiable {
         return o
     }
 
+    /// As it goes out: cleaned, and saying that it is public.
+    func asPublic() -> FlightOffering {
+        var copy = cleaned()
+        copy.visibility = .isPublic
+        return copy
+    }
+
     /// What has to be fixed before it can be published.
     public func problems() -> [String] {
         let name = title.trimmingCharacters(in: .whitespaces).isEmpty ? "A flight without a name" : title
@@ -179,13 +186,19 @@ public struct FlightList: Codable, Hashable, Sendable {
     /// The list to publish: cleaned, without what is private or over, and with only the airlines that fly.
     public init(airport: Airport, airlines: [Airline], offerings: [FlightOffering], payments: PaymentAccount? = nil, at now: Date) {
         // Private flights stay here. The rest say that they are public, which the server insists on.
-        let flights = offerings.filter { !$0.isPrivate }.map { o in var o = o.cleaned(); o.visibility = .isPublic; return o }.filter { !$0.isOver(at: now) }
-            .sorted { ($0.startsAt ?? .distantFuture, $0.title) < ($1.startsAt ?? .distantFuture, $1.title) }
+        let open: [FlightOffering] = offerings.filter { !$0.isPrivate && !$0.isOver(at: now) }.map { $0.asPublic() }
+        let flights = open.sorted(by: Self.sooner)
         format = Self.currentFormat
         self.airport = Host(id: airport.id, name: airport.name, summary: airport.summary)
         self.airlines = airlines.filter { a in flights.contains { $0.airlineId == a.id } }.map { Carrier(id: $0.id, name: $0.displayName) }
         self.flights = flights
         self.payments = payments
+    }
+
+    /// Soonest first; flights without a date last.
+    private static func sooner(_ a: FlightOffering, _ b: FlightOffering) -> Bool {
+        let first = a.startsAt ?? Date.distantFuture, second = b.startsAt ?? Date.distantFuture
+        return first == second ? a.title < b.title : first < second
     }
 
     /// What has to be fixed before it can be published.
@@ -196,7 +209,7 @@ public struct FlightList: Codable, Hashable, Sendable {
 
     /// What is still ahead, soonest first; flights without a date come last.
     public func upcoming(at now: Date) -> [FlightOffering] {
-        flights.filter { !$0.isOver(at: now) }.sorted { ($0.startsAt ?? .distantFuture, $0.title) < ($1.startsAt ?? .distantFuture, $1.title) }
+        flights.filter { !$0.isOver(at: now) }.sorted(by: Self.sooner)
     }
 
     /// The airline's name for one offering.
